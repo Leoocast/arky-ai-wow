@@ -302,7 +302,7 @@ try {
   runLua(L, 'SlashCmdList.ARKY("")', 'help');
   const help = runLua(L, 'return table.concat(chat, "\\n")', 'chat2');
   assert.match(help, /^\|cff7ea6ffArky AI\|r: /m, 'los mensajes llevan el nombre nuevo');
-  assert.match(help, /v1.0.0 — comandos:/);
+  assert.match(help, /v1.0.1 — comandos:/);
   assert.match(help, /\/arky sync/);
   assert.match(help, /\/arky estado/);
   assert.match(help, /Ctrl-Mayús-S — lo mismo que \/arky sync/, 'la ayuda dice qué tecla tiene asignada');
@@ -326,6 +326,21 @@ try {
   assert.match(svText, /\["chars"\] = \{/);
   assert.match(svText, /, -- \[1\]/);
   assert.match(svText, /^ArkyDB = \{/m);
+
+  // Al salir del juego, a veces WoW ya ha descargado al personaje cuando llega PLAYER_LOGOUT (mochila con
+  // 0 huecos, aguante 0): esa foto vacía no debe pisar la última buena. Basta con cualquiera de las dos señales.
+  runLua(L, 'realSlots, realStat = C_Container.GetContainerNumSlots, UnitStat', 'save-apis');
+  for (const [label, unload] of [
+    ['mochila sin huecos', 'C_Container.GetContainerNumSlots = function() return 0 end'],
+    ['estadísticas en 0', 'UnitStat = function() return 0, 0 end'],
+  ]) {
+    runLua(L, `ArkyDB.chars["Arky-Shadowheart"].reason = "antes"; ${unload}; FireEvent("PLAYER_LOGOUT")`, `unloaded-${label}`);
+    assert.equal(runLua(L, 'return ArkyDB.chars["Arky-Shadowheart"].reason', `kept-${label}`), 'antes', label);
+    assert.equal(runLua(L, 'return #ArkyDB.chars["Arky-Shadowheart"].equipment', `gear-${label}`), '2', label);
+    runLua(L, 'C_Container.GetContainerNumSlots, UnitStat = realSlots, realStat', `restore-${label}`);
+  }
+  runLua(L, 'FireEvent("PLAYER_LOGOUT")', 'logout-loaded');
+  assert.equal(runLua(L, 'return ArkyDB.chars["Arky-Shadowheart"].reason', 'logout-again'), 'logout', 'con los datos cargados sí se guarda');
 
   // Al volver a entrar con un personaje que ya tiene datos guardados no se repite el saludo.
   runLua(L, 'chat = {}; FireEvent("PLAYER_LOGIN")', 'login-again');
@@ -445,6 +460,23 @@ try {
   assert.match(wow.buildContextText(manyReps, '¿qué misión hago?'), /Hay 20 reputaciones guardadas/);
   assert.match(wow.buildContextText(manyReps, '¿cómo subo reputación?'), /Reputaciones: Facción 0 Neutral/);
 
+  // Foto de un addon antiguo tomada con el personaje ya descargado (mochila con 0 huecos): la IA no debe
+  // creerse que va sin equipo, sin bolsas, sin oro y con las estadísticas en 0.
+  const unloadedSnap = {
+    ...snap,
+    character: { ...snap.character, money: 0, xp: 0, xpMax: 0 },
+    equipment: [],
+    bags: { items: [], slots: 0, free: 0 },
+    stats: { primary: [0, 0, 0, 0, 0], primaryNames: ['Fuerza', 'Agilidad', 'Aguante', 'Intelecto', 'Espíritu'], armor: 0 },
+  };
+  const unloadedText = wow.buildContextText(unloadedSnap, '¿qué llevo puesto?');
+  assert.match(unloadedText, /Personaje: Arky de Shadowheart, Orco Brujo \(Horda\), nivel 19\./);
+  assert.match(unloadedText, /el juego ya no daba el equipo, las bolsas, el oro/);
+  assert.doesNotMatch(unloadedText, /Oro:|Equipo puesto|Bolsas \(|Estadísticas del personaje/);
+  assert.match(unloadedText, /Misiones \(3\)/, 'las misiones sí siguen');
+  assert.doesNotMatch(wow.buildContextText({ ...snap, equipment: [] }, ''), /ya no daba/, 'sin equipo de verdad no hay aviso');
+  assert.match(wow.buildContextText({ ...snap, equipment: [] }, ''), /Equipo puesto: nada\./);
+
   // ---- Vigilancia e instalación en una carpeta de WoW falsa ----
   const fakeWow = fs.mkdtempSync(path.join(os.tmpdir(), 'arky-wow-'));
   fs.mkdirSync(path.join(fakeWow, 'Interface', 'AddOns'), { recursive: true });
@@ -452,16 +484,16 @@ try {
   fs.mkdirSync(svDir, { recursive: true });
 
   assert.deepEqual(wow.addonStatus(fakeWow, ADDON_DIR), {
-    wowFound: true, installedVersion: '', bundledVersion: '1.0.0',
+    wowFound: true, installedVersion: '', bundledVersion: '1.0.1',
   });
   const installed = wow.installAddon(fakeWow, ADDON_DIR);
-  assert.deepEqual(installed, { version: '1.0.0' });
+  assert.deepEqual(installed, { version: '1.0.1' });
   assert.equal(installed.version, wow.addonStatus(fakeWow, ADDON_DIR).bundledVersion);
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.lua')));
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc')));
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'Bindings.xml')));
   assert.deepEqual(wow.addonStatus(fakeWow, ADDON_DIR), {
-    wowFound: true, installedVersion: '1.0.0', bundledVersion: '1.0.0',
+    wowFound: true, installedVersion: '1.0.1', bundledVersion: '1.0.1',
   });
   assert.throws(() => wow.installAddon(path.join(fakeWow, 'no-existe'), ADDON_DIR), /No encuentro la carpeta/);
 
@@ -480,7 +512,7 @@ try {
   fs.mkdirSync(bare);
   fs.writeFileSync(path.join(bare, 'Wow.exe'), '');
   assert.equal(wow.isWowFolder(bare), true);
-  assert.equal(wow.installAddon(bare, ADDON_DIR).version, '1.0.0');
+  assert.equal(wow.installAddon(bare, ADDON_DIR).version, '1.0.1');
   assert.ok(fs.existsSync(path.join(bare, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc')));
   fs.rmSync(wowRoot, { recursive: true, force: true });
 

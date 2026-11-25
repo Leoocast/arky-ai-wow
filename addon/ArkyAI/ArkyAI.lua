@@ -4,7 +4,7 @@
 --
 -- El addon solo LEE información del juego: no automatiza nada ni envía nada a internet.
 
-local VERSION = "1.0.0"
+local VERSION = "1.0.1"
 local SCHEMA = 1
 local DEBOUNCE_SECONDS = 3
 
@@ -604,6 +604,23 @@ local function charKey()
   return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
 end
 
+-- ¿Sigue el juego dando los datos del personaje? Al salir del juego, a veces WoW ya los ha descargado
+-- cuando llega PLAYER_LOGOUT: la mochila da 0 huecos, el equipo sale vacío, el oro y las estadísticas
+-- en 0 y las misiones sin objetivos. Una foto así no debe pisar la última buena. En el mundo, la
+-- mochila (bolsa 0) siempre tiene huecos y el aguante nunca es 0.
+local function playerDataLoaded()
+  local numSlotsFn = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+  if numSlotsFn then
+    local ok, slots = pcall(numSlotsFn, 0)
+    if ok and (slots or 0) == 0 then return false end
+  end
+  if UnitStat then
+    local ok, base, effective = pcall(UnitStat, "player", 3)
+    if ok and (effective or base or 0) == 0 then return false end
+  end
+  return true
+end
+
 local function snapshot(reason)
   ArkyDB = ArkyDB or {}
   ArkyDB.schema = SCHEMA
@@ -755,8 +772,9 @@ frame:SetScript("OnEvent", function(_, event)
     if firstTime then say(L.firstLogin) end
     pcall(ensureDefaultKey)
   elseif event == "PLAYER_LOGOUT" then
-    -- Última instantánea justo antes de que WoW escriba el archivo.
-    if loggedIn then pcall(snapshot, "logout") end
+    -- Última instantánea justo antes de que WoW escriba el archivo, si el juego aún tiene los datos.
+    -- Si ya los descargó, se queda la última buena (la de los eventos, como mucho de hace unos segundos).
+    if loggedIn and playerDataLoaded() then pcall(snapshot, "logout") end
   else
     scheduleSnapshot(event)
   end

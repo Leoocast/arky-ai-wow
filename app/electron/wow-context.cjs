@@ -364,11 +364,21 @@ function formatSkills(skills) {
   return [...groups].map(([g, list]) => `${g}: ${list.join(', ')}`).join('\n');
 }
 
+/**
+ * ¿La foto se tomó cuando WoW ya había descargado al personaje? Pasa al salir del juego con un addon
+ * anterior a la 0.2.4: la mochila da 0 huecos (dentro del juego siempre tiene), y el equipo, el oro, la
+ * experiencia, las estadísticas, las profesiones y los objetivos de las misiones salen vacíos.
+ */
+function isUnloadedSnapshot(snap) {
+  return Boolean(snap && snap.bags && Number(snap.bags.slots) === 0);
+}
+
 function buildContextText(snapshot, question = '', { updatedAt } = {}) {
   const snap = snapshot || {};
   const c = snap.character || {};
   const loc = snap.location || {};
   const out = [];
+  const unloaded = isUnloadedSnapshot(snap);
 
   const minutes = updatedAt ? Math.max(0, Math.round((Date.now() - updatedAt) / 60000)) : null;
   out.push(
@@ -378,9 +388,15 @@ function buildContextText(snapshot, question = '', { updatedAt } = {}) {
   const who = [c.name, c.realm ? `de ${c.realm}` : ''].filter(Boolean).join(' ');
   const identity = [c.race, c.class].filter(Boolean).join(' ');
   const xp = c.xpMax ? `, experiencia ${c.xp}/${c.xpMax}${c.rested ? ` (+${c.rested} descanso)` : ''}` : '';
+  const gold = unloaded ? '' : ` Oro: ${money(c.money)}.`;
   out.push(
-    `Personaje: ${who || 'desconocido'}${identity ? `, ${identity}` : ''}${c.faction ? ` (${c.faction})` : ''}, nivel ${c.level ?? '?'}${xp}. Oro: ${money(c.money)}.${c.guild ? ` Hermandad: ${c.guild}.` : ''}${c.dead ? ' Está muerto/fantasma.' : ''}`,
+    `Personaje: ${who || 'desconocido'}${identity ? `, ${identity}` : ''}${c.faction ? ` (${c.faction})` : ''}, nivel ${c.level ?? '?'}${xp}.${gold}${c.guild ? ` Hermandad: ${c.guild}.` : ''}${c.dead ? ' Está muerto/fantasma.' : ''}`,
   );
+  if (unloaded) {
+    out.push(
+      '(En esta sincronización el juego ya no daba el equipo, las bolsas, el oro, la experiencia, las estadísticas, las profesiones ni los objetivos de las misiones. No los supongas: si hacen falta, pide al jugador que entre al juego y use /arky sync.)',
+    );
+  }
 
   const place = [
     loc.continent && loc.continent !== loc.zone ? loc.continent : '',
@@ -415,18 +431,20 @@ function buildContextText(snapshot, question = '', { updatedAt } = {}) {
     return parts.length ? ` (${parts.join('; ')})` : '';
   };
   const equipment = asList(snap.equipment);
-  out.push(
-    equipment.length
-      ? `Equipo puesto:\n${equipment.map((e) => `- ${e.slot}: ${e.item}${gearText(e)}`).join('\n')}`
-      : 'Equipo puesto: nada.',
-  );
-  if (snap.bags) {
+  if (!unloaded) {
+    out.push(
+      equipment.length
+        ? `Equipo puesto:\n${equipment.map((e) => `- ${e.slot}: ${e.item}${gearText(e)}`).join('\n')}`
+        : 'Equipo puesto: nada.',
+    );
+  }
+  if (snap.bags && !unloaded) {
     const items = asList(snap.bags.items).map(
       (it) => `${it.name}${it.count > 1 ? ` x${it.count}` : ''}${it.equipLoc ? gearText(it) : ''}`,
     );
     out.push(`Bolsas (${snap.bags.free}/${snap.bags.slots} huecos libres): ${items.join(', ') || 'vacías'}.`);
   }
-  const ps = playerStats(snap.stats);
+  const ps = unloaded ? null : playerStats(snap.stats);
   if (ps && ps.primary.some((v) => v != null)) {
     const prim = ps.primary.map((v, i) => (v != null ? `${ps.primaryNames[i] || `stat${i + 1}`} ${v}` : '')).filter(Boolean);
     const extra = [
