@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://leoocast.github.io/arky-ai-wow/</loc>
+    <lastmod>2026-11-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://leoocast.github.io/arky-ai-wow/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://leoocast.github.io/arky-ai-wow/es/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://leoocast.github.io/arky-ai-wow/" />
+  </url>
+  <url>
+    <loc>https://leoocast.github.io/arky-ai-wow/es/</loc>
+    <lastmod>2026-11-25</lastmod>
+    <xhtml:link rel="alternate" hreflang="en" href="https://leoocast.github.io/arky-ai-wow/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://leoocast.github.io/arky-ai-wow/es/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://leoocast.github.io/arky-ai-wow/" />
+  </url>
+</urlset>

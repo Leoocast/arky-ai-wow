@@ -1,0 +1,149 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src data:"
+    />
+    <title>Arky AI</title>
+    <!-- El aspecto del compañero (compartido con el chat nuevo de la app). -->
+    <link rel="stylesheet" href="companion.css" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: transparent;
+        overflow: hidden;
+        user-select: none;
+      }
+      body {
+        display: grid;
+        place-items: center;
+      }
+      .pal {
+        cursor: pointer;
+      }
+      .pal.dragging {
+        cursor: grabbing;
+      }
+      .pal:active:not(.dragging) .pal-body {
+        transform: scale(0.92);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="pal" id="pal" role="button" aria-label="Arky AI">
+      <div class="pal-bob">
+        <div class="pal-hop">
+          <svg class="pal-horn l" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 1.8c.7 5.2 2.9 8.3 8.2 9.2-5.3.9-7.5 4-8.2 9.2-.7-5.2-2.9-8.3-8.2-9.2C9.1 10.1 11.3 7 12 1.8Z" />
+          </svg>
+          <svg class="pal-horn r" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 1.8c.7 5.2 2.9 8.3 8.2 9.2-5.3.9-7.5 4-8.2 9.2-.7-5.2-2.9-8.3-8.2-9.2C9.1 10.1 11.3 7 12 1.8Z" />
+          </svg>
+          <div class="pal-body"></div>
+          <div class="pal-face">
+            <span class="pal-eye l"><span class="pal-pupil"></span></span>
+            <span class="pal-eye r"><span class="pal-pupil"></span></span>
+            <span class="pal-blush l"></span>
+            <span class="pal-blush r"></span>
+          </div>
+          <span class="pal-zz">z</span>
+          <span class="pal-think" hidden><i></i><i></i><i></i></span>
+          <span class="pal-dot"></span>
+        </div>
+      </div>
+    </div>
+    <script>
+      // Clic: abre o cierra Arky AI. Arrastrar (más de 4 px): mueve el compañero. Clic derecho: menú.
+      const pal = document.getElementById('pal');
+      const root = document.documentElement;
+      let start = null;
+      let moved = false;
+      let reduced = false;
+      let thinking = false;
+      let idle = false;
+      const thinkCloud = pal.querySelector('.pal-think');
+
+      pal.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        pal.setPointerCapture(e.pointerId);
+        start = { x: e.screenX, y: e.screenY };
+        moved = false;
+        window.bubble.dragStart();
+      });
+      pal.addEventListener('pointermove', (e) => {
+        if (!start) return;
+        const dx = e.screenX - start.x;
+        const dy = e.screenY - start.y;
+        if (!moved && Math.hypot(dx, dy) < 4) return;
+        moved = true;
+        pal.classList.add('dragging');
+        window.bubble.dragMove(dx, dy);
+      });
+      const end = () => {
+        if (!start) return;
+        start = null;
+        pal.classList.remove('dragging');
+        if (moved) window.bubble.dragEnd();
+        else window.bubble.click();
+      };
+      pal.addEventListener('pointerup', end);
+      pal.addEventListener('pointercancel', () => {
+        if (!start) return;
+        start = null;
+        pal.classList.remove('dragging');
+        if (moved) window.bubble.dragEnd();
+      });
+      pal.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        window.bubble.menu();
+      });
+
+      window.bubble.onState((s) => {
+        pal.classList.toggle('unread', Boolean(s.unread));
+        // Respondiendo: nubecita de pensamiento y mirada cavilando (no se duerme mientras tanto).
+        thinking = Boolean(s.thinking);
+        pal.classList.toggle('thinking', thinking);
+        thinkCloud.hidden = !thinking;
+        pal.classList.toggle('sleep', idle && !thinking);
+        reduced = Boolean(s.reduceMotion);
+        root.classList.toggle('rm', reduced);
+        pal.title = s.tip || 'Arky AI';
+        if (reduced) look(0, 0);
+      });
+
+      // Mirar hacia el ratón (el proceso principal manda la dirección, −1…1) y dormirse si no se mueve.
+      function look(x, y) {
+        pal.style.setProperty('--lx', x.toFixed(2));
+        pal.style.setProperty('--ly', y.toFixed(2));
+      }
+      window.bubble.onLook((l) => {
+        idle = Boolean(l.idle);
+        pal.classList.toggle('sleep', idle && !thinking);
+        if (!reduced) look(l.x, l.y);
+      });
+
+      // Parpadeo de vez en cuando (a veces dos seguidos).
+      function blinkOnce(done) {
+        pal.classList.add('blink');
+        setTimeout(() => {
+          pal.classList.remove('blink');
+          if (done) setTimeout(done, 140);
+        }, 120);
+      }
+      function scheduleBlink() {
+        setTimeout(() => {
+          if (!reduced && !pal.classList.contains('sleep')) {
+            if (Math.random() < 0.2) blinkOnce(() => blinkOnce());
+            else blinkOnce();
+          }
+          scheduleBlink();
+        }, 2200 + Math.random() * 3800);
+      }
+      scheduleBlink();
+    </script>
+  </body>
+</html>

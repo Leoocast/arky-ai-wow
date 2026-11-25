@@ -1,0 +1,679 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import Icon from './Icon';
+import { Ico } from './WowIcon';
+import ContextMenu, { type MenuItem } from './ContextMenu';
+import Seg from './Seg';
+import InventoryView from './InventoryView';
+import { CopyButton } from './WayButton';
+import { equipmentAttachment, itemAttachment, professionAttachment, questAttachment } from './attachments';
+import { qualityColor } from './wow';
+import { FALLBACK_ICON, fold, groupItems, ringColor } from './gear';
+import { useT, type T, type TKey } from './i18n';
+import { toast } from './toast';
+import type { Attachment, ContextSummary, ItemDetail, QuestDetail, RightPanel } from './types';
+
+interface Props {
+  game: ContextSummary | null;
+  open: RightPanel;
+  onToggle(panel: RightPanel): void;
+  /** Adjunta al chat actual; `fromEl` es el elemento del panel (para la animación hasta el cuadro de texto). */
+  onAttach(a: Attachment, fromEl?: Element | null): void;
+  /** Abre un chat nuevo con este adjunto. */
+  onAttachNewChat(a: Attachment): void;
+  attachedKeys: Set<string>;
+  /** Vista de inventario (Objetos y Equipo a lo grande, con el chat a la izquierda). */
+  wide: boolean;
+  onWide(on: boolean): void;
+  /** Adjunta estos objetos y deja escrita la pregunta. */
+  onAsk(atts: Attachment[], text: string): void;
+  /** Divisor con el chat: arrastrar cambia el ancho; doble clic lo devuelve al de siempre. */
+  onResizeStart(e: React.PointerEvent<HTMLElement>): void;
+  onResizeReset(): void;
+  /** El addon no está en WoW (sin datos por eso, no porque falte sincronizar). */
+  noAddon?: boolean;
+}
+
+type PanelId = Exclude<RightPanel, ''>;
+
+const PANELS: { id: PanelId; icon: string }[] = [
+  { id: 'quests', icon: 'inv_misc_note_01' },
+  { id: 'items', icon: 'inv_misc_bag_08' },
+  { id: 'equipment', icon: 'inv_chest_chain_05' },
+  { id: 'professions', icon: 'inv_pick_02' },
+];
+
+const SEARCH_PLACEHOLDER: Record<PanelId, TKey> = {
+  quests: 'panel.searchQuests',
+  items: 'panel.searchItems',
+  equipment: 'panel.searchEquipment',
+  professions: 'panel.searchProfessions',
+};
+
+// Preferencias de vista guardadas en este PC (si el almacenamiento falla, se usa el valor por defecto).
+function readPref(key: string, fallback: boolean): boolean {
+  try {
+    const v = localStorage.getItem(key);
+    return v === null ? fallback : v === '1';
+  } catch {
+    return fallback;
+  }
+}
+
+function writePref(key: string, value: boolean) {
+  try {
+    localStorage.setItem(key, value ? '1' : '0');
+  } catch {
+    // sin almacenamiento: no se recuerda
+  }
+}
+
+// Color de dificultad de una misión según tu nivel (como el registro de misiones de WoW).
+function questColor(questLevel: number | null, playerLevel: number): string {
+  if (!questLevel || !playerLevel) return '#ffd100';
+  const diff = questLevel - playerLevel;
+  if (diff >= 5) return '#ff3b3b'; // muy difícil
+  if (diff >= 3) return '#ff8040'; // difícil
+  if (diff >= -2) return '#ffd100'; // a tu nivel
+  const greenRange = playerLevel < 10 ? 5 : Math.min(9, 5 + Math.floor(playerLevel / 10));
+  if (-diff <= greenRange) return '#40c040'; // fácil
+  return '#9d9d9d'; // trivial (gris)
+}
+
+/** Rango de una profesión según su máximo (75 Aprendiz, 150 Oficial…). */
+function rankName(t: T, max: number): string {
+  const steps = [75, 150, 225, 300, 375];
+  const step = steps.find((s) => max <= s);
+  return step ? t(`panel.rank${step}` as TKey) : '';
+}
+
+/** "Cuerno de raptor: 3/5" → 60 (porcentaje), o null si el objetivo no lleva cuenta. */
+function objectivePct(text: string): number | null {
+  const m = /(\d+)\s*\/\s*(\d+)\s*$/.exec(text);
+  if (!m) return null;
+  const need = Number(m[2]);
+  return need ? Math.min(100, Math.round((Number(m[1]) / need) * 100)) : null;
+}
+
+interface MenuState {
+  x: number;
+  y: number;
+  attachment: Attachment;
+  el: Element | null;
+  /** Comando /way del punto de entrega (solo misiones). null = misión sin dato de entrega. */
+  way?: string | null;
+}
+
+/** Barra derecha (Misiones, Objetos, Equipo, Profesiones) y el panel que se desliza con su lista. */
+export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewChat, attachedKeys, wide, onWide, onAsk, onResizeStart, onResizeReset, noAddon }: Props) {
+  const t = useT();
+  const [menu, setMenu] = useState<MenuState | null>(null);
+  const [icons, setIcons] = useState<Record<string, string | null>>({});
+  const [search, setSearch] = useState('');
+  // Misiones: lista por zonas por defecto; "Rutas" las agrupa por punto de entrega.
+  const [questRoutes, setQuestRoutes] = useState(() => readPref('arky.questRoutes', false));
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  // Esqueleto de carga la primera vez que se abre cada panel (solo en ese panel).
+  const [loadingId, setLoadingId] = useState<PanelId | null>(null);
+  const seen = useRef(new Set<string>());
+  // El contenido se mantiene mientras el panel se cierra.
+  const [shown, setShown] = useState<PanelId | null>(open || null);
+  const railRef = useRef<HTMLElement>(null);
+  const indRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    setSearch('');
+    if (!open) return;
+    setShown(open);
+    if (seen.current.has(open)) return;
+    seen.current.add(open);
+    setLoadingId(open);
+    // Sin cancelar al cambiar de panel: si se cancelara, el esqueleto se quedaría para siempre.
+    setTimeout(() => setLoadingId((id) => (id === open ? null : id)), 420);
+  }, [open]);
+  const loading = loadingId !== null && loadingId === shown;
+
+  // Indicador del botón activo en la barra.
+  useLayoutEffect(() => {
+    const ind = indRef.current;
+    const btn = railRef.current?.querySelector<HTMLElement>(`[data-id="${open}"]`);
+    if (!ind) return;
+    if (!btn) {
+      ind.style.opacity = '0';
+      return;
+    }
+    ind.style.opacity = '1';
+    ind.style.transform = `translateY(${btn.offsetTop + btn.offsetHeight / 2 - 15}px)`;
+  }, [open]);
+
+  const details = game?.details;
+  const counts = game?.counts;
+  const character = game?.character;
+  const playerLevel = Number(character?.level) || 0;
+
+  // Iconos de los objetos (de Wowhead, con caché en disco en el proceso principal).
+  useEffect(() => {
+    if (!details || (open !== 'items' && open !== 'equipment')) return;
+    const ids = [...details.items, ...details.equipment].map((x) => x.id).filter((id): id is number => !!id);
+    const missing = ids.filter((id) => !(id in icons));
+    if (!missing.length) return;
+    let cancelled = false;
+    window.arky.getItemIcons(missing).then((found) => {
+      if (!cancelled) setIcons((prev) => ({ ...prev, ...found }));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [details, open, icons]);
+
+  const bagUsed = counts ? counts.bagSlots - counts.bagFree : 0;
+  const railCount: Record<PanelId, string> = {
+    quests: counts ? String(counts.quests) : '',
+    items: counts ? String(bagUsed) : '',
+    equipment: counts ? String(counts.equipment) : '',
+    professions: game?.professions?.length ? String(game.professions.length) : '',
+  };
+  const bagsAlmostFull = counts ? counts.bagSlots > 0 && counts.bagFree / counts.bagSlots < 0.2 : false;
+  const railTip: Record<PanelId, string> = {
+    quests: counts ? t('panel.railQuests', { quests: counts.quests, ready: counts.questsReady }) : t('panel.quests'),
+    items: counts
+      ? t('panel.railItems', { items: counts.bagItems, free: counts.bagFree, slots: counts.bagSlots })
+      : t('panel.items'),
+    equipment: counts ? t('panel.railEquipment', { count: counts.equipment, low: counts.equipmentLow }) : t('panel.equipment'),
+    professions: game?.professions?.length
+      ? t('panel.railProfessions', { list: game.professions.map((p) => `${p.name} ${p.rank}`).join(', ') })
+      : t('panel.professions'),
+  };
+
+  const attach = (a: Attachment, el: Element | null) => {
+    if (attachedKeys.has(a.key)) {
+      toast(t('panel.attached'), { ms: 1400 });
+      return;
+    }
+    onAttach(a, el);
+  };
+
+  // Props comunes de lo que se puede adjuntar: clic adjunta, clic derecho abre el menú.
+  const pick = (a: Attachment, way?: string | null) => ({
+    onClick: (e: React.MouseEvent) => attach(a, e.currentTarget),
+    onContextMenu: (e: React.MouseEvent) => {
+      e.preventDefault();
+      setMenu({ x: e.clientX, y: e.clientY, attachment: a, el: e.currentTarget, way });
+    },
+  });
+
+  const query = fold(search.trim());
+  const matches = (fields: (string | null | undefined)[]) => !query || fields.some((f) => fold(f || '').includes(query));
+
+  /* ---------- Misiones ---------- */
+  const qRow = (q: QuestDetail, small = false) => {
+    const a = questAttachment(t, q);
+    const color = questColor(q.level, playerLevel);
+    const attached = attachedKeys.has(a.key);
+    return (
+      <button
+        key={a.key}
+        type="button"
+        className={`qrow ${small ? 'small' : ''} ${attached ? 'attached' : ''}`}
+        data-tip={attached ? t('panel.attached') : t('panel.clickTip')}
+        {...pick(a, q.turnIn?.way || null)}
+      >
+        {q.complete ? (
+          <span className="qstat ready" aria-label={t('panel.questReady')}>
+            ?
+          </span>
+        ) : q.failed ? (
+          <span className="qstat failed" aria-label={t('panel.failedTag')}>
+            <Icon name="x" />
+          </span>
+        ) : (
+          // En curso: la bola de bronce con tres puntos del registro de misiones de WoW.
+          <span className="qstat progress" aria-label={t('panel.questInProgress')}>
+            <i />
+            <i />
+            <i />
+          </span>
+        )}
+        <span className="qname" style={{ color }}>
+          {q.title}
+        </span>
+        <span className="qlvl" style={{ color }}>
+          {q.level ?? '?'}
+          {q.group ? '+' : ''}
+        </span>
+        {small ? null : (
+          <span className="qsubs">
+            {q.complete ? (
+              <span className="qsub">
+                <span className="tag-ready">{t('panel.questReady')}</span>
+              </span>
+            ) : q.failed ? (
+              <span className="qsub">
+                <span className="tag-failed">{t('panel.failedTag')}</span>
+              </span>
+            ) : (
+              q.objectives.map((o, i) => {
+                const pct = objectivePct(o.text);
+                return (
+                  <span key={i} className={`qsub ${o.done ? 'done' : ''}`}>
+                    <span>{o.text}</span>
+                    {pct != null ? (
+                      <span className="qbar">
+                        <i style={{ '--p': `${pct}%` } as React.CSSProperties} />
+                      </span>
+                    ) : null}
+                  </span>
+                );
+              })
+            )}
+          </span>
+        )}
+      </button>
+    );
+  };
+
+  const questsSimple = (quests: QuestDetail[]) => {
+    const zones = new Map<string, QuestDetail[]>();
+    for (const q of quests) {
+      const z = q.zone || t('panel.otherGroup');
+      zones.set(z, [...(zones.get(z) ?? []), q]);
+    }
+    // Tu zona primero; dentro de cada zona, lo listo para entregar arriba.
+    const order = [...zones.keys()].sort((a, b) => Number(b === character?.zone) - Number(a === character?.zone));
+    return order.map((z) => {
+      const list = [...zones.get(z)!].sort((a, b) => Number(b.complete) - Number(a.complete));
+      const c = Boolean(collapsed[z]) && !query;
+      return (
+        <div key={z} className="grp-wrap">
+          <button
+            type="button"
+            className="grp"
+            aria-expanded={!c}
+            onClick={() => setCollapsed((prev) => ({ ...prev, [z]: !prev[z] }))}
+          >
+            <Icon name="chev" />
+            {z}
+            <span className="gc">{list.length}</span>
+          </button>
+          <div className={`grp-items ${c ? 'collapsed' : ''}`}>
+            <div>{list.map((q) => qRow(q))}</div>
+          </div>
+        </div>
+      );
+    });
+  };
+
+  const questsRoutes = (quests: QuestDetail[]) => {
+    const stops = new Map<string, { turnIn: QuestDetail['turnIn']; quests: QuestDetail[] }>();
+    for (const q of quests) {
+      const key = q.turnIn ? `${q.turnIn.name}|${q.turnIn.zone}` : '—';
+      const s = stops.get(key) ?? { turnIn: q.turnIn, quests: [] };
+      s.quests.push(q);
+      stops.set(key, s);
+    }
+    // Primero las paradas de tu zona (las más cercanas antes), luego otras zonas y al final lo que no tiene dato.
+    const px = character?.x ?? null;
+    const py = character?.y ?? null;
+    const rank = (s: { turnIn: QuestDetail['turnIn'] }) => {
+      const ti = s.turnIn;
+      if (!ti) return 1e7;
+      if (ti.zone !== character?.zone || ti.x == null || ti.y == null || px == null || py == null) return 1e6;
+      return Math.hypot(ti.x - px, ti.y - py);
+    };
+    const ordered = [...stops.values()].sort((a, b) => rank(a) - rank(b));
+    let n = 0;
+    return ordered.map((s) => {
+      const ti = s.turnIn;
+      if (ti) n++;
+      const sameZone = ti && ti.zone === character?.zone;
+      return (
+        <div key={ti ? `${ti.name}|${ti.zone}` : 'none'} className="stop">
+          {ti ? (
+            <div className="stop-h">
+              <span className="stop-n">{n}</span>
+              <span className="stop-npc" data-tip={t('panel.turnInSource')}>
+                {ti.name}
+                {ti.sub ? <span className="stop-sub"> &lt;{ti.sub}&gt;</span> : null}
+              </span>
+              {ti.way ? <CopyButton text={ti.way} tip={t('panel.copyWay')} /> : <span />}
+              <span className="stop-loc">
+                {ti.zone ? (
+                  <span className="b">
+                    <Icon name="pin" />
+                    {ti.zone}
+                  </span>
+                ) : null}
+                {ti.x != null ? (
+                  <span className="b mono">
+                    {ti.x}, {ti.y}
+                  </span>
+                ) : null}
+                {ti.zone && !sameZone ? <span className="b">{t('panel.otherZone')}</span> : null}
+              </span>
+            </div>
+          ) : (
+            <div className="stop-h">
+              <span className="stop-n none">?</span>
+              <span className="stop-npc muted">{t('panel.noTurnIn')}</span>
+              <span />
+              <span className="stop-loc">
+                <span className="b">{t('panel.askArky')}</span>
+              </span>
+            </div>
+          )}
+          <div className="stop-q">{s.quests.map((q) => qRow(q, true))}</div>
+        </div>
+      );
+    });
+  };
+
+  /* ---------- Contenido del panel ---------- */
+  const noMatches = <div className="no-res">{t('panel.noMatches', { q: search.trim() })}</div>;
+  let body: React.ReactNode = null;
+  let headCount = '';
+
+  if (shown && shown !== 'professions' && !details) {
+    body = <div className="no-res">{t(noAddon ? 'panel.noAddon' : 'panel.noData')}</div>;
+  } else if (shown === 'quests' && details) {
+    headCount = String(details.quests.length);
+    const quests = details.quests.filter((q) =>
+      matches([q.title, q.zone, q.turnIn?.name, q.turnIn?.zone, ...q.objectives.map((o) => o.text)]),
+    );
+    body = quests.length ? (questRoutes ? questsRoutes(quests) : questsSimple(quests)) : query ? noMatches : null;
+  } else if (shown === 'items' && details) {
+    headCount = counts ? `${bagUsed}/${counts.bagSlots}` : '';
+    const items = [...details.items]
+      .sort((x, y) => (y.quality ?? 0) - (x.quality ?? 0) || x.name.localeCompare(y.name))
+      .filter((it) => matches([it.name, it.type, it.subType]));
+    const free = !query && counts ? counts.bagFree : 0;
+    let idx = 0;
+    const slot = (it: ItemDetail) => {
+      const a = itemAttachment(t, it, it.id ? icons[it.id] : null);
+      const attached = attachedKeys.has(a.key);
+      const qName = it.quality != null && it.quality >= 0 && it.quality <= 7 ? t(`quality.${it.quality}` as TKey) : '';
+      const kind = [it.type, it.subType && it.subType !== it.type ? it.subType : ''].filter(Boolean).join(' › ');
+      return (
+        <button
+          key={a.key}
+          type="button"
+          className={`slot ${attached ? 'attached' : ''}`}
+          style={{ '--q': ringColor(it.quality), '--d': idx++ } as React.CSSProperties}
+          data-tip={[
+            `${it.name}${it.count > 1 ? ` x${it.count}` : ''}`,
+            qName,
+            kind,
+            attached ? t('panel.attached') : t('panel.clickTip'),
+          ]
+            .filter(Boolean)
+            .join('\n')}
+          data-tip-color={qualityColor(it.quality) ?? '#ffffff'}
+          aria-label={it.name}
+          {...pick(a)}
+        >
+          <Ico name={(it.id && icons[it.id]) || FALLBACK_ICON} px={40} />
+          {it.count > 1 ? <span className="n">{it.count}</span> : null}
+        </button>
+      );
+    };
+    body = items.length ? (
+      <>
+        {!query && counts ? (
+          <div className="bag-meter">
+            <div className="bm-top">
+              <span>{t('panel.bagUsed')}</span>
+              <b>
+                {bagUsed} / {counts.bagSlots}
+              </b>
+            </div>
+            <div className="bm-bar">
+              <i style={{ width: `${counts.bagSlots ? (bagUsed / counts.bagSlots) * 100 : 0}%` }} />
+            </div>
+          </div>
+        ) : null}
+        {!details.items.some((it) => it.type || it.classId != null) ? (
+          <p className="panel-note">{t('panel.groupNeedsAddon')}</p>
+        ) : null}
+        {groupItems(t, items).map((g) => (
+          <div key={g.key}>
+            <div className="grp static">
+              {g.title}
+              <span className="gc">{g.items.length}</span>
+            </div>
+            <div className="slots">{g.items.map(slot)}</div>
+          </div>
+        ))}
+        {free ? (
+          <div>
+            <div className="grp static">
+              {t('panel.freeSlots')}
+              <span className="gc">{free}</span>
+            </div>
+            <div className="slots">
+              {Array.from({ length: free }, (_, i) => (
+                <span key={i} className="slot free" aria-hidden />
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </>
+    ) : query ? (
+      noMatches
+    ) : null;
+  } else if (shown === 'equipment' && details) {
+    headCount = String(details.equipment.length);
+    const equipment = details.equipment.filter((e) => matches([e.name, e.slot]));
+    body = equipment.length
+      ? equipment.map((e) => {
+          const a = equipmentAttachment(t, e, e.id ? icons[e.id] : null);
+          const attached = attachedKeys.has(a.key);
+          return (
+            <button
+              key={a.key}
+              type="button"
+              className={`eq ${attached ? 'attached' : ''}`}
+              style={{ '--q': qualityColor(e.quality) ?? 'var(--text)', '--ring': ringColor(e.quality) } as React.CSSProperties}
+              data-tip={attached ? t('panel.attached') : t('panel.clickTip')}
+              {...pick(a)}
+            >
+              <Ico name={(e.id && icons[e.id]) || FALLBACK_ICON} px={36} />
+              <span className="eq-slot">{e.slot}</span>
+              <span className="eq-name">{e.name}</span>
+            </button>
+          );
+        })
+      : query
+        ? noMatches
+        : null;
+  } else if (shown === 'professions') {
+    const profs = (game?.professions ?? []).filter((p) => matches([p.name]));
+    headCount = String(game?.professions?.length ?? 0);
+    body = profs.length ? (
+      profs.map((p, i) => {
+        const a = professionAttachment(t, p);
+        const pct = Math.min(100, (p.rank / Math.max(1, p.max)) * 100);
+        return (
+          <button
+            key={a.key}
+            type="button"
+            className={`prof ${attachedKeys.has(a.key) ? 'attached' : ''}`}
+            data-tip={attachedKeys.has(a.key) ? t('panel.attached') : t('panel.clickTip')}
+            {...pick(a)}
+          >
+            <Ico name={p.icon} px={36} />
+            <span className="prof-top">
+              <b>{p.name}</b>
+              <span className="rank">{rankName(t, p.max)}</span>
+              <span className="val">
+                {p.rank}/{p.max}
+              </span>
+            </span>
+            <span className="pbar" role="progressbar" aria-label={p.name} aria-valuenow={p.rank} aria-valuemax={p.max}>
+              <i style={{ '--p': `${pct}%`, '--d': i } as React.CSSProperties} />
+            </span>
+          </button>
+        );
+      })
+    ) : query ? (
+      noMatches
+    ) : (
+      <div className="no-res">{t('panel.noProfessions')}</div>
+    );
+  }
+
+  const showWide = wide && (shown === 'items' || shown === 'equipment') && Boolean(details);
+
+  const menuItems = (m: MenuState): MenuItem[] => {
+    const attached = attachedKeys.has(m.attachment.key);
+    const items: MenuItem[] = [
+      {
+        label: attached ? t('panel.menuAttached') : t('panel.menuAsk'),
+        hint: t('panel.menuAskHint'),
+        icon: 'chat',
+        disabled: attached,
+        onSelect: () => onAttach(m.attachment, m.el),
+      },
+      {
+        label: t('panel.menuAskNew'),
+        hint: t('panel.menuAskNewHint'),
+        icon: 'newchat',
+        onSelect: () => onAttachNewChat(m.attachment),
+      },
+    ];
+    if (m.attachment.kind === 'quest') {
+      items.push({
+        label: t('panel.menuCopyWay'),
+        hint: m.way ? t('panel.menuCopyWayHint') : t('panel.menuCopyWayMissing'),
+        icon: 'pin',
+        separator: true,
+        disabled: !m.way,
+        onSelect: async () => {
+          if (!m.way) return;
+          const ok = await window.arky.copyWay(m.way);
+          if (ok) toast(t('way.copied').replace(/^✓\s*/, ''), { code: m.way });
+          else toast(t('panel.copyFailed'), { ok: false });
+        },
+      });
+    }
+    return items;
+  };
+
+  return (
+    <>
+      <aside className={`panel ${open ? 'open' : ''} ${showWide ? 'wide' : ''}`} aria-label={shown ? t(`panel.${shown}` as TKey) : undefined} aria-hidden={!open}>
+        {open ? (
+          <div
+            className="splitter"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={t('panel.resize')}
+            data-tip={t('panel.resizeTip')}
+            onPointerDown={onResizeStart}
+            onDoubleClick={onResizeReset}
+          />
+        ) : null}
+        {showWide && game ? (
+          <div className="panel-inner wide-inner">
+            <InventoryView
+              game={game}
+              attachedKeys={attachedKeys}
+              onAttach={onAttach}
+              onAttachNewChat={onAttachNewChat}
+              onAsk={onAsk}
+              onExit={() => onWide(false)}
+              onClose={() => onToggle('')}
+            />
+          </div>
+        ) : shown ? (
+          <div className="panel-inner">
+            <div className="p-head">
+              <h2>
+                {t(`panel.${shown}` as TKey)}
+                {headCount ? <span className="pc">{headCount}</span> : null}
+              </h2>
+              {(shown === 'items' || shown === 'equipment') && details ? (
+                <button type="button" className="ib wide-btn" onClick={() => onWide(true)} aria-label={t('inv.open')} data-tip={t('inv.openTip')}>
+                  <Icon name="expand" />
+                </button>
+              ) : null}
+              <button type="button" className="ib" onClick={() => onToggle('')} aria-label={t('panel.close')} data-tip={t('common.close')}>
+                <Icon name="x" />
+              </button>
+            </div>
+            {details || shown === 'professions' ? (
+              <div className="p-tools">
+                <label className="search">
+                  <Icon name="search" />
+                  <input
+                    type="search"
+                    value={search}
+                    placeholder={t(SEARCH_PLACEHOLDER[shown])}
+                    spellCheck={false}
+                    onChange={(e) => setSearch(e.target.value)}
+                    onKeyDown={(e) => {
+                      // Esc limpia la búsqueda (sin ocultar Arky AI) si hay algo escrito.
+                      if (e.key === 'Escape' && search) {
+                        e.stopPropagation();
+                        setSearch('');
+                      }
+                    }}
+                  />
+                </label>
+                {shown === 'quests' ? (
+                  <Seg
+                    className="view"
+                    ariaLabel={t('panel.questView')}
+                    value={questRoutes ? 'routes' : 'list'}
+                    onChange={(v) => {
+                      setQuestRoutes(v === 'routes');
+                      writePref('arky.questRoutes', v === 'routes');
+                    }}
+                    options={[
+                      { value: 'list', label: <Icon name="list" />, tip: `${t('panel.simple')}\n${t('panel.simpleTip')}`, ariaLabel: t('panel.simple') },
+                      { value: 'routes', label: <Icon name="route" />, tip: `${t('panel.routes')}\n${t('panel.routesTip')}`, ariaLabel: t('panel.routes') },
+                    ]}
+                  />
+                ) : null}
+              </div>
+            ) : null}
+            <div className="p-body" key={`${shown}-${questRoutes}`}>
+              {loading ? (
+                <>
+                  <div className="sk s" />
+                  {Array.from({ length: 5 }, (_, i) => (
+                    <div key={i} className="sk" />
+                  ))}
+                </>
+              ) : (
+                body
+              )}
+            </div>
+          </div>
+        ) : null}
+      </aside>
+
+      <nav className="rail" ref={railRef} aria-label={t('panel.hint')}>
+        <span className="rail-ind" ref={indRef} aria-hidden />
+        {PANELS.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            data-id={p.id}
+            className="rbtn"
+            aria-pressed={open === p.id}
+            data-tip={`${railTip[p.id]}\n${open === p.id ? t('panel.railClose') : t('panel.railOpen')}`}
+            onClick={() => onToggle(open === p.id ? '' : p.id)}
+          >
+            <Ico name={p.icon} px={32} alt={t(`panel.${p.id}` as TKey)} />
+            {railCount[p.id] ? (
+              <span className={`count ${p.id === 'items' && bagsAlmostFull ? 'warn' : ''}`}>{railCount[p.id]}</span>
+            ) : null}
+            <span className="rlabel">{t(`panel.${p.id}` as TKey)}</span>
+          </button>
+        ))}
+      </nav>
+
+      {menu ? (
+        <ContextMenu x={menu.x} y={menu.y} title={menu.attachment.label} onClose={() => setMenu(null)} items={menuItems(menu)} />
+      ) : null}
+    </>
+  );
+}

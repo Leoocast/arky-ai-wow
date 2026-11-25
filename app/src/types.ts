@@ -1,0 +1,393 @@
+import type { LangSetting } from './i18n';
+
+export interface Profile {
+  name: string;
+  gameVersion: string;
+  className: string;
+  race: string;
+  faction: string;
+  level: string;
+  zone: string;
+}
+
+/** 'chatgpt' = plan de ChatGPT; 'groq' = clave gratis de Groq; 'apikey' = clave de API (avanzado). */
+export type AuthMode = 'chatgpt' | 'groq' | 'apikey';
+
+/** Cuánto piensa el modelo antes de responder. */
+export type Effort = 'low' | 'medium' | 'high';
+
+export interface Account {
+  signedIn: boolean;
+  email: string;
+  name: string;
+  planUsage: boolean;
+  signingIn: boolean;
+}
+
+export interface PublicSettings {
+  authMode: AuthMode;
+  planModel: string;
+  baseUrl: string;
+  model: string;
+  /** Modelo de Groq: 'openai/gpt-oss-120b' o 'openai/gpt-oss-20b' (los dos pueden buscar en internet). */
+  groqModel: string;
+  hotkey: string;
+  hideOnBlur: boolean;
+  sidebarOpen: boolean;
+  rightPanel: RightPanel;
+  webSearch: boolean;
+  /** Idioma de la interfaz: 'auto' = el del cliente de WoW (o el del sistema). */
+  language: LangSetting;
+  /** Opacidad de la ventana con el foco (60–100). */
+  opacity: number;
+  /** Vista de inventario expandida (Objetos y Equipo a lo grande); se recuerda. */
+  wideView: boolean;
+  /** Botón flotante sobre el juego para abrir Arky AI con un clic. */
+  bubble: boolean;
+  /** Sin animaciones ni transiciones. */
+  reduceMotion: boolean;
+  /** Sitios cuyos enlaces se abren sin preguntar (sin "www."). */
+  trustedSites: string[];
+  reasoningEffort: Effort;
+  /** Niveles que admite el modelo actual; [] = ninguno; null = no se sabe (se intenta y, si falla, se quita). */
+  effortSupport: string[] | null;
+  /** Ya pasó por la bienvenida del primer arranque. */
+  onboarded: boolean;
+  /** Se puede abrir con Windows (solo en la app instalada, no en desarrollo). */
+  canOpenAtLogin: boolean;
+  /** Se abre sola al iniciar Windows (en segundo plano). */
+  openAtLogin: boolean;
+  profile: Profile;
+  hasKey: boolean;
+  keyHint: string;
+  hasGroqKey: boolean;
+  groqKeyHint: string;
+  account: Account;
+  /** Hay forma de hablar con la IA (sesión con plan o clave de API en modo avanzado). */
+  ready: boolean;
+  hotkeyActive: boolean;
+}
+
+export interface SettingsPatch {
+  authMode?: AuthMode;
+  planModel?: string;
+  apiKey?: string;
+  clearKey?: boolean;
+  groqKey?: string;
+  clearGroqKey?: boolean;
+  groqModel?: string;
+  baseUrl?: string;
+  model?: string;
+  hotkey?: string;
+  hideOnBlur?: boolean;
+  wowPath?: string;
+  useGameContext?: boolean;
+  webSearch?: boolean;
+  language?: LangSetting;
+  opacity?: number;
+  wideView?: boolean;
+  bubble?: boolean;
+  reduceMotion?: boolean;
+  /** Olvida los sitios de confianza: sus enlaces vuelven a preguntar antes de abrirse. */
+  clearTrustedSites?: boolean;
+  reasoningEffort?: Effort;
+  onboarded?: boolean;
+  openAtLogin?: boolean;
+  profile?: Partial<Profile>;
+}
+
+export interface AddonInstallResult {
+  ok: boolean;
+  version?: string;
+  /** No estaba instalado: el juego no lo carga hasta que se vuelva a abrir. */
+  fresh?: boolean;
+  /** WoW estaba abierto al instalar. */
+  wowRunning?: boolean;
+  error?: string;
+  state: ContextState;
+}
+
+export interface ModelOption {
+  id: string;
+  label: string;
+}
+
+/** Lo que la IA guardó u olvidó en la memoria con esta respuesta. */
+export interface MemoryChange {
+  saved: string[];
+  forgotten: string[];
+}
+
+export interface MemoryItem {
+  id: string;
+  text: string;
+  /** 'user' = escrito a mano en Ajustes; 'ai' = guardado desde el chat. */
+  source: 'user' | 'ai';
+  createdAt: number;
+  updatedAt?: number;
+}
+
+export interface ChatResult {
+  ok: boolean;
+  text?: string;
+  error?: string;
+  aborted?: boolean;
+  memory?: MemoryChange;
+}
+
+export interface ApiMessage {
+  role: 'user' | 'assistant';
+  content: string;
+  /** Ids de imágenes adjuntas (el proceso principal las convierte en la imagen real). */
+  images?: string[];
+}
+
+export interface ImageInfo {
+  id: string;
+  thumb: string;
+  width: number;
+  height: number;
+}
+
+export type ImageResult = { ok: true; image: ImageInfo } | { ok: false; error?: string; canceled?: boolean };
+
+/** Misión u objeto del juego adjuntado a una pregunta. */
+export interface Attachment {
+  kind: 'quest' | 'item' | 'equipment' | 'profession' | 'image';
+  key: string;
+  label: string;
+  quality?: number | null;
+  /** Icono de WoW para mostrarlo en la etiqueta. */
+  icon?: string | null;
+  /** Solo imágenes: id en disco (proceso principal) y miniatura para el chat. */
+  imageId?: string;
+  thumb?: string;
+  /** Texto que se manda a la IA. */
+  detail: string;
+}
+
+export interface ChatMessage extends ApiMessage {
+  id: string;
+  pending?: boolean;
+  error?: string;
+  /** 'searching' mientras el modelo busca en la web. */
+  status?: string;
+  attachments?: Attachment[];
+  /** Solo respuestas de Arky AI: recuerdos guardados u olvidados. */
+  memory?: MemoryChange;
+}
+
+export type RightPanel = '' | 'quests' | 'items' | 'equipment' | 'professions';
+
+export interface QuestDetail {
+  id: number | null;
+  title: string;
+  level: number | null;
+  zone: string;
+  group: number;
+  complete: boolean;
+  failed: boolean;
+  objectives: { text: string; done: boolean }[];
+  /** Dónde se entrega (QuestieDB); null si no se sabe. */
+  turnIn: TurnIn | null;
+}
+
+export interface TurnIn {
+  kind: 'npc' | 'object';
+  name: string;
+  sub: string;
+  zone: string;
+  x: number | null;
+  y: number | null;
+  mapID: number | null;
+  /** Comando listo para pegar en el chat de WoW, o '' si no hay coordenadas. */
+  way: string;
+}
+
+export interface ItemDetail extends GearFields {
+  id: number | null;
+  name: string;
+  count: number;
+  quality: number | null;
+  /** Tipo traducido por el juego ("Consumible", "Arma"…); vacío con addons anteriores a la v0.1.2. */
+  type: string;
+  subType: string;
+  classId: number | null;
+}
+
+/** Datos de equipo (addon 0.1.5): solo en objetos que se pueden equipar. */
+export interface GearFields {
+  /** Ranura del juego: INVTYPE_HEAD, INVTYPE_2HWEAPON… */
+  equipLoc?: string;
+  classId?: number | null;
+  subclassId?: number;
+  ilvl?: number;
+  reqLevel?: number;
+  /** Estadísticas por clave (STAMINA, INTELLECT…); los nombres están en PlayerStats.labels. */
+  stats?: Record<string, number>;
+}
+
+export interface EquipmentDetail extends GearFields {
+  id: number | null;
+  slot: string;
+  /** Ranura interna (HeadSlot, MainHandSlot…), igual en todos los idiomas. */
+  slotKey?: string;
+  name: string;
+  quality: number | null;
+}
+
+/** Estadísticas del personaje (addon 0.1.5). primary: Fuerza, Agilidad, Aguante, Intelecto, Espíritu. */
+export interface PlayerStats {
+  primary: (number | null)[];
+  primaryNames: string[];
+  armor: number | null;
+  attackPower: number | null;
+  rangedAttackPower: number | null;
+  spellPower: number | null;
+  healing: number | null;
+  crit: number | null;
+  spellCrit: number | null;
+  dodge: number | null;
+  health: number | null;
+  mana: number | null;
+  labels: Record<string, string>;
+}
+
+export interface GameCharacter {
+  name: string;
+  realm: string;
+  className: string;
+  classFile: string;
+  race: string;
+  faction: string;
+  level: number | string;
+  /** Continente (Kalimdor, Reinos del Este…); vacío con addons antiguos. */
+  continent?: string;
+  zone: string;
+  subzone: string;
+  x: number | null;
+  y: number | null;
+  resting: boolean;
+  instance: string;
+  classIcon: string | null;
+  portrait: string | null;
+  /** Experiencia actual, la que falta para subir (0 = sin dato o nivel máximo) y la de descanso. */
+  xp?: number;
+  xpMax?: number;
+  rested?: number;
+}
+
+export interface Profession {
+  name: string;
+  rank: number;
+  max: number;
+  icon: string;
+}
+
+export interface ContextSummary {
+  available: boolean;
+  error?: string;
+  file?: string;
+  updatedAt?: number;
+  addonVersion?: string;
+  /** Idioma del cliente de WoW (GetLocale(): esES, esMX, enUS…). */
+  locale?: string;
+  character?: GameCharacter;
+  stats?: PlayerStats | null;
+  professions?: Profession[];
+  details?: { quests: QuestDetail[]; items: ItemDetail[]; equipment: EquipmentDetail[] };
+  counts?: {
+    quests: number;
+    questsReady: number;
+    skills: number;
+    equipment: number;
+    equipmentLow: number;
+    bagItems: number;
+    bagFree: number;
+    bagSlots: number;
+  };
+  collapsedHeaders?: string[];
+  questieDB?: boolean;
+  errors?: string[];
+}
+
+export interface ContextState {
+  summary: ContextSummary;
+  addon: { wowFound: boolean; installedVersion: string; bundledVersion: string };
+  wowPath: string;
+  useGameContext: boolean;
+}
+
+export interface AuthResult {
+  ok: boolean;
+  error?: string;
+  revoked?: boolean;
+  settings: PublicSettings;
+}
+
+export interface ArkyBridge {
+  getSettings(): Promise<PublicSettings>;
+  saveSettings(patch: SettingsPatch): Promise<{ settings: PublicSettings; warnings: string[] }>;
+  onSettings(cb: (s: PublicSettings) => void): () => void;
+  listModels(): Promise<{ ok: boolean; models?: ModelOption[]; error?: string }>;
+  getContext(): Promise<ContextState>;
+  refreshContext(): Promise<ContextState>;
+  installAddon(): Promise<AddonInstallResult>;
+  /** Elegir la carpeta de WoW con el explorador. */
+  pickWowFolder(): Promise<{ ok: boolean; canceled?: boolean; error?: string; state: ContextState }>;
+  /** Volver a buscar WoW (si aún no hay carpeta o ya no existe). */
+  detectWow(): Promise<ContextState>;
+  isWowRunning(): Promise<boolean>;
+  onContext(cb: (s: ContextState) => void): () => void;
+  signIn(opts?: { forceConsent?: boolean }): Promise<AuthResult>;
+  signOut(): Promise<AuthResult>;
+  sendChat(requestId: string, messages: ApiMessage[]): Promise<ChatResult>;
+  abortChat(requestId: string): void;
+  onChunk(cb: (p: { requestId: string; delta: string }) => void): () => void;
+  onShown(cb: () => void): () => void;
+  /** Se pulsó el atajo global (justo antes de mostrar u ocultar Arky AI). */
+  onHotkey(cb: () => void): () => void;
+  hide(): void;
+  isMaximized(): Promise<boolean>;
+  /** Maximiza la ventana o la devuelve a su tamaño de antes. Devuelve si quedó maximizada. */
+  toggleMaximize(): Promise<boolean>;
+  /** Abre el enlace en el navegador y, si la ventana está maximizada, la achica para que se vea al lado. */
+  openLinkBeside(url: string): Promise<boolean>;
+  onMaximized(cb: (maximized: boolean) => void): () => void;
+  setSidebar(open: boolean): Promise<PublicSettings>;
+  setRightPanel(panel: RightPanel): Promise<PublicSettings>;
+  /** Nombre del icono de cada objeto (por id); null si no se encontró. */
+  getItemIcons(ids: number[]): Promise<Record<string, string | null>>;
+  /** Tooltip del objeto (HTML de Wowhead, sin limpiar) en el idioma pedido. */
+  getItemTooltip(id: number, lang: 'es' | 'en'): Promise<string | null>;
+  /** Ensancha la ventana para la vista de inventario (o la devuelve a su tamaño). */
+  setWide(on: boolean): Promise<boolean>;
+  memoryList(): Promise<MemoryItem[]>;
+  memoryAdd(text: string): Promise<MemoryItem[]>;
+  memoryUpdate(id: string, text: string): Promise<MemoryItem[]>;
+  memoryRemove(id: string): Promise<MemoryItem[]>;
+  memoryClear(): Promise<MemoryItem[]>;
+  onMemory(cb: (items: MemoryItem[]) => void): () => void;
+  /** Copia un comando /way al portapapeles. */
+  copyWay(text: string): Promise<boolean>;
+  captureWow(): Promise<ImageResult>;
+  pickImage(): Promise<ImageResult>;
+  imageFromData(dataUrl: string): Promise<ImageResult>;
+  /** Imagen a tamaño completo (data URL) o null si ya no existe. */
+  getImage(id: string): Promise<string | null>;
+  onStatus(cb: (p: { requestId: string; status: string }) => void): () => void;
+  /** Sigue el vídeo en el mini reproductor junto al compañero flotante (slot: qué vídeo del chat es). */
+  videoMinimize(v: { slot: string; id: string; t: number }): Promise<boolean>;
+  videoCloseMini(): Promise<void>;
+  /** Devuelve al chat el vídeo minimizado (llega por onVideoRestore, en el segundo por el que iba). */
+  videoRestoreMini(): Promise<void>;
+  videoMiniSlot(): Promise<string | null>;
+  onVideoMini(cb: (slot: string | null) => void): () => void;
+  onVideoRestore(cb: (v: { slot: string; t: number }) => void): () => void;
+}
+
+declare global {
+  interface Window {
+    arky: ArkyBridge;
+  }
+}

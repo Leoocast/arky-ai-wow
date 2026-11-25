@@ -1,0 +1,152 @@
+<p align="center">
+  <img src="docs/icon.png" width="96" alt="Arky, the Arky AI companion" />
+</p>
+
+<h1 align="center">Arky AI</h1>
+
+<p align="center">
+  <b>An AI companion for World of Warcraft.</b><br />
+  Press <kbd>Alt</kbd>+<kbd>Q</kbd> and ask anything without leaving the game. Arky AI sees your character and answers about <i>your</i> game.
+</p>
+
+<p align="center">
+  <a href="https://github.com/Leoocast/arky-ai-wow/releases/latest"><b>Download for Windows</b></a>
+  ·
+  <a href="https://leoocast.github.io/arky-ai-wow/">Website</a>
+  ·
+  <a href="README.es.md">Español</a>
+</p>
+
+<p align="center">
+  <img src="docs/og-image.png" width="860" alt="The Arky AI chat window answering where Mankrik's wife is, with the character's level, zone and quests" />
+</p>
+
+> [!NOTE]
+> **Beta 1.0.** Arky AI is brand new, so expect some rough edges. If something breaks, please [open an issue](https://github.com/Leoocast/arky-ai-wow/issues).
+
+## What it does
+
+- **Chat on top of the game.** <kbd>Alt</kbd>+<kbd>Q</kbd> opens and closes it, <kbd>Esc</kbd> hides it. Keep as many chats as you like and rename them.
+- **Knows your character.** Level, zone and coordinates, quests and their progress, professions, gear, bags, talents and reputations, through a small read-only addon.
+- **Quest log with answers.** See what's left on each quest and where to turn it in. Click a quest to attach it to the chat; right-click to ask in a new chat or copy the turn-in `/way`. Turn-in locations come from the QuestieDB addon, if you have it installed.
+- **Bags and gear.** An inventory view with item level, stats and Wowhead tooltips.
+- **Screenshots and images.** Capture the WoW window in one click, paste with <kbd>Ctrl</kbd>+<kbd>V</kbd> or drag an image in.
+- **YouTube guides.** Videos from answers play right in the chat, or in a small floating player over the game while you keep playing.
+- **Web search** for patches, new quests and items the AI doesn't know yet.
+- **Memory across chats.** Say "remember that…" or "forget that…", or manage it in Settings → Memory.
+- **Floating companion.** Arky floats over the game: one click opens the chat, and it lets you know when an answer arrived while the chat was hidden.
+- **English and Spanish.** The interface follows your WoW client's language. The AI answers in whatever language you write in.
+
+## Requirements
+
+- Windows 10 or 11.
+- World of Warcraft. Arky AI is made for the WoW Forever client (the `_forever_` folder).
+- One way to use AI:
+  - a **ChatGPT** subscription (Go, Plus, Pro or Business), or
+  - a free **Groq** account, or
+  - an **OpenAI API key**.
+- WoW set to **Windowed (Fullscreen)** so the chat can show on top of the game (Options → Graphics → Display Mode).
+
+## Install
+
+1. Download `Arky-AI-Setup-1.0.0-beta.1.exe` from [the latest release](https://github.com/Leoocast/arky-ai-wow/releases/latest) and run it. It installs for your Windows user only (no admin rights needed) and opens Arky AI when it's done.
+
+   > The installer isn't code-signed yet, so Windows SmartScreen may show "Windows protected your PC". Click **More info → Run anyway**.
+
+2. The welcome screen walks you through five steps:
+   1. **Welcome.** Meet Arky.
+   2. **Account.** Click *Sign in with ChatGPT*: your browser opens, you sign in and allow Arky AI to use your plan. If you don't have ChatGPT, click *No ChatGPT? Use Groq* and paste a key from [console.groq.com](https://console.groq.com/keys). You can also use an OpenAI API key.
+   3. **Game.** Arky AI finds your WoW folder (or you pick it) and installs the addon. If WoW is open, close it and open it again: a brand-new addon doesn't load with `/reload`.
+   4. **Shortcut.** Press <kbd>Alt</kbd>+<kbd>Q</kbd> to see Arky AI hide and come back.
+   5. **Ready.** Log in with your character and type `/arky sync` in the game chat. Once Arky AI sees your character, you're all set.
+
+## Using it
+
+- <kbd>Alt</kbd>+<kbd>Q</kbd> opens and closes Arky AI from anywhere, even with the game in front. You can change the shortcut in Settings → Window.
+- Arky AI lives in the system tray, next to the clock. To quit completely, right-click the tray icon → **Quit**.
+- It starts with Windows by default, quietly in the tray. Turn that off in Settings → Window.
+- You can run the welcome again from Settings → Window.
+
+### In-game commands
+
+| Command | What it does |
+|---|---|
+| `/arky sync` or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | Sends your data to Arky AI right away (reloads the UI). Doesn't work in combat. |
+| `/arky status` | Shows what's being saved. |
+
+The <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> key binding is only set if it's free (it never replaces one of yours). Change it in WoW's Key Bindings, Arky AI section.
+
+When a new version of the app ships a newer addon, the addon updates itself: just `/reload`.
+
+## Choosing the AI
+
+| Option | Cost | Good to know |
+|---|---|---|
+| **ChatGPT** (default) | Included in your ChatGPT Go, Plus, Pro or Business plan | Uses OpenAI's official [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source) for local apps, which is still in preview. Arky AI shares your ChatGPT usage limits; you can see its usage and set a cap at chatgpt.com → Settings → Usage. It can't see your ChatGPT conversations or memory. |
+| **Groq** | Free plan with per-minute and daily limits, or a paid plan with the same key | Very fast. Create a key at [console.groq.com](https://console.groq.com/keys). |
+| **OpenAI API key** | Billed separately at platform.openai.com | Settings → Advanced. |
+
+## Privacy and account safety
+
+- **Safe for your WoW account.** Arky AI never touches the game client: it doesn't read its memory, send keystrokes or move your character. It's just a window on top of the game, like Discord's overlay.
+- **The addon only reads.** It writes your character's data to WoW's own SavedVariables file (`WTF\Account\<account>\SavedVariables\ArkyAI.lua`) when you `/reload`, log out or quit. It doesn't automate anything or connect to the internet.
+- **The AI only gets what each question needs.** Character, location, quests and professions always; bags, gear, talents or reputations only when you ask about them. You can turn game data off in Settings.
+- **Your data stays on your PC.** Chats, memory, settings and images live in `%APPDATA%\Arky AI`. Your ChatGPT session and API keys are stored encrypted with Windows DPAPI. *Sign out* in Settings revokes the ChatGPT session.
+- **No telemetry.** Arky AI only talks to the AI provider you chose (OpenAI or Groq), to Wowhead and Blizzard's icon CDN for item icons and tooltips, and to YouTube for videos.
+
+## Troubleshooting
+
+- **The chat doesn't show over the game.** Set WoW to *Windowed (Fullscreen)*. In exclusive fullscreen, Windows doesn't let other windows draw on top.
+- **Arky AI doesn't see my character.** Check that *Arky AI* is enabled in the AddOns list at character select, then type `/arky sync`. Right after installing the addon for the first time, restart WoW.
+- **Some quests are missing.** Expand the collapsed categories in your quest log so the addon can read them.
+- **<kbd>Alt</kbd>+<kbd>Q</kbd> does nothing.** Another app may be using it. Pick a different shortcut in Settings → Window.
+
+## Development
+
+Arky AI is an [Electron](https://www.electronjs.org/) app with a React interface, plus a Lua addon for WoW.
+
+```bash
+cd app
+npm install
+npm run dev
+```
+
+You need Node.js 22 or newer. If npm asks you to approve install scripts, approve `koffi` and `electron-winstaller`.
+
+| Command (in `app/`) | What it does |
+|---|---|
+| `npm run dev` | Interface with hot reload, plus Electron |
+| `npm start` | Builds the interface and opens the app |
+| `npm test` | Tests sign-in, the AI clients, the addon (on a simulated WoW API with [fengari](https://github.com/fengari-lua/fengari)), memory, links and translations |
+| `npm run typecheck` | Checks TypeScript types |
+| `npm run dist` | Builds the installer in `app/release/` |
+
+### Project layout
+
+```
+addon/ArkyAI/        The WoW addon (Lua). Saves your character's data to SavedVariables.
+app/electron/        Main process: overlay window, global shortcut, tray, settings, AI calls.
+  main.cjs           Window, shortcut, tray and app lifecycle.
+  chatgpt-auth.cjs   Sign in with ChatGPT (OAuth + PKCE), refresh and sign-out.
+  openai.cjs         AI requests: ChatGPT plan, Groq or an OpenAI API key.
+  prompt.cjs         System prompt and character context.
+  wow-context.cjs    Finds and watches the addon's data file and turns it into text for the AI.
+  lua-sv.cjs         SavedVariables reader (data only, never runs code).
+  item-icons.cjs     Item icons and tooltips from Wowhead, cached on disk.
+app/src/             React interface. Welcome.tsx is the first-run welcome.
+app/i18n/            Interface text in English and Spanish.
+app/scripts/         Tests.
+docs/                The website, published with GitHub Pages.
+```
+
+**Adding a language:** copy `app/i18n/en.json`, translate it and register it in `app/src/i18n.tsx` and `app/electron/i18n.cjs`. `npm test` checks that it has the same keys and `{…}` placeholders as English.
+
+## Website
+
+The website lives in [`docs/`](docs): `index.html` in English and `es/index.html` in Spanish. It's published with GitHub Pages from the `docs` folder of the `master` branch.
+
+## License
+
+[MIT](LICENSE) © Leoocast
+
+Arky AI is a fan project. It isn't affiliated with or endorsed by Blizzard Entertainment or OpenAI. World of Warcraft is a trademark of Blizzard Entertainment, Inc.

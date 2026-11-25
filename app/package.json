@@ -1,0 +1,88 @@
+{
+  "name": "arky-ai",
+  "productName": "Arky AI",
+  "version": "1.0.0-beta.1",
+  "description": "AI chat on top of World of Warcraft (overlay with Alt+Q)",
+  "author": "Leoocast",
+  "license": "MIT",
+  "homepage": "https://leoocast.github.io/arky-ai-wow/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Leoocast/arky-ai-wow.git"
+  },
+  "private": true,
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "concurrently -k -n vite,electron -c blue,magenta \"vite\" \"wait-on tcp:127.0.0.1:5173 && electron . --dev\"",
+    "build": "vite build",
+    "start": "vite build && electron .",
+    "icon": "electron scripts/gen-icon.cjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/test-chatgpt.cjs && node scripts/test-openai.cjs && node scripts/test-addon.cjs && node scripts/test-memory.cjs && node scripts/test-video-check.cjs && node scripts/test-i18n.cjs && node scripts/test-links.cjs",
+    "dist": "vite build && electron-builder --win nsis",
+    "dist:portable": "vite build && electron-builder --win portable"
+  },
+  "build": {
+    "appId": "com.arky.ai",
+    "productName": "Arky AI",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**",
+      "i18n/**",
+      "dist/**",
+      "assets/**",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/koffi/**"
+    ],
+    "extraResources": [
+      {
+        "from": "../addon/ArkyAI",
+        "to": "addon/ArkyAI"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "assets/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Arky AI",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "include": "build/installer.nsh",
+      "artifactName": "Arky-AI-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Arky-AI-${version}-portable.${ext}"
+    }
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "koffi": "^3.3.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.1",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "concurrently": "^10.0.7",
+    "electron": "^45.4.1",
+    "electron-builder": "^26.18.0",
+    "fengari": "^0.1.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "wait-on": "^9.5.1"
+  }
+}

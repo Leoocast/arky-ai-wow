@@ -1,0 +1,5 @@
+<Bindings>
+  <Binding name="ARKYAI_SYNC" header="ARKYAI">
+    ArkyAI_Sync()
+  </Binding>
+</Bindings>

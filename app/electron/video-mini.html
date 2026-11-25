@@ -1,0 +1,267 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src data:; frame-src https://www.youtube-nocookie.com"
+    />
+    <title>Arky AI</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: transparent;
+        overflow: hidden;
+        user-select: none;
+        font-family: 'Segoe UI', system-ui, sans-serif;
+      }
+      body {
+        box-sizing: border-box;
+        padding: 10px;
+        display: flex;
+        gap: 6px;
+        align-items: stretch;
+      }
+      .card {
+        flex: 1 1 auto;
+        min-width: 0;
+        border-radius: 12px;
+        overflow: hidden;
+        background: #000;
+        border: 1px solid #2c313b;
+        box-shadow: 0 10px 26px -10px rgba(0, 0, 0, 0.85);
+        animation: pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+      }
+      .card iframe {
+        width: 100%;
+        height: 100%;
+        border: 0;
+        display: block;
+      }
+      /* Mientras se mueve o cambia de tamaño, el vídeo no se queda con el ratón. */
+      .busy .card iframe {
+        pointer-events: none;
+      }
+
+      /* Botones a la derecha: solo con el ratón encima (se esconden un momento después de salir). */
+      .rail {
+        flex: 0 0 30px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        opacity: 0;
+        visibility: hidden;
+        transform: translateX(-4px);
+        transition:
+          opacity 0.2s 0.5s,
+          transform 0.2s 0.5s,
+          visibility 0s 0.7s;
+      }
+      .hover .rail,
+      .busy .rail,
+      .rail:hover,
+      .rail:focus-within {
+        opacity: 1;
+        visibility: visible;
+        transform: none;
+        transition:
+          opacity 0.15s,
+          transform 0.15s,
+          visibility 0s;
+      }
+      button {
+        width: 30px;
+        height: 30px;
+        flex: 0 0 30px;
+        padding: 0;
+        display: grid;
+        place-items: center;
+        border-radius: 9px;
+        border: 1px solid #2c313b;
+        background: #1c2028;
+        color: #c9ced8;
+        cursor: pointer;
+        box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.8);
+        transition:
+          background 0.15s,
+          color 0.15s,
+          transform 0.2s;
+        touch-action: none;
+      }
+      button:hover {
+        background: #262b35;
+        color: #fff;
+        transform: scale(1.06);
+      }
+      button.x:hover {
+        background: #3a1f24;
+        color: #ff8a8a;
+      }
+      #move {
+        cursor: grab;
+      }
+      .dragging #move {
+        cursor: grabbing;
+      }
+      #resize {
+        margin-top: auto;
+        cursor: nwse-resize;
+      }
+      .resizing,
+      .resizing * {
+        cursor: nwse-resize !important;
+      }
+      .dragging,
+      .dragging * {
+        cursor: grabbing !important;
+      }
+      button svg {
+        width: 15px;
+        height: 15px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .rm .card,
+      .rm .rail {
+        animation: none;
+        transition: none;
+      }
+      @keyframes pop {
+        from {
+          opacity: 0;
+          transform: scale(0.9);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card" id="card"></div>
+    <div class="rail">
+      <button id="move" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" />
+        </svg>
+      </button>
+      <button id="restore" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5" /></svg>
+      </button>
+      <button id="close" class="x" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
+      <button id="resize" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10v10H10M20 20 9 9M14 20l6-6" /></svg>
+      </button>
+    </div>
+    <script>
+      // El reproductor de YouTube cuenta por dónde va (con enablejsapi=1 y el mensaje "listening"):
+      // así, al devolver el vídeo al chat, sigue en el mismo segundo.
+      const ORIGIN = 'https://www.youtube-nocookie.com';
+      const root = document.documentElement;
+      const card = document.getElementById('card');
+      const $ = (id) => document.getElementById(id);
+      let frame = null;
+      let shownId = '';
+      let time = 0;
+
+      function listen() {
+        try {
+          frame?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), ORIGIN);
+        } catch {}
+      }
+
+      window.addEventListener('message', (e) => {
+        if (!frame || e.source !== frame.contentWindow || e.origin !== ORIGIN) return;
+        try {
+          const data = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+          const t = data?.info?.currentTime;
+          if (typeof t === 'number' && isFinite(t)) time = t;
+        } catch {}
+      });
+
+      window.mini.onState((s) => {
+        root.classList.toggle('rm', Boolean(s.reduceMotion));
+        $('move').title = s.move || '';
+        $('resize').title = s.resize || '';
+        $('restore').title = s.restore || '';
+        $('close').title = s.close || '';
+        if (s.id === shownId) return;
+        shownId = s.id;
+        time = s.start || 0;
+        const params = new URLSearchParams({ autoplay: '1', rel: '0', modestbranding: '1', fs: '0', enablejsapi: '1' });
+        if (s.start) params.set('start', String(s.start));
+        frame = document.createElement('iframe');
+        frame.src = `${ORIGIN}/embed/${s.id}?${params.toString()}`;
+        frame.title = s.title || 'YouTube';
+        frame.allow = 'autoplay; encrypted-media';
+        frame.referrerPolicy = 'strict-origin-when-cross-origin';
+        frame.addEventListener('load', () => {
+          listen();
+          // Por si el reproductor aún no estaba listo para escuchar.
+          setTimeout(listen, 1000);
+        });
+        card.replaceChildren(frame);
+      });
+
+      // El proceso principal mira si el ratón está encima (el vídeo se queda con sus movimientos).
+      window.mini.onHover((v) => root.classList.toggle('hover', v));
+
+      $('restore').addEventListener('click', () => window.mini.restore(time));
+      $('close').addEventListener('click', () => window.mini.close());
+      window.mini.onPull(() => window.mini.restore(time));
+
+      /**
+       * Arrastrar un botón: avisa al proceso principal del desplazamiento (en px de pantalla) desde que se
+       * pulsó. Solo cuenta como arrastre a partir de 3 px (así el doble clic de "mover" no la mueve).
+       */
+      function dragHandle(el, cls, api) {
+        let from = null;
+        let started = false;
+        el.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return;
+          el.setPointerCapture(e.pointerId);
+          from = { x: e.screenX, y: e.screenY };
+          started = false;
+        });
+        el.addEventListener('pointermove', (e) => {
+          if (!from) return;
+          const dx = e.screenX - from.x;
+          const dy = e.screenY - from.y;
+          if (!started) {
+            if (Math.hypot(dx, dy) < 3) return;
+            started = true;
+            root.classList.add('busy', cls);
+            api.start();
+          }
+          api.move(dx, dy);
+        });
+        const end = () => {
+          if (!from) return;
+          from = null;
+          root.classList.remove('busy', cls);
+          if (started) api.end();
+          started = false;
+        };
+        el.addEventListener('pointerup', end);
+        el.addEventListener('pointercancel', end);
+      }
+
+      dragHandle($('move'), 'dragging', {
+        start: window.mini.dragStart,
+        move: window.mini.dragMove,
+        end: window.mini.dragEnd,
+      });
+      $('move').addEventListener('dblclick', () => window.mini.dock());
+
+      dragHandle($('resize'), 'resizing', {
+        start: window.mini.resizeStart,
+        move: window.mini.resizeMove,
+        end: window.mini.resizeEnd,
+      });
+    </script>
+  </body>
+</html>

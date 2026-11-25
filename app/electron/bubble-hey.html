@@ -1,0 +1,162 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'"
+    />
+    <title>Arky AI</title>
+    <!-- Globo "¡Hey!" que sale junto al compañero flotante cuando Arky AI respondió estando oculto.
+         La ventana es transparente; el proceso principal la coloca encima (o debajo) del compañero y
+         dice en --tail dónde queda su centro, para que el piquito le apunte. -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: transparent;
+        overflow: hidden;
+        user-select: none;
+      }
+      .wrap {
+        position: absolute;
+        inset: 0;
+      }
+      .hey {
+        --tail-in: 50%; /* dónde apunta el piquito, desde el borde izquierdo del globo */
+        position: absolute;
+        bottom: 9px;
+        left: 0;
+        padding: 5px 11px 6px;
+        border-radius: 11px;
+        background: linear-gradient(180deg, #34477c, #1d2539);
+        border: 1px solid rgba(126, 166, 255, 0.6);
+        box-shadow:
+          0 0 0 1px rgba(5, 6, 9, 0.55),
+          0 0 10px rgba(91, 134, 240, 0.4),
+          0 4px 10px -4px rgba(0, 0, 0, 0.75);
+        color: #f4f6ff;
+        font: 700 13px/1.15 'Segoe UI', sans-serif;
+        letter-spacing: 0.2px;
+        white-space: nowrap;
+        cursor: pointer;
+        transform-origin: var(--tail-in) 100%;
+        animation:
+          hey-pop 0.45s cubic-bezier(0.2, 0.9, 0.25, 1.15) both,
+          hey-float 1.6s ease-in-out 0.45s infinite;
+      }
+      /* Piquito: un cuadradito girado, del color del borde inferior del globo, que tapa su borde. */
+      .hey::after {
+        content: '';
+        position: absolute;
+        left: calc(var(--tail-in) - 5px);
+        bottom: -6px;
+        width: 9px;
+        height: 9px;
+        background: #1d2539;
+        border-right: 1px solid rgba(126, 166, 255, 0.6);
+        border-bottom: 1px solid rgba(126, 166, 255, 0.6);
+        transform: rotate(45deg);
+      }
+      .hey:hover {
+        border-color: rgba(126, 166, 255, 0.9);
+      }
+      /* Debajo del compañero (no cabe encima): el piquito apunta hacia arriba. */
+      .below .hey {
+        bottom: auto;
+        top: 9px;
+        transform-origin: var(--tail-in) 0;
+        background: linear-gradient(0deg, #34477c, #1d2539);
+      }
+      .below .hey::after {
+        bottom: auto;
+        top: -6px;
+        border: 0;
+        border-left: 1px solid rgba(126, 166, 255, 0.6);
+        border-top: 1px solid rgba(126, 166, 255, 0.6);
+      }
+      .out .hey {
+        animation: none;
+        opacity: 0;
+        transform: scale(0.6);
+        transition:
+          opacity 0.16s ease-in,
+          transform 0.16s ease-in;
+      }
+      .rm .hey {
+        animation: none;
+        transition: none;
+      }
+      @keyframes hey-pop {
+        0% {
+          opacity: 0;
+          transform: scale(0.4) rotate(-6deg);
+        }
+        60% {
+          opacity: 1;
+          transform: scale(1.08) rotate(2deg);
+        }
+        100% {
+          transform: none;
+        }
+      }
+      @keyframes hey-float {
+        0%,
+        60%,
+        100% {
+          transform: translateY(0);
+        }
+        15% {
+          transform: translateY(-2px) rotate(-2deg);
+        }
+        42% {
+          transform: translateY(-1px) rotate(2deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .hey {
+          animation: none;
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap" id="wrap">
+      <div class="hey" id="hey" role="button"></div>
+    </div>
+    <script>
+      const wrap = document.getElementById('wrap');
+      const globe = document.getElementById('hey');
+      const MARGIN = 8; // hueco a los lados para que el brillo no se corte en el borde de la ventana
+
+      globe.addEventListener('click', () => window.hey.click());
+
+      window.hey.onState((s) => {
+        if (s.out) {
+          wrap.classList.add('out');
+          return;
+        }
+        globe.textContent = s.text || 'Hey!';
+        globe.title = s.tip || '';
+        globe.setAttribute('aria-label', s.tip || s.text || 'Arky AI');
+        wrap.classList.toggle('below', Boolean(s.below));
+        document.documentElement.classList.toggle('rm', Boolean(s.reduceMotion));
+        // El globo se centra en el compañero si cabe; si no, se pega al borde y solo el piquito le apunta.
+        const w = globe.offsetWidth;
+        const max = window.innerWidth - MARGIN - w;
+        const left = Math.round(Math.max(MARGIN, Math.min(max, s.tail - w / 2)));
+        globe.style.left = `${left}px`;
+        const tailIn = Math.max(12, Math.min(w - 12, s.tail - left));
+        globe.style.setProperty('--tail-in', `${tailIn}px`);
+        if (!s.fresh) return;
+        // Recién salido: vuelve a lanzar la animación de entrada.
+        wrap.classList.remove('out');
+        globe.style.animation = 'none';
+        void globe.offsetWidth;
+        globe.style.animation = '';
+      });
+    </script>
+  </body>
+</html>

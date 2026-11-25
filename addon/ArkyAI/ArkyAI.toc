@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: Arky AI
+## Notes: Shares your character's context with Arky AI, the AI chat for WoW.
+## Notes-esMX: Comparte el contexto de tu personaje con Arky AI, el chat de IA para WoW.
+## Notes-esES: Comparte el contexto de tu personaje con Arky AI, el chat de IA para WoW.
+## Author: Leoocast
+## Version: 1.0.0
+## SavedVariables: ArkyDB
+## OptionalDeps: QuestieDB
+## IconTexture: Interface\Icons\INV_Misc_Book_09
+
+ArkyAI.lua
