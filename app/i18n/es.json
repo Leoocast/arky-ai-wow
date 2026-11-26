@@ -555,7 +555,16 @@
       "SecondaryHandSlot": "Mano izquierda",
       "RangedSlot": "A distancia"
     },
-    "ilvlShort": "nivel de objeto"
+    "ilvlShort": "nivel de objeto",
+    "ahPrice": "Subasta",
+    "vendorPrice": "Vendedor",
+    "seenToday": "visto hoy",
+    "seenYesterday": "visto ayer",
+    "seenDays": "hace {n} d",
+    "coinGold": "oro",
+    "coinSilver": "plata",
+    "coinCopper": "cobre",
+    "stackPrice": "Los {n} en la subasta"
   },
   "welcome": {
     "title": "Bienvenida",
@@ -619,5 +628,34 @@
     "start": "Empezar a chatear",
     "next": "Siguiente",
     "back": "Atrás"
+  },
+  "addons": {
+    "title": "Addons que ayudan a Arky AI",
+    "intro": "No son obligatorios: Arky AI funciona sin ellos, pero con ellos sabe más de tu partida y te responde mejor.",
+    "check": "Comprobar",
+    "checking": "Comprobando…",
+    "noWow": "No encuentro la carpeta de WoW: elígela arriba para comprobar tus addons.",
+    "installed": "Instalado: {names}",
+    "missing": "No instalado",
+    "install": "Instalar {name}",
+    "questieVia": "QuestieDB viene con Questie",
+    "notActive": "Está instalado, pero el juego no lo tiene activo: actívalo en la lista de addons del juego y haz /reload.",
+    "auctionPrices": "{n} precios de la subasta",
+    "auctionEmpty": "Aún sin precios: escanea en la casa de subastas con Auctionator y luego haz /arky sync.",
+    "questie": {
+      "name": "QuestieDB",
+      "purpose": "A quién se entrega cada misión y dónde, con su waypoint."
+    },
+    "auctionator": {
+      "name": "Auctionator",
+      "purpose": "Precios de la subasta: cuánto vale cada objeto y qué te conviene vender."
+    },
+    "waypoints": {
+      "name": "Waypoints: Shortest Path Forever o TomTom",
+      "purpose": "La flecha hasta el sitio cuando pegas los comandos /way que te da Arky AI (basta con uno de los dos)."
+    },
+    "scanToday": "último escaneo hoy",
+    "scanYesterday": "último escaneo ayer",
+    "scanDays": "último escaneo hace {n} d"
   }
 }

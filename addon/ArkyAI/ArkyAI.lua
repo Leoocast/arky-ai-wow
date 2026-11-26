@@ -4,7 +4,7 @@
 --
 -- El addon solo LEE información del juego: no automatiza nada ni envía nada a internet.
 
-local VERSION = "1.0.1"
+local VERSION = "1.0.2"
 local SCHEMA = 1
 local DEBOUNCE_SECONDS = 3
 
@@ -31,6 +31,8 @@ local STRINGS = {
     helpNoKey = "  Puedes poner una tecla para /arky sync en las opciones de teclas del juego (sección Arky AI)",
     keyAssigned = "atajo listo: pulsa %s para enviar tus datos a la app. Puedes cambiarlo en las opciones de teclas del juego (sección Arky AI).",
     inCombat = "en combate no se puede recargar la interfaz. Prueba cuando salgas del combate.",
+    auction = "%d precios de la subasta (Auctionator) listos para la app.",
+    auctionEmpty = "Auctionator aún no tiene precios: escanea en la casa de subastas y la app los verá.",
   },
   en = {
     noData = "no data yet. Wait a few seconds or type /arky sync.",
@@ -47,6 +49,8 @@ local STRINGS = {
     helpNoKey = "  You can set a key for /arky sync in the game's key bindings (Arky AI section)",
     keyAssigned = "shortcut ready: press %s to send your data to the app. You can change it in the game's key bindings (Arky AI section).",
     inCombat = "the UI can't be reloaded in combat. Try again once you're out of combat.",
+    auction = "%d auction house prices (Auctionator) ready for the app.",
+    auctionEmpty = "Auctionator has no prices yet: scan at the auction house and the app will see them.",
   },
 }
 local L = STRINGS[(GetLocale() or ""):sub(1, 2) == "es" and "es" or "en"]
@@ -402,6 +406,168 @@ local function addGearInfo(entry, link, itemID)
   entry.stats = itemStats(link)
 end
 
+-- ---------------------------------------------------------------------------
+-- Precios de la subasta, de Auctionator (si está instalado). Auctionator los apunta cada vez que el
+-- jugador escanea en la casa de subastas; aquí solo se leen. Todo va con pcall: si Auctionator cambia
+-- por dentro, se queda sin precios y lo demás sigue igual.
+-- ---------------------------------------------------------------------------
+
+local AUCTIONATOR_CALLER = "Arky AI"
+-- Tope de precios que se guardan (los más recientes), para que el archivo no crezca sin límite.
+local MAX_AUCTION_ITEMS = 20000
+
+local function auctionator()
+  local a = _G.Auctionator
+  if type(a) == "table" and type(a.API) == "table" and type(a.API.v1) == "table" then return a end
+end
+
+-- Precio por unidad en la subasta (cobre) y días desde que se vio, de un objeto por su enlace.
+-- Con el enlace, Auctionator distingue las variantes ("… del oso") y cae al precio base si no la tiene.
+local function auctionPrice(link)
+  local a = auctionator()
+  if not (a and link) then return nil end
+  local okPrice, price = pcall(a.API.v1.GetAuctionPriceByItemLink, AUCTIONATOR_CALLER, link)
+  if not okPrice or type(price) ~= "number" or price <= 0 then return nil end
+  local okAge, age = pcall(a.API.v1.GetAuctionAgeByItemLink, AUCTIONATOR_CALLER, link)
+  return price, (okAge and type(age) == "number") and age or nil
+end
+
+-- Lo que paga un vendedor por unidad (cobre), o nil si no lo compra.
+local function vendorPrice(link)
+  if not (GetItemInfo and link) then return nil end
+  local ok, price = pcall(function() return select(11, GetItemInfo(link)) end)
+  if ok and type(price) == "number" and price > 0 then return price end
+end
+
+local function addPrices(entry, link)
+  local price, age = auctionPrice(link)
+  if price then
+    entry.ah = price
+    entry.ahDays = age
+  end
+  entry.vendor = vendorPrice(link)
+end
+
+-- Nombre de un objeto por su ID (si el juego no lo tiene en caché, se pide para la próxima vez).
+local function itemNameByID(id)
+  if C_Item and C_Item.GetItemNameByID then
+    local ok, name = pcall(C_Item.GetItemNameByID, id)
+    if ok and type(name) == "string" and name ~= "" then return name end
+  end
+  if GetItemInfo then
+    local ok, name = pcall(GetItemInfo, id)
+    if ok and type(name) == "string" and name ~= "" then return name end
+  end
+  if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+end
+
+local function latestDay(days)
+  local best
+  if type(days) == "table" then
+    for day in pairs(days) do
+      local d = tonumber(day)
+      if d and (not best or d > best) then best = d end
+    end
+  end
+  return best
+end
+
+-- Qué guarda Auctionator de cada objeto: "123" (normal), "gr:123:7" (variante con sufijo, WoW Forever)
+-- o "g:123:250" (por nivel de objeto, otras versiones). Las mascotas ("p:…") no se exportan.
+local function parseAuctionKey(key)
+  local id = key:match("^(%d+)$")
+  if id then return tonumber(id) end
+  local gid, suffix = key:match("^gr:(%d+):(%d+)$")
+  if gid then return tonumber(gid), tonumber(suffix) end
+  local lid, ilvl = key:match("^g:(%d+):(%d+)$")
+  if lid then return tonumber(lid), nil, tonumber(ilvl) end
+end
+
+-- Reino de la subasta que usa Auctionator ahora (los personajes del mismo reino y facción la comparten).
+local function auctionRealm()
+  local a = auctionator()
+  local realm = a and type(a.State) == "table" and a.State.CurrentRealm
+  if type(realm) == "string" and realm ~= "" then return realm end
+end
+
+local function collectAuction()
+  local realm = auctionRealm()
+  if realm then return { addon = "Auctionator", realm = realm } end
+end
+
+-- Todos los precios que tiene Auctionator del reino actual, con su nombre, para que la app pueda
+-- responder "¿cuánto vale…?" aunque no lo lleves encima. Va en ArkyDB.auction[reino], no en cada
+-- personaje. Devuelve el reino y cuántos precios guardó (nil si no hay Auctionator).
+local function exportAuction()
+  local a = auctionator()
+  local realm = auctionRealm()
+  -- Auctionator.Database.db es su tabla de precios del reino actual (al cerrar sesión, Auctionator
+  -- comprime AUCTIONATOR_PRICE_DATABASE, pero esta tabla sigue igual).
+  local db = a and type(a.Database) == "table" and a.Database.db
+  if not realm or type(db) ~= "table" then return nil end
+
+  ArkyDB = ArkyDB or {}
+  ArkyDB.auction = ArkyDB.auction or {}
+  local previous = ArkyDB.auction[realm]
+  -- Nombres de la vez anterior, por si alguno ya no está en la caché del juego.
+  local known = {}
+  if type(previous) == "table" and type(previous.items) == "table" then
+    for _, it in ipairs(previous.items) do
+      if type(it) == "table" and it.name then known[it.key or tostring(it.id)] = it.name end
+    end
+  end
+  -- Sufijos de las variantes en el idioma del juego ("del oso"): Auctionator guarda su número.
+  local suffixes = {}
+  local toLabel = type(a.Utilities) == "table" and a.Utilities.SuffixesToLabel
+  if type(toLabel) == "table" then
+    for text, index in pairs(toLabel) do suffixes[index] = text end
+  end
+
+  local items, unnamed = {}, 0
+  for key, data in pairs(db) do
+    if type(key) == "string" and type(data) == "table" and type(data.m) == "number" and data.m > 0 then
+      local id, suffix, ilvl = parseAuctionKey(key)
+      if id then
+        local name = itemNameByID(id)
+        if name and suffix then
+          name = suffixes[suffix] and (name .. " " .. suffixes[suffix]) or nil
+        end
+        name = name or known[key]
+        if name then
+          local day = latestDay(data.h)
+          local qty = day and type(data.a) == "table" and (data.a[tostring(day)] or data.a[day]) or nil
+          items[#items + 1] = {
+            key = (suffix or ilvl) and key or nil,
+            id = id,
+            name = name,
+            ilvl = ilvl,
+            price = data.m,
+            qty = type(qty) == "number" and qty or nil,
+            day = day,
+          }
+        else
+          unnamed = unnamed + 1
+        end
+      end
+    end
+  end
+  if #items > MAX_AUCTION_ITEMS then
+    table.sort(items, function(x, y) return (x.day or 0) > (y.day or 0) end)
+    for i = #items, MAX_AUCTION_ITEMS + 1, -1 do items[i] = nil end
+  end
+
+  ArkyDB.auction[realm] = {
+    updated = time(),
+    addon = "Auctionator",
+    version = type(a.State) == "table" and a.State.CurrentVersion or nil,
+    -- Auctionator cuenta los días desde aquí (hora local): día de cada precio = day0 + day * 86400.
+    day0 = type(a.Constants) == "table" and a.Constants.SCAN_DAY_0 or nil,
+    items = items,
+    unnamed = unnamed > 0 and unnamed or nil,
+  }
+  return realm, #items
+end
+
 local function collectEquipment()
   local items = {}
   for _, slotName in ipairs(EQUIP_SLOTS) do
@@ -417,6 +583,7 @@ local function collectEquipment()
           quality = GetInventoryItemQuality("player", slotID),
         }
         addGearInfo(entry, link, entry.id)
+        pcall(addPrices, entry, link)
         items[#items + 1] = entry
       end
     end
@@ -457,6 +624,7 @@ local function collectBags()
             entry.subclassID = subclassID
           end
           pcall(addGearInfo, entry, link, itemID)
+          pcall(addPrices, entry, link)
           byName[name] = entry
           items[#items + 1] = entry
         end
@@ -594,6 +762,7 @@ local SECTIONS = {
   { "reputations", collectReputations },
   { "group", collectGroup },
   { "target", collectTarget },
+  { "auction", collectAuction },
 }
 
 -- ---------------------------------------------------------------------------
@@ -775,6 +944,8 @@ frame:SetScript("OnEvent", function(_, event)
     -- Última instantánea justo antes de que WoW escriba el archivo, si el juego aún tiene los datos.
     -- Si ya los descargó, se queda la última buena (la de los eventos, como mucho de hace unos segundos).
     if loggedIn and playerDataLoaded() then pcall(snapshot, "logout") end
+    -- Los precios de la subasta no dependen de que el personaje siga cargado: se guardan siempre.
+    if loggedIn then pcall(exportAuction) end
   else
     scheduleSnapshot(event)
   end
@@ -807,6 +978,10 @@ local function printStatus()
   end
   if snap.errors then
     say(L.errors .. table.concat(snap.errors, "; "))
+  end
+  local ok, realm, prices = pcall(exportAuction)
+  if ok and realm then
+    say(prices > 0 and string.format(L.auction, prices) or L.auctionEmpty)
   end
   say(L.whenSent)
 end

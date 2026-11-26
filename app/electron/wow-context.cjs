@@ -5,6 +5,9 @@ const path = require('node:path');
 const { parseSavedVariables } = require('./lua-sv.cjs');
 const icons = require('./wow-icons.cjs');
 const { tr } = require('./i18n.cjs');
+const auctionData = require('./auction.cjs');
+
+const { money } = auctionData;
 
 // Dónde suele estar WoW: la carpeta "World of Warcraft" (dentro está _forever_) en cualquier unidad.
 const WOW_ROOTS = [
@@ -148,7 +151,14 @@ function readContext(file) {
   if (!db || typeof db !== 'object' || !db.chars) return null;
   const key = db.last && db.chars[db.last] ? db.last : Object.keys(db.chars)[0];
   const snap = key ? db.chars[key] : null;
-  return snap ? { key, snap } : null;
+  if (!snap) return null;
+  // Precios de la subasta (addon 1.0.2, con Auctionator): van por reino, no por personaje.
+  const realm = snap.auction && typeof snap.auction.realm === 'string' ? snap.auction.realm : '';
+  // Si el addon ve Auctionator pero aún no ha guardado sus precios (se guardan al cerrar sesión o con
+  // /reload), se trata como Auctionator sin precios.
+  const saved = realm && db.auction && typeof db.auction === 'object' ? db.auction[realm] : null;
+  const auction = realm ? auctionData.normalizeAuction(saved && typeof saved === 'object' ? saved : { items: [] }, realm) : null;
+  return { key, snap, auction };
 }
 
 // Las listas de Lua llegan como array; si llegan como objeto (o faltan), se tratan con cuidado.
@@ -170,6 +180,18 @@ function gearFields(x) {
     for (const [k, v] of Object.entries(x.stats)) if (typeof v === 'number' && v) stats[k] = v;
     if (Object.keys(stats).length) out.stats = stats;
   }
+  return out;
+}
+
+// Precio en la subasta (cobre por unidad, y hace cuántos días se vio) y lo que paga un vendedor.
+function priceFields(x, auction) {
+  const out = {};
+  const ah = auctionData.priceOf(x, auction);
+  if (ah) {
+    out.ah = ah.price;
+    if (ah.days != null) out.ahDays = ah.days;
+  }
+  if (Number(x.vendor) > 0) out.vendor = Number(x.vendor);
   return out;
 }
 
@@ -200,7 +222,7 @@ function playerStats(st) {
 
 function summarize(ctx, file, mtimeMs) {
   if (!ctx) return { available: false };
-  const { snap } = ctx;
+  const { snap, auction } = ctx;
   const c = snap.character || {};
   const loc = snap.location || {};
   const quests = asList(snap.quests && snap.quests.list);
@@ -268,6 +290,7 @@ function summarize(ctx, file, mtimeMs) {
         subType: it.subType || '',
         classId: it.classID ?? null,
         ...gearFields(it),
+        ...priceFields(it, auction),
       })),
       equipment: asList(snap.equipment).map((e) => ({
         id: e.id ?? null,
@@ -276,6 +299,7 @@ function summarize(ctx, file, mtimeMs) {
         quality: e.quality ?? null,
         ...(e.slotKey ? { slotKey: String(e.slotKey) } : {}),
         ...gearFields(e),
+        ...priceFields(e, auction),
       })),
     },
     // Estadísticas del personaje y nombres de las estadísticas en el idioma del juego.
@@ -300,19 +324,13 @@ function summarize(ctx, file, mtimeMs) {
     collapsedHeaders: asList(snap.quests && snap.quests.collapsedHeaders),
     // ¿El addon pudo leer QuestieDB? (para saber si faltan los puntos de entrega)
     questieDB: Boolean(snap.quests && snap.quests.questieDB),
+    // Precios de la subasta (Auctionator): cuántos hay y de cuándo es el último escaneo.
+    auction: auction ? { addon: auction.addon, realm: auction.realm, count: auction.items.length, newestAt: auction.newestAt } : null,
     errors: asList(snap.errors),
   };
 }
 
 // ---------- Texto para la IA ----------
-
-function money(copper) {
-  const c = Number(copper) || 0;
-  const g = Math.floor(c / 10000);
-  const s = Math.floor((c % 10000) / 100);
-  const b = c % 100;
-  return [g ? `${g}o` : '', s ? `${s}p` : '', `${b}c`].filter(Boolean).join(' ');
-}
 
 const QUALITY = ['gris', 'blanco', 'verde', 'azul', 'épico', 'legendario', 'artefacto', 'reliquia'];
 
@@ -366,14 +384,14 @@ function formatSkills(skills) {
 
 /**
  * ¿La foto se tomó cuando WoW ya había descargado al personaje? Pasa al salir del juego con un addon
- * anterior a la 0.2.4: la mochila da 0 huecos (dentro del juego siempre tiene), y el equipo, el oro, la
+ * anterior a la 1.0.1: la mochila da 0 huecos (dentro del juego siempre tiene), y el equipo, el oro, la
  * experiencia, las estadísticas, las profesiones y los objetivos de las misiones salen vacíos.
  */
 function isUnloadedSnapshot(snap) {
   return Boolean(snap && snap.bags && Number(snap.bags.slots) === 0);
 }
 
-function buildContextText(snapshot, question = '', { updatedAt } = {}) {
+function buildContextText(snapshot, question = '', { updatedAt, auction = null } = {}) {
   const snap = snapshot || {};
   const c = snap.character || {};
   const loc = snap.location || {};
@@ -439,10 +457,33 @@ function buildContextText(snapshot, question = '', { updatedAt } = {}) {
     );
   }
   if (snap.bags && !unloaded) {
-    const items = asList(snap.bags.items).map(
-      (it) => `${it.name}${it.count > 1 ? ` x${it.count}` : ''}${it.equipLoc ? gearText(it) : ''}`,
-    );
-    out.push(`Bolsas (${snap.bags.free}/${snap.bags.slots} huecos libres): ${items.join(', ') || 'vacías'}.`);
+    let ahTotal = 0;
+    let ahCount = 0;
+    let vendorTotal = 0;
+    const items = asList(snap.bags.items).map((it) => {
+      const p = priceFields(it, auction);
+      const count = Number(it.count) || 1;
+      const prices = [];
+      if (p.ah) {
+        prices.push(`subasta ${money(p.ah)}`);
+        ahTotal += p.ah * count;
+        ahCount++;
+      }
+      if (p.vendor) {
+        prices.push(`tienda ${money(p.vendor)}`);
+        vendorTotal += p.vendor * count;
+      }
+      return `${it.name}${count > 1 ? ` x${count}` : ''}${it.equipLoc ? gearText(it) : ''}${prices.length ? ` [${prices.join(', ')}]` : ''}`;
+    });
+    const note =
+      ahCount || vendorTotal ? '; precios por unidad: «subasta» es el de Auctionator y «tienda» lo que paga un vendedor' : '';
+    out.push(`Bolsas (${snap.bags.free}/${snap.bags.slots} huecos libres${note}): ${items.join(', ') || 'vacías'}.`);
+    if (ahCount || vendorTotal) {
+      const parts = [];
+      if (ahCount) parts.push(`en la subasta unos ${money(ahTotal)} (solo cuenta lo que tiene precio en Auctionator)`);
+      if (vendorTotal) parts.push(`a un vendedor ${money(vendorTotal)}`);
+      out.push(`Lo que vale lo que lleva en las bolsas: ${parts.join('; ')}.`);
+    }
   }
   const ps = unloaded ? null : playerStats(snap.stats);
   if (ps && ps.primary.some((v) => v != null)) {
@@ -478,6 +519,14 @@ function buildContextText(snapshot, question = '', { updatedAt } = {}) {
       `Objetivo seleccionado: ${t.name}, nivel ${t.level === -1 ? '??' : t.level}${t.classification && t.classification !== 'normal' ? ` (${t.classification})` : ''}${t.creatureType ? `, ${t.creatureType}` : ''}${t.hostile ? ', hostil' : ''}${t.dead ? ', muerto' : ''}.`,
     );
   }
+
+  // Subasta: solo los objetos que nombra la pregunta (o lo más caro, si pregunta por precios).
+  const auctionText = auction
+    ? auctionData.auctionContextText(auction, question)
+    : snap.addonVersion && compareVersions(snap.addonVersion, '1.0.2') >= 0
+      ? auctionData.noAuctionText(question)
+      : '';
+  if (auctionText) out.push(auctionText);
 
   return out.join('\n\n');
 }
@@ -525,7 +574,9 @@ function createContextWatcher({ getWowPath, onChange, intervalMs = 2500 }) {
     refresh: () => check(true),
     summary: () => current.summary,
     contextFor: (question) =>
-      current.ctx ? buildContextText(current.ctx.snap, question, { updatedAt: current.mtimeMs }) : '',
+      current.ctx
+        ? buildContextText(current.ctx.snap, question, { updatedAt: current.mtimeMs, auction: current.ctx.auction })
+        : '',
   };
 }
 
@@ -573,13 +624,48 @@ const WAYPOINT_ADDONS = [
  */
 function waypointAddons(wowPath) {
   if (!wowPath || !isWowFolder(wowPath)) return null;
-  return WAYPOINT_ADDONS.filter((a) => {
-    try {
-      return fs.readdirSync(path.join(addonsDir(wowPath), a.folder)).some((f) => /\.toc$/i.test(f));
-    } catch {
-      return false;
-    }
-  }).map(({ id, title }) => ({ id, title }));
+  return WAYPOINT_ADDONS.filter((a) => hasAddon(wowPath, a.folder)).map(({ id, title }) => ({ id, title }));
+}
+
+/** ¿Hay en AddOns una carpeta con ese nombre y algún .toc dentro? (Sin .toc WoW no lo carga.) */
+function hasAddon(wowPath, folder) {
+  try {
+    return fs.readdirSync(path.join(addonsDir(wowPath), folder)).some((f) => /\.toc$/i.test(f));
+  } catch {
+    return false;
+  }
+}
+
+// Addons de otros autores con los que Arky AI responde mejor. Ninguno es obligatorio. En cada uno basta
+// con una de sus opciones. QuestieDB no tiene página propia: se instala con Questie.
+const RECOMMENDED_ADDONS = [
+  {
+    id: 'questie',
+    options: [{ folder: 'QuestieDB', title: 'QuestieDB', url: 'https://www.curseforge.com/wow/addons/questie' }],
+  },
+  {
+    id: 'auctionator',
+    options: [{ folder: 'Auctionator', title: 'Auctionator', url: 'https://www.curseforge.com/wow/addons/auctionator' }],
+  },
+  {
+    id: 'waypoints',
+    options: [
+      { folder: 'ShortestPathForever', title: 'Shortest Path Forever', url: 'https://www.curseforge.com/wow/addons/shortest-path-forever' },
+      { folder: 'TomTom', title: 'TomTom', url: 'https://www.curseforge.com/wow/addons/tomtom' },
+    ],
+  },
+];
+
+/**
+ * Qué addons recomendados están en la carpeta AddOns: [{ id, installed, options: [{ title, url, installed }] }].
+ * null si no se sabe dónde está WoW. Solo mira los archivos: si están activos en el juego lo dice el addon.
+ */
+function recommendedAddons(wowPath) {
+  if (!wowPath || !isWowFolder(wowPath)) return null;
+  return RECOMMENDED_ADDONS.map((r) => {
+    const options = r.options.map((o) => ({ title: o.title, url: o.url, installed: hasAddon(wowPath, o.folder) }));
+    return { id: r.id, installed: options.some((o) => o.installed), options };
+  });
 }
 
 /** Copia el addon a Interface\AddOns\ArkyAI. */
@@ -618,5 +704,6 @@ module.exports = {
   addonStatus,
   installAddon,
   waypointAddons,
+  recommendedAddons,
   ADDON_NAME,
 };

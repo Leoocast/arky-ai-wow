@@ -11,6 +11,7 @@ const assert = require('node:assert/strict');
 const { lua, lauxlib, lualib, to_luastring } = require('fengari');
 const { parseSavedVariables } = require('../electron/lua-sv.cjs');
 const wow = require('../electron/wow-context.cjs');
+const auction = require('../electron/auction.cjs');
 
 const ADDON_DIR = path.join(__dirname, '..', '..', 'addon', 'ArkyAI');
 
@@ -276,6 +277,174 @@ runLua(L, MOCK_API, 'mock');
 runLua(L, SERIALIZER, 'serializer');
 runLua(L, fs.readFileSync(path.join(ADDON_DIR, 'ArkyAI.lua'), 'utf8'), 'ArkyAI.lua');
 
+// Auctionator simulado: su API pública y su tabla de precios (Auctionator.Database.db).
+const AUCTIONATOR_MOCK = String.raw`
+SCAN_DAY_0 = os.time({ year = 2020, month = 1, day = 1, hour = 0 })
+TODAY = math.floor((os.time() - SCAN_DAY_0) / 86400)
+local today, yesterday = tostring(TODAY), tostring(TODAY - 1)
+apiCalls = {}
+Auctionator = {
+  API = { v1 = {
+    GetAuctionPriceByItemLink = function(caller, link)
+      apiCalls[#apiCalls + 1] = caller
+      if link:find("item:2|", 1, true) then return 120 end
+      return nil
+    end,
+    GetAuctionAgeByItemLink = function(_, link)
+      if link:find("item:2|", 1, true) then return 1 end
+    end,
+  } },
+  State = { CurrentRealm = "Shadowheart Horde", CurrentVersion = "354" },
+  Constants = { SCAN_DAY_0 = SCAN_DAY_0 },
+  Utilities = { SuffixesToLabel = { ["del oso"] = 7 } },
+  Database = { db = {
+    ["2"] = { m = 120, h = { [today] = 130, [yesterday] = 150 }, l = {}, a = { [today] = 340 } },
+    ["2589"] = { m = 95, h = { [today] = 95 }, l = {}, a = { [today] = 12 } },
+    ["gr:15000:7"] = { m = 55000, h = { [yesterday] = 55000 }, l = {}, a = {} },
+    ["gr:15000:99"] = { m = 1, h = { [today] = 1 } },   -- sufijo desconocido: sin nombre
+    ["p:123"] = { m = 5, h = { [today] = 5 } },         -- mascota: no se exporta
+    ["999"] = { m = 0, h = {} },                        -- sin precio
+    ["777"] = { m = 500, h = { [today] = 500 } },       -- el juego aún no tiene su nombre
+    suffixes = true,
+    version = 2,
+  } },
+}
+local NAMES = { [2] = "Paño de lino", [2589] = "Tela de lino", [15000] = "Capa de bandido" }
+requested = {}
+C_Item = {
+  GetItemNameByID = function(id) return NAMES[id] end,
+  RequestLoadItemDataByID = function(id) requested[#requested + 1] = id end,
+}
+-- Precio de venta a un vendedor (11.º valor de GetItemInfo) para el agua.
+local realGetItemInfo = GetItemInfo
+function GetItemInfo(item)
+  if type(item) == "string" and item:find("item:1|", 1, true) then
+    return "Agua refrescante", item, 1, 5, 1, "Consumible", "Comida y bebida", 20, "", 0, 25
+  end
+  return realGetItemInfo(item)
+end
+function ForgetName(id) NAMES[id] = nil end
+`;
+
+async function testAuction() {
+  const A = lauxlib.luaL_newstate();
+  lualib.luaL_openlibs(A);
+  runLua(A, MOCK_API, 'mock');
+  runLua(A, SERIALIZER, 'serializer');
+  runLua(A, AUCTIONATOR_MOCK, 'auctionator');
+  runLua(A, fs.readFileSync(path.join(ADDON_DIR, 'ArkyAI.lua'), 'utf8'), 'ArkyAI.lua');
+  runLua(A, 'FireEvent("PLAYER_LOGIN"); RunTimers()', 'a-login');
+  assert.equal(runLua(A, 'return apiCalls[1]', 'a-caller'), 'Arky AI', 'el addon se identifica ante la API de Auctionator');
+  // Antes del primer cierre de sesión solo se sabe el reino: la lista de precios se guarda al salir.
+  assert.equal(runLua(A, 'return ArkyDB.chars["Arky-Shadowheart"].auction.realm', 'a-realm'), 'Shadowheart Horde');
+  assert.equal(runLua(A, 'return ArkyDB.auction == nil', 'a-not-yet'), true);
+
+  runLua(A, 'chat = {}; SlashCmdList.ARKY("estado")', 'a-status');
+  assert.match(runLua(A, 'return table.concat(chat, "\\n")', 'a-chat'), /3 precios de la subasta \(Auctionator\) listos para la app/);
+  assert.equal(runLua(A, 'return table.concat(requested, ",")', 'a-requested'), '777', 'el nombre que falta se pide para la próxima');
+  assert.equal(runLua(A, 'return tostring(ArkyDB.auction["Shadowheart Horde"].unnamed)', 'a-unnamed'), '2');
+  // Si el juego ya no tiene un nombre en caché, se usa el de la vez anterior.
+  runLua(A, 'ForgetName(2589); FireEvent("PLAYER_LOGOUT")', 'a-logout');
+  const sv = runLua(A, 'return SerializeSavedVariables()', 'a-serialize');
+
+  const { ArkyDB: db } = parseSavedVariables(sv);
+  const exported = db.auction['Shadowheart Horde'];
+  assert.equal(exported.addon, 'Auctionator');
+  assert.equal(exported.version, '354');
+  const byName = Object.fromEntries(exported.items.map((it) => [it.name, it]));
+  assert.deepEqual(Object.keys(byName).sort(), ['Capa de bandido del oso', 'Paño de lino', 'Tela de lino']);
+  const today = runLua(A, 'return tostring(TODAY)', 'a-today');
+  assert.deepEqual(byName['Paño de lino'], { id: 2, name: 'Paño de lino', price: 120, qty: 340, day: Number(today) });
+  assert.equal(byName['Capa de bandido del oso'].key, 'gr:15000:7', 'las variantes guardan su clave');
+  assert.equal(byName['Capa de bandido del oso'].day, Number(today) - 1);
+  const bag = db.chars['Arky-Shadowheart'].bags.items;
+  assert.equal(bag.find((it) => it.name === 'Paño de lino').ah, 120);
+  assert.equal(bag.find((it) => it.name === 'Paño de lino').ahDays, 1);
+  assert.equal(bag.find((it) => it.name === 'Agua refrescante').vendor, 25);
+  assert.equal(bag.find((it) => it.name === 'Agua refrescante').ah, undefined);
+
+  // ---- La app lee los precios ----
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arky-ah-'));
+  const file = path.join(dir, 'ArkyAI.lua');
+  fs.writeFileSync(file, sv);
+  const ctx = wow.readContext(file);
+  assert.equal(ctx.auction.items.length, 3);
+  const summary = wow.summarize(ctx, file, Date.now());
+  assert.deepEqual(
+    { ...summary.auction, newestAt: typeof summary.auction.newestAt },
+    { addon: 'Auctionator', realm: 'Shadowheart Horde', count: 3, newestAt: 'number' },
+  );
+  const linen = summary.details.items.find((it) => it.name === 'Paño de lino');
+  assert.equal(linen.ah, 120);
+  assert.equal(linen.ahDays, 1);
+  assert.equal(summary.details.items.find((it) => it.name === 'Agua refrescante').vendor, 25);
+
+  const ask = (q) => wow.buildContextText(ctx.snap, q, { auction: ctx.auction });
+  const lino = ask('¿cuánto vale la tela de lino?');
+  assert.match(lino, /Agua refrescante x8 \[tienda 25c\], Paño de lino x12 \[subasta 1p 20c\]/);
+  assert.match(lino, /precios por unidad: «subasta» es el de Auctionator/);
+  assert.match(lino, /Lo que vale lo que lleva en las bolsas: en la subasta unos 14p 40c \(solo cuenta lo que tiene precio en Auctionator\); a un vendedor 2p\./);
+  assert.match(lino, /Subasta: precios de Auctionator \(reino «Shadowheart Horde»\), 3 objetos con precio; el último escaneo fue hoy/);
+  assert.match(lino, /Objetos de la pregunta:\n- Tela de lino: 95c \(visto hoy, 12 a la venta\)\n- Paño de lino: 1p 20c/);
+  assert.match(ask('y la capa de bandido del oso?'), /- Capa de bandido del oso: 5o 50p \(visto ayer\)/);
+  assert.doesNotMatch(ask('¿qué misión hago?'), /Subasta:/, 'si no pregunta por precios ni nombra nada, no va la subasta');
+  const sell = ask('¿qué me conviene vender?');
+  assert.match(sell, /Lo más caro del último escaneo:\n- Paño de lino: 1p 20c/);
+  assert.doesNotMatch(sell, /Capa de bandido/, 'lo más caro es solo del último día con escaneo');
+
+  // Auctionator activo pero sin precios guardados todavía (antes del primer cierre de sesión).
+  fs.writeFileSync(file, runLua(A, 'ArkyDB.auction = nil; return SerializeSavedVariables()', 'a-pending'));
+  const pending = wow.readContext(file);
+  assert.equal(pending.auction.items.length, 0);
+  assert.equal(wow.summarize(pending, file, Date.now()).auction.count, 0);
+  assert.match(
+    wow.buildContextText(pending.snap, '¿a cuánto vendo el lino?', { auction: pending.auction }),
+    /Auctionator todavía no tiene ningún precio/,
+  );
+  assert.doesNotMatch(wow.buildContextText(pending.snap, 'hola', { auction: pending.auction }), /Subasta:/);
+  // Sin Auctionator (addon 1.0.2): si pregunta por precios, la IA sabe por qué no los tiene.
+  const noAh = { ...ctx.snap, auction: undefined, addonVersion: '1.0.2' };
+  assert.match(wow.buildContextText(noAh, '¿cuánto vale el lino?'), /no tiene activo el addon Auctionator/);
+  assert.doesNotMatch(wow.buildContextText(noAh, '¿qué misión hago?'), /Subasta:/);
+  assert.doesNotMatch(
+    wow.buildContextText({ ...noAh, addonVersion: '1.0.1' }, '¿cuánto vale el lino?'),
+    /Subasta:/,
+    'con un addon anterior no se sabe si lo tiene',
+  );
+  fs.rmSync(dir, { recursive: true, force: true });
+
+  // ---- Búsqueda por nombre ----
+  const day0 = Math.floor(new Date(2020, 0, 1).getTime() / 1000);
+  const d = Math.round((new Date().setHours(0, 0, 0, 0) / 1000 - day0) / 86400);
+  const big = auction.normalizeAuction(
+    {
+      day0,
+      items: [
+        { id: 2770, name: 'Mena de cobre', price: 1500, day: d },
+        { id: 2840, name: 'Barra de cobre', price: 2100, day: d },
+        { id: 929, name: 'Poción de curación', price: 3000, day: d },
+        { id: 858, name: 'Poción de curación inferior', price: 900, day: d },
+        { id: 1710, name: 'Poción de curación sublime', price: 9000, day: d },
+        { id: 0, name: 'Sin precio', price: 0 },
+      ],
+    },
+    'X',
+  );
+  const names = (q) => auction.findItems(big, q).map((it) => it.name);
+  assert.equal(big.items.length, 5, 'sin precio no cuenta');
+  assert.deepEqual(names('cuánto dan por el cobre'), ['Barra de cobre', 'Mena de cobre']);
+  assert.deepEqual(names('precio de pociones de curación'), ['Poción de curación', 'Poción de curación inferior', 'Poción de curación sublime']);
+  assert.deepEqual(
+    names('POCION DE CURACION SUBLIME'),
+    ['Poción de curación sublime', 'Poción de curación', 'Poción de curación inferior'],
+    'el nombre entero va primero, sin tildes ni mayúsculas',
+  );
+  assert.deepEqual(names('¿qué es mejor vender?'), [], 'una palabra suelta de un nombre largo no basta');
+  assert.equal(auction.money(30000), '3o');
+  assert.equal(auction.money(12345), '1o 23p 45c');
+  assert.equal(auction.money(0), '0c');
+}
+
 (async () => {
 try {
   // ---- El addon en el "juego" ----
@@ -302,7 +471,7 @@ try {
   runLua(L, 'SlashCmdList.ARKY("")', 'help');
   const help = runLua(L, 'return table.concat(chat, "\\n")', 'chat2');
   assert.match(help, /^\|cff7ea6ffArky AI\|r: /m, 'los mensajes llevan el nombre nuevo');
-  assert.match(help, /v1.0.1 — comandos:/);
+  assert.match(help, /v1.0.2 — comandos:/);
   assert.match(help, /\/arky sync/);
   assert.match(help, /\/arky estado/);
   assert.match(help, /Ctrl-Mayús-S — lo mismo que \/arky sync/, 'la ayuda dice qué tecla tiene asignada');
@@ -378,6 +547,8 @@ try {
   const { ArkyDB } = parseSavedVariables(svText);
   const snap = ArkyDB.chars['Arky-Shadowheart'];
   assert.equal(ArkyDB.schema, 1);
+  assert.equal(ArkyDB.auction, undefined, 'sin Auctionator no se guardan precios');
+  assert.equal(snap.auction, undefined);
   assert.equal(snap.reason, 'logout');
   assert.equal(snap.character.class, 'Brujo');
   assert.equal(snap.character.classFile, 'WARLOCK');
@@ -484,16 +655,16 @@ try {
   fs.mkdirSync(svDir, { recursive: true });
 
   assert.deepEqual(wow.addonStatus(fakeWow, ADDON_DIR), {
-    wowFound: true, installedVersion: '', bundledVersion: '1.0.1',
+    wowFound: true, installedVersion: '', bundledVersion: '1.0.2',
   });
   const installed = wow.installAddon(fakeWow, ADDON_DIR);
-  assert.deepEqual(installed, { version: '1.0.1' });
+  assert.deepEqual(installed, { version: '1.0.2' });
   assert.equal(installed.version, wow.addonStatus(fakeWow, ADDON_DIR).bundledVersion);
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.lua')));
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc')));
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'Bindings.xml')));
   assert.deepEqual(wow.addonStatus(fakeWow, ADDON_DIR), {
-    wowFound: true, installedVersion: '1.0.1', bundledVersion: '1.0.1',
+    wowFound: true, installedVersion: '1.0.2', bundledVersion: '1.0.2',
   });
   assert.throws(() => wow.installAddon(path.join(fakeWow, 'no-existe'), ADDON_DIR), /No encuentro la carpeta/);
 
@@ -512,7 +683,7 @@ try {
   fs.mkdirSync(bare);
   fs.writeFileSync(path.join(bare, 'Wow.exe'), '');
   assert.equal(wow.isWowFolder(bare), true);
-  assert.equal(wow.installAddon(bare, ADDON_DIR).version, '1.0.1');
+  assert.equal(wow.installAddon(bare, ADDON_DIR).version, '1.0.2');
   assert.ok(fs.existsSync(path.join(bare, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc')));
   fs.rmSync(wowRoot, { recursive: true, force: true });
 
@@ -709,7 +880,20 @@ try {
   assert.match(someText, /instalados: Shortest Path Forever y TomTom/);
   assert.doesNotMatch(someText, /sugiriendo instalar/);
   assert.doesNotMatch(buildSystemPrompt({}, '', ''), /Addons de waypoints/, 'sin dato no se dice nada');
+  // Ajustes → addons recomendados: QuestieDB, Auctionator y uno de waypoints (aquí ya están los dos).
+  assert.equal(wow.recommendedAddons(''), null, 'sin carpeta de WoW no se sabe');
+  let rec = wow.recommendedAddons(wpWow);
+  assert.deepEqual(rec.map((a) => [a.id, a.installed]), [['questie', false], ['auctionator', false], ['waypoints', true]]);
+  assert.deepEqual(rec[2].options.map((o) => o.installed), [true, true]);
+  for (const a of rec) for (const o of a.options) assert.match(o.url, /^https:\/\/www\.curseforge\.com\/wow\/addons\/[a-z-]+$/);
+  fs.mkdirSync(path.join(wpAddons, 'Auctionator'));
+  fs.writeFileSync(path.join(wpAddons, 'Auctionator', 'Auctionator.toc'), '## Title: Auctionator\n');
+  rec = wow.recommendedAddons(wpWow);
+  assert.equal(rec.find((a) => a.id === 'auctionator').installed, true);
   fs.rmSync(wpWow, { recursive: true, force: true });
+
+  // ---- Precios de la subasta con Auctionator ----
+  await testAuction();
 
   console.log('OK: todas las pruebas del addon pasaron');
 } catch (err) {

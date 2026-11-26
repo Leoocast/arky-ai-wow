@@ -204,7 +204,15 @@ export interface TurnIn {
   way: string;
 }
 
-export interface ItemDetail extends GearFields {
+/** Precios por unidad en cobre (addon 1.0.2): subasta según Auctionator y lo que paga un vendedor. */
+export interface PriceFields {
+  ah?: number;
+  /** Días desde que Auctionator vio ese precio (0 = hoy). */
+  ahDays?: number;
+  vendor?: number;
+}
+
+export interface ItemDetail extends GearFields, PriceFields {
   id: number | null;
   name: string;
   count: number;
@@ -227,7 +235,7 @@ export interface GearFields {
   stats?: Record<string, number>;
 }
 
-export interface EquipmentDetail extends GearFields {
+export interface EquipmentDetail extends GearFields, PriceFields {
   id: number | null;
   slot: string;
   /** Ranura interna (HeadSlot, MainHandSlot…), igual en todos los idiomas. */
@@ -308,6 +316,8 @@ export interface ContextSummary {
   };
   collapsedHeaders?: string[];
   questieDB?: boolean;
+  /** Precios de la subasta que exportó el addon desde Auctionator (null si no hay). */
+  auction?: { addon: string; realm: string; count: number; newestAt: number | null } | null;
   errors?: string[];
 }
 
@@ -325,6 +335,13 @@ export interface AuthResult {
   settings: PublicSettings;
 }
 
+/** Addon de otro autor con el que Arky AI responde mejor (basta con una de sus opciones). */
+export interface RecommendedAddon {
+  id: 'questie' | 'auctionator' | 'waypoints';
+  installed: boolean;
+  options: { title: string; url: string; installed: boolean }[];
+}
+
 export interface ArkyBridge {
   getSettings(): Promise<PublicSettings>;
   saveSettings(patch: SettingsPatch): Promise<{ settings: PublicSettings; warnings: string[] }>;
@@ -338,6 +355,8 @@ export interface ArkyBridge {
   /** Volver a buscar WoW (si aún no hay carpeta o ya no existe). */
   detectWow(): Promise<ContextState>;
   isWowRunning(): Promise<boolean>;
+  /** Qué addons recomendados (QuestieDB, Auctionator, waypoints) hay en AddOns; null si no se encuentra WoW. */
+  checkAddons(): Promise<RecommendedAddon[] | null>;
   onContext(cb: (s: ContextState) => void): () => void;
   signIn(opts?: { forceConsent?: boolean }): Promise<AuthResult>;
   signOut(): Promise<AuthResult>;

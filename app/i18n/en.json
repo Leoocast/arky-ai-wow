@@ -555,7 +555,16 @@
       "SecondaryHandSlot": "Off hand",
       "RangedSlot": "Ranged"
     },
-    "ilvlShort": "item level"
+    "ilvlShort": "item level",
+    "ahPrice": "Auction",
+    "vendorPrice": "Vendor",
+    "seenToday": "seen today",
+    "seenYesterday": "seen yesterday",
+    "seenDays": "{n}d ago",
+    "coinGold": "gold",
+    "coinSilver": "silver",
+    "coinCopper": "copper",
+    "stackPrice": "All {n} at auction"
   },
   "welcome": {
     "title": "Welcome",
@@ -619,5 +628,34 @@
     "start": "Start chatting",
     "next": "Next",
     "back": "Back"
+  },
+  "addons": {
+    "title": "Addons that help Arky AI",
+    "intro": "They're optional: Arky AI works without them, but with them it knows more about your game and gives better answers.",
+    "check": "Check",
+    "checking": "Checking…",
+    "noWow": "I can't find the WoW folder: pick it above to check your addons.",
+    "installed": "Installed: {names}",
+    "missing": "Not installed",
+    "install": "Install {name}",
+    "questieVia": "QuestieDB comes with Questie",
+    "notActive": "It's installed, but the game doesn't have it enabled: turn it on in the game's addon list and /reload.",
+    "auctionPrices": "{n} auction house prices",
+    "auctionEmpty": "No prices yet: scan at the auction house with Auctionator, then type /arky sync.",
+    "questie": {
+      "name": "QuestieDB",
+      "purpose": "Who each quest is turned in to and where, with its waypoint."
+    },
+    "auctionator": {
+      "name": "Auctionator",
+      "purpose": "Auction house prices: what each item is worth and what to sell."
+    },
+    "waypoints": {
+      "name": "Waypoints: Shortest Path Forever or TomTom",
+      "purpose": "The arrow to the spot when you paste the /way commands Arky AI gives you (either one is enough)."
+    },
+    "scanToday": "last scan today",
+    "scanYesterday": "last scan yesterday",
+    "scanDays": "last scan {n}d ago"
   }
 }

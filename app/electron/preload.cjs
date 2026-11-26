@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('arky', {
   pickWowFolder: () => ipcRenderer.invoke('wow:pickFolder'),
   detectWow: () => ipcRenderer.invoke('wow:detect'),
   isWowRunning: () => ipcRenderer.invoke('wow:running'),
+  checkAddons: () => ipcRenderer.invoke('addons:check'),
   onContext: (cb) => subscribe('context:update', cb),
   signIn: (opts) => ipcRenderer.invoke('auth:signin', opts),
   signOut: () => ipcRenderer.invoke('auth:signout'),

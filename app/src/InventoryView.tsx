@@ -17,7 +17,8 @@ import {
 import { qualityColor } from './wow';
 import { startDrag } from './motion';
 import { useLang, useT, type TKey } from './i18n';
-import type { Attachment, ContextSummary, EquipmentDetail, GearFields, ItemDetail } from './types';
+import { Coins, agoDays } from './prices';
+import type { Attachment, ContextSummary, EquipmentDetail, GearFields, ItemDetail, PriceFields } from './types';
 
 // Vista de inventario: hoja de personaje y mochila a lo grande, con el chat a la izquierda.
 // Al pasar por un objeto sale su tooltip del juego (de Wowhead).
@@ -428,11 +429,42 @@ function ItemCard({
     );
   };
 
+  // Precio por unidad en la subasta (Auctionator) y lo que paga un vendedor.
+  // Precio por unidad y, si hay varios en la mochila, lo que vale la pila entera en la subasta.
+  const prices = (x: PriceFields & { count?: number }) => {
+    if (!x.ah && !x.vendor) return null;
+    const count = x.count ?? 1;
+    return (
+      <div className="iprice">
+        {x.ah ? (
+          <div>
+            <span className="k">{t('inv.ahPrice')}</span>
+            <Coins copper={x.ah} />
+            {x.ahDays != null ? <span className="age">{agoDays(t, x.ahDays)}</span> : null}
+          </div>
+        ) : null}
+        {x.vendor ? (
+          <div>
+            <span className="k">{t('inv.vendorPrice')}</span>
+            <Coins copper={x.vendor} />
+          </div>
+        ) : null}
+        {x.ah && count > 1 ? (
+          <div className="stack">
+            <span className="k">{t('inv.stackPrice', { n: count })}</span>
+            <Coins copper={x.ah * count} />
+          </div>
+        ) : null}
+      </div>
+    );
+  };
+
   return (
     <div ref={ref} className="icard" role="tooltip">
       <div className="icol">
         <div className="icol-h">{hover.kind === 'bag' ? t('inv.thisItem') : t('inv.equipped')}</div>
         {tipFor(hover.item)}
+        {prices(hover.item)}
       </div>
     </div>
   );

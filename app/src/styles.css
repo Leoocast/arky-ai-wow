@@ -3248,6 +3248,67 @@ li > .way {
   text-shadow: 0 1px 3px #000;
 }
 
+/* Precio debajo del tooltip: subasta (Auctionator) y vendedor */
+.iprice {
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font: 500 12px/1.5 'Inter Variable', Inter, 'Segoe UI', sans-serif;
+  color: #fff;
+  background: linear-gradient(180deg, rgba(10, 14, 34, 0.97), rgba(6, 8, 20, 0.97));
+  border: 1px solid #5a6080;
+  box-shadow: 0 0 0 1px #000;
+}
+
+.iprice > div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.iprice .k {
+  color: #b8bdd6;
+}
+
+.iprice .stack {
+  margin-top: 3px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(90, 96, 128, 0.5);
+}
+
+.iprice .age {
+  margin-left: auto;
+  font-size: 11px;
+  color: #8a90ab;
+}
+
+/* Monedas como en el juego: el número y su moneda (los colores, abajo junto a los del tooltip) */
+.coins {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #fff;
+}
+
+.coins > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.coin {
+  display: inline-block;
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  box-shadow:
+    inset 0 -1px 1px rgba(0, 0, 0, 0.35),
+    0 0 0 1px rgba(0, 0, 0, 0.55);
+}
+
 /* Tooltip del juego (HTML de Wowhead, ya limpio) */
 .wtt {
   padding: 8px 10px;
@@ -3345,15 +3406,18 @@ li > .way {
   vertical-align: -1px;
 }
 
-.wtt .moneygold::after {
+.wtt .moneygold::after,
+.coin.gold {
   background: radial-gradient(circle at 35% 30%, #fff3b0, #e0b03a 60%, #8a6410);
 }
 
-.wtt .moneysilver::after {
+.wtt .moneysilver::after,
+.coin.silver {
   background: radial-gradient(circle at 35% 30%, #fff, #b8c0c8 60%, #6a7078);
 }
 
-.wtt .moneycopper::after {
+.wtt .moneycopper::after,
+.coin.copper {
   background: radial-gradient(circle at 35% 30%, #ffd3b0, #c0703a 60%, #6a3410);
 }
 
@@ -4015,6 +4079,59 @@ input[type='range'] {
   padding: 0 10px;
   font-size: 12px;
   border-radius: 8px;
+}
+
+/* Ajustes → addons que ayudan a Arky AI */
+.addon-check {
+  margin: 14px 0 6px;
+}
+
+.addon-check-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+.addon-check h3 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.addon-item .account-row {
+  align-items: flex-start;
+}
+
+.addon-item .account-dot {
+  margin-top: 6px;
+}
+
+.addon-status {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--warn);
+}
+
+.addon-status.ok {
+  color: var(--ok);
+}
+
+.addon-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 8px 0 0 20px;
+  font-size: 12px;
+}
+
+a.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
 }
 
 .btn-primary:active:not(:disabled),

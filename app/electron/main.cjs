@@ -1087,6 +1087,7 @@ function registerIpc() {
     return contextState();
   });
   ipcMain.handle('wow:running', () => wow.isWowRunning());
+  ipcMain.handle('addons:check', () => wow.recommendedAddons(settings.wowPath));
 
   const imageResult = async (fn) => {
     try {

@@ -4,9 +4,9 @@
 ## Notes-esMX: Comparte el contexto de tu personaje con Arky AI, el chat de IA para WoW.
 ## Notes-esES: Comparte el contexto de tu personaje con Arky AI, el chat de IA para WoW.
 ## Author: Leoocast
-## Version: 1.0.1
+## Version: 1.0.2
 ## SavedVariables: ArkyDB
-## OptionalDeps: QuestieDB
+## OptionalDeps: QuestieDB, Auctionator
 ## IconTexture: Interface\Icons\INV_Misc_Book_09
 
 ArkyAI.lua

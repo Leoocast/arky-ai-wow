@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import MemorySection from './MemorySection';
+import AddonCheck from './AddonCheck';
 import Icon from './Icon';
 import Seg from './Seg';
 import { GAME_VERSIONS } from './wow';
@@ -409,6 +410,7 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onDone
           </span>
         </label>
         {addon && !addon.wowFound ? <p className="hint warn-text">{t('settings.wowNotFound')}</p> : null}
+        <AddonCheck game={game} wowPath={ctx?.wowPath ?? ''} />
         {/* El personaje sale siempre del addon; aquí solo se elige la versión del juego. */}
         <label className="field">
           <span>{t('settings.gameVersion')}</span>
