@@ -789,6 +789,62 @@ kbd {
   color: var(--accent);
 }
 
+/* Imágenes de internet en las respuestas (ChatImages.tsx: WebImage) */
+.md .web-image {
+  display: block;
+  max-width: 100%;
+  max-height: 260px;
+  margin: 6px 0 4px;
+  border: 1px solid var(--border-2);
+  border-radius: 10px;
+  background: #000;
+  cursor: zoom-in;
+  transition: transform 0.3s var(--spring);
+}
+
+.md .web-image:hover {
+  transform: translateY(-2px);
+}
+
+.md .web-image-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  margin: 4px 0;
+  padding: 6px 10px;
+  border: 1px solid var(--border-2);
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: #dfe3ea;
+  text-decoration: none;
+  vertical-align: middle;
+}
+
+.md .web-image-link:hover {
+  border-color: var(--accent);
+}
+
+.md .web-image-link svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+}
+
+.web-image-link .wil-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.web-image-link .wil-host {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .md code {
   font: 500 12.5px var(--mono);
   background: var(--surface-2);

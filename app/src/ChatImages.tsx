@@ -1,10 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import ContextMenu from './ContextMenu';
 import Icon from './Icon';
 import { useT } from './i18n';
 import type { Attachment, ImageResult } from './types';
+import { httpsUrl, trustedImageUrl } from './web-images';
 
-// Imágenes en el chat: botón ＋ (capturar WoW / subir), miniaturas en los mensajes y vista ampliada.
+// Imágenes en el chat: botón ＋ (capturar WoW / subir), miniaturas en los mensajes, imágenes de internet
+// en las respuestas y vista ampliada.
+
+/** Abre la vista ampliada (la da App; las respuestas en Markdown no reciben props de App). */
+export const OpenLightbox = createContext<((image: Attachment) => void) | null>(null);
 
 /** Lee un File de imagen como data URL. */
 export function fileToDataUrl(file: File): Promise<string> {
@@ -94,6 +99,49 @@ export function MessageImages({ attachments, onOpen }: { attachments: Attachment
         </button>
       ))}
     </div>
+  );
+}
+
+/**
+ * Imagen de internet en una respuesta (Markdown ![descripción](url)). Las de webs de WoW conocidas se
+ * muestran y se amplían al pulsar; las demás, o si no cargan, quedan como enlace (ver web-images.ts).
+ */
+export function WebImage({ src, alt }: { src?: string; alt?: string }) {
+  const t = useT();
+  const open = useContext(OpenLightbox);
+  const [failed, setFailed] = useState(false);
+  const label = alt?.trim() || t('images.webLabel');
+  const trusted = trustedImageUrl(src);
+
+  if (trusted && !failed) {
+    return (
+      <img
+        className="web-image"
+        src={trusted.href}
+        alt={label}
+        title={t('images.enlarge')}
+        referrerPolicy="no-referrer"
+        draggable={false}
+        onError={() => setFailed(true)}
+        onClick={(e) => {
+          // Si la imagen va dentro de un enlace, se amplía en vez de abrir el enlace.
+          e.preventDefault();
+          e.stopPropagation();
+          open?.({ kind: 'image', key: trusted.href, label, thumb: trusted.href, detail: '' });
+        }}
+      />
+    );
+  }
+
+  const url = httpsUrl(src);
+  if (!url) return null;
+  return (
+    <a className="web-image-link" href={url.href} target="_blank" rel="noreferrer" title={url.href}>
+      <Icon name="image" />
+      <span className="wil-text">{label}</span>
+      <span className="wil-host">{url.hostname.replace(/^www\./, '')}</span>
+      <Icon name="external" />
+    </a>
   );
 }
 

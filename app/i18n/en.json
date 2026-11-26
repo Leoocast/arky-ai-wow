@@ -115,6 +115,7 @@
     "pasted": "Pasted image",
     "enlarge": "Click to enlarge",
     "lightboxHint": "Esc or click outside to close",
+    "webLabel": "View image",
     "addFailed": "Couldn't add the image."
   },
   "video": {

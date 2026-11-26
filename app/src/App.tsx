@@ -14,7 +14,7 @@ import Companion, { type CompanionMood } from './Companion';
 import { Ico } from './WowIcon';
 import VideoEmbed, { findVideos } from './VideoEmbed';
 import WayBlock, { isWayCommand } from './WayButton';
-import { AddImageButton, Lightbox, MessageImages, fileToDataUrl } from './ChatImages';
+import { AddImageButton, Lightbox, MessageImages, OpenLightbox, WebImage, fileToDataUrl } from './ChatImages';
 import { Toasts, toast } from './toast';
 import { addonInstallNotice } from './addon-notice';
 import { flyToComposer, replayClass } from './motion';
@@ -67,6 +67,8 @@ function nodeText(node: unknown): string {
 const REMARK = [remarkGfm];
 const MD_COMPONENTS: Components = {
   a: ({ node, ...props }) => <a {...props} target="_blank" rel="noreferrer" />,
+  // Imágenes de internet: solo las de webs de WoW conocidas; las demás, como enlace (ver web-images.ts).
+  img: ({ src, alt }) => <WebImage src={src} alt={alt} />,
   // Un bloque de código que es solo un /way: bloque con botón de copiar.
   pre: ({ node, children, ...props }) => {
     const text = nodeText(node).trim();
@@ -806,9 +808,11 @@ export default function App() {
                         <div className="ai-body">
                           {m.content ? (
                             <div className={`md ${m.pending ? 'live' : ''}`}>
-                              <Markdown remarkPlugins={REMARK} components={MD_COMPONENTS}>
-                                {hideMemoryMarkers(m.content)}
-                              </Markdown>
+                              <OpenLightbox.Provider value={setLightbox}>
+                                <Markdown remarkPlugins={REMARK} components={MD_COMPONENTS}>
+                                  {hideMemoryMarkers(m.content)}
+                                </Markdown>
+                              </OpenLightbox.Provider>
                               {/* Vídeos de YouTube enlazados en la respuesta (cuando ya terminó de escribirse). */}
                               {!m.pending
                                 ? findVideos(m.content).map((v) => (

@@ -115,6 +115,7 @@
     "pasted": "Imagen pegada",
     "enlarge": "Pulsa para ampliar",
     "lightboxHint": "Esc o clic fuera para cerrar",
+    "webLabel": "Ver imagen",
     "addFailed": "No se pudo añadir la imagen."
   },
   "video": {
