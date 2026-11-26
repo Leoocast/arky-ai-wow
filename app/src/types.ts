@@ -210,6 +210,10 @@ export interface PriceFields {
   /** Días desde que Auctionator vio ese precio (0 = hoy). */
   ahDays?: number;
   vendor?: number;
+  /** Ligado (addon 1.0.3): no se puede subastar. Solo en la mochila. */
+  bound?: boolean;
+  /** Cuánto más se saca con la pila en la subasta que en la tienda (cobre, ya sin el 5%); solo si compensa. */
+  auctionGain?: number;
 }
 
 export interface ItemDetail extends GearFields, PriceFields {

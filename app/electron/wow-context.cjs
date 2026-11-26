@@ -195,6 +195,15 @@ function priceFields(x, auction) {
   return out;
 }
 
+// Lo mismo para la mochila: además, si está ligado y cuánto se gana subastándolo en vez de venderlo.
+function bagPriceFields(it, auction) {
+  const out = priceFields(it, auction);
+  if (it.bound) out.bound = true;
+  const gain = auctionData.auctionGain({ ...out, count: it.count, classID: it.classID });
+  if (gain) out.auctionGain = gain;
+  return out;
+}
+
 /** Estadísticas del personaje (sección "stats" del addon 0.1.5), o null si no hay. */
 function playerStats(st) {
   if (!st || typeof st !== 'object') return null;
@@ -290,7 +299,7 @@ function summarize(ctx, file, mtimeMs) {
         subType: it.subType || '',
         classId: it.classID ?? null,
         ...gearFields(it),
-        ...priceFields(it, auction),
+        ...bagPriceFields(it, auction),
       })),
       equipment: asList(snap.equipment).map((e) => ({
         id: e.id ?? null,
@@ -460,11 +469,15 @@ function buildContextText(snapshot, question = '', { updatedAt, auction = null }
     let ahTotal = 0;
     let ahCount = 0;
     let vendorTotal = 0;
+    const toAuction = [];
+    let gainTotal = 0;
     const items = asList(snap.bags.items).map((it) => {
-      const p = priceFields(it, auction);
+      const p = bagPriceFields(it, auction);
       const count = Number(it.count) || 1;
       const prices = [];
-      if (p.ah) {
+      // Lo ligado no se puede subastar: su precio de la subasta no cuenta.
+      if (p.bound) prices.push('ligado');
+      if (p.ah && !p.bound) {
         prices.push(`subasta ${money(p.ah)}`);
         ahTotal += p.ah * count;
         ahCount++;
@@ -472,6 +485,12 @@ function buildContextText(snapshot, question = '', { updatedAt, auction = null }
       if (p.vendor) {
         prices.push(`tienda ${money(p.vendor)}`);
         vendorTotal += p.vendor * count;
+      }
+      if (p.auctionGain) {
+        const old = p.ahDays != null && p.ahDays > auctionData.STALE_DAYS ? `, precio de hace ${p.ahDays} días` : '';
+        prices.push(`mejor en la subasta: +${money(p.auctionGain)}${count > 1 ? ' con la pila' : ''}${old}`);
+        toAuction.push(it.name);
+        gainTotal += p.auctionGain;
       }
       return `${it.name}${count > 1 ? ` x${count}` : ''}${it.equipLoc ? gearText(it) : ''}${prices.length ? ` [${prices.join(', ')}]` : ''}`;
     });
@@ -483,6 +502,11 @@ function buildContextText(snapshot, question = '', { updatedAt, auction = null }
       if (ahCount) parts.push(`en la subasta unos ${money(ahTotal)} (solo cuenta lo que tiene precio en Auctionator)`);
       if (vendorTotal) parts.push(`a un vendedor ${money(vendorTotal)}`);
       out.push(`Lo que vale lo que lleva en las bolsas: ${parts.join('; ')}.`);
+    }
+    if (toAuction.length) {
+      out.push(
+        `Conviene venderlo en la subasta y no en la tienda (saca al menos el doble, ya sin el 5% que se queda la subasta): ${toAuction.join(', ')}. En total, unos ${money(gainTotal)} más que vendiéndolo todo en la tienda.`,
+      );
     }
   }
   const ps = unloaded ? null : playerStats(snap.stats);

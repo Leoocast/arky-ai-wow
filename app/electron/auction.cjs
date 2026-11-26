@@ -148,6 +148,28 @@ function itemLine(it, now) {
   return `- ${name}: ${money(it.price)}${extra ? ` (${extra})` : ''}`;
 }
 
+// La casa de subastas se queda un 5% de lo que vendes.
+const AH_CUT = 0.05;
+// Con menos de 1 de plata de diferencia (con la pila entera) no compensa ir a la subasta.
+const MIN_GAIN = 100;
+// Un precio de hace más días se avisa: puede haber cambiado.
+const STALE_DAYS = 7;
+
+/**
+ * Cuánto más se saca vendiendo la pila en la subasta que en la tienda (cobre, ya sin el 5% de la subasta),
+ * o 0 si no compensa: sin precio, ligado, de misión, menos del doble que en la tienda o menos de 1 de plata.
+ * @param {{ ah?: number, vendor?: number, count?: number, bound?: boolean, classID?: number, classId?: number }} item
+ */
+function auctionGain(item) {
+  const ah = Number(item.ah) || 0;
+  if (!ah || item.bound || Number(item.classID ?? item.classId) === 12) return 0;
+  const net = Math.floor(ah * (1 - AH_CUT));
+  const vendor = Number(item.vendor) || 0;
+  if (net < vendor * 2) return 0;
+  const gain = (net - vendor) * (Number(item.count) || 1);
+  return gain >= MIN_GAIN ? gain : 0;
+}
+
 /** Precio de la subasta de un objeto de las bolsas o del equipo: el del addon o, si no trae, el de la lista. */
 function priceOf(item, auction) {
   if (Number(item.ah) > 0) return { price: Number(item.ah), days: item.ahDays != null ? Number(item.ahDays) : null };
@@ -202,6 +224,8 @@ module.exports = {
   findItems,
   topItems,
   priceOf,
+  auctionGain,
+  STALE_DAYS,
   daysAgo,
   agoText,
   auctionContextText,

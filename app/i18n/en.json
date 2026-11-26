@@ -564,7 +564,17 @@
     "coinGold": "gold",
     "coinSilver": "silver",
     "coinCopper": "copper",
-    "stackPrice": "All {n} at auction"
+    "stackPrice": "All {n} at auction",
+    "sellMark": "worth more at the auction house",
+    "askAuction": "What should I auction?",
+    "askAuctionText": "What should I sell at the auction house instead of to a vendor? Tell me what price to list it at and whether it's worth it.",
+    "filterAuction": "To auction",
+    "sellNoteBefore": "Selling these at the auction house gets you about",
+    "sellNoteAfter": "more than a vendor (after the auction house's 5% cut).",
+    "boundNoAuction": "Soulbound: can't be auctioned.",
+    "sellBetter": "Better at auction:",
+    "sellBetterAfter": "over the vendor (after the 5% cut)",
+    "sellStale": "Heads up: price from {n} days ago."
   },
   "welcome": {
     "title": "Welcome",

@@ -209,10 +209,16 @@ export default function InventoryView({ game, attachedKeys, onAttach, onAttachNe
           ? true
           : filter === 'gear'
             ? Boolean(it.equipLoc)
-            : g.key === filter,
+            : filter === 'auction'
+              ? Boolean(it.auctionGain)
+              : g.key === filter,
       ),
     }))
     .filter((g) => g.items.length);
+
+  // Lo que conviene vender en la subasta y no en la tienda (lo calcula la app con los precios de Auctionator).
+  const toAuction = items.filter((it) => it.auctionGain);
+  const auctionGainTotal = toAuction.reduce((sum, it) => sum + (it.auctionGain ?? 0), 0);
 
   let idx = 0;
   const bagSlot = (it: ItemDetail) => {
@@ -223,7 +229,7 @@ export default function InventoryView({ game, attachedKeys, onAttach, onAttachNe
         type="button"
         className={`slot ${matches(it) ? '' : 'dim'} ${attachedKeys.has(a.key) ? 'attached' : ''}`}
         style={{ '--q': ringColor(it.quality), '--d': idx++ } as React.CSSProperties}
-        aria-label={it.name}
+        aria-label={it.auctionGain ? `${it.name} (${t('inv.sellMark')})` : it.name}
         onClick={(ev) => onAttach(a, ev.currentTarget)}
         onContextMenu={(ev) => openMenu(ev, a)}
         onPointerEnter={(ev) => setHover({ kind: 'bag', item: it, rect: ev.currentTarget.getBoundingClientRect() })}
@@ -231,6 +237,7 @@ export default function InventoryView({ game, attachedKeys, onAttach, onAttachNe
       >
         <Ico name={iconOf(it.id)} px={40} />
         {it.count > 1 ? <span className="n">{it.count}</span> : null}
+        {it.auctionGain ? <i className="coin gold sell-mark" aria-hidden="true" /> : null}
       </button>
     );
   };
@@ -320,11 +327,18 @@ export default function InventoryView({ game, attachedKeys, onAttach, onAttachNe
               <Icon name="chat" />
               {t('inv.askBags')}
             </button>
+            {toAuction.length ? (
+              <button type="button" className="btn-secondary btn-small ask-bags" onClick={() => onAsk([], t('inv.askAuctionText'))}>
+                <i className="coin gold" aria-hidden="true" />
+                {t('inv.askAuction')}
+              </button>
+            ) : null}
           </div>
           <div className="chips inv-filters" role="radiogroup" aria-label={t('inv.title')}>
             {[
               { id: 'all', label: t('inv.filterAll'), n: items.length },
               { id: 'gear', label: t('inv.filterGear'), n: items.filter((it) => it.equipLoc).length },
+              { id: 'auction', label: t('inv.filterAuction'), n: toAuction.length },
               ...groups.map((g) => ({ id: g.key, label: g.title, n: g.items.length })),
             ]
               .filter((f) => f.n > 0 || f.id === 'all')
@@ -343,6 +357,11 @@ export default function InventoryView({ game, attachedKeys, onAttach, onAttachNe
               ))}
           </div>
           <div className="bagv-list">
+            {filter === 'auction' && toAuction.length ? (
+              <p className="sell-note">
+                {t('inv.sellNoteBefore')} <Coins copper={auctionGainTotal} /> {t('inv.sellNoteAfter')}
+              </p>
+            ) : null}
             {visibleGroups.map((g) => (
               <div key={g.key}>
                 <div className="grp static">
@@ -434,6 +453,7 @@ function ItemCard({
   const prices = (x: PriceFields & { count?: number }) => {
     if (!x.ah && !x.vendor) return null;
     const count = x.count ?? 1;
+    const stale = x.ahDays != null && x.ahDays > 7;
     return (
       <div className="iprice">
         {x.ah ? (
@@ -453,6 +473,15 @@ function ItemCard({
           <div className="stack">
             <span className="k">{t('inv.stackPrice', { n: count })}</span>
             <Coins copper={x.ah * count} />
+          </div>
+        ) : null}
+        {x.bound ? <div className="sell bound">{t('inv.boundNoAuction')}</div> : null}
+        {x.auctionGain ? (
+          <div className="sell">
+            <span>
+              {t('inv.sellBetter')} +<Coins copper={x.auctionGain} /> {t('inv.sellBetterAfter')}
+            </span>
+            {stale ? <span className="old">{t('inv.sellStale', { n: x.ahDays ?? 0 })}</span> : null}
           </div>
         ) : null}
       </div>

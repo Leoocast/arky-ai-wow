@@ -324,6 +324,12 @@ function GetItemInfo(item)
   return realGetItemInfo(item)
 end
 function ForgetName(id) NAMES[id] = nil end
+local realBagInfo = C_Container.GetContainerItemInfo
+C_Container.GetContainerItemInfo = function(bag, slot)
+  local info = realBagInfo(bag, slot)
+  if info then info.isBound = info.itemID == 1 end
+  return info
+end
 `;
 
 async function testAuction() {
@@ -362,6 +368,8 @@ async function testAuction() {
   assert.equal(bag.find((it) => it.name === 'Paño de lino').ahDays, 1);
   assert.equal(bag.find((it) => it.name === 'Agua refrescante').vendor, 25);
   assert.equal(bag.find((it) => it.name === 'Agua refrescante').ah, undefined);
+  assert.equal(bag.find((it) => it.name === 'Agua refrescante').bound, true, 'ligados los dos montones');
+  assert.equal(bag.find((it) => it.name === 'Paño de lino').bound, undefined, 'lo que no está ligado no lleva el campo');
 
   // ---- La app lee los precios ----
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arky-ah-'));
@@ -378,10 +386,15 @@ async function testAuction() {
   assert.equal(linen.ah, 120);
   assert.equal(linen.ahDays, 1);
   assert.equal(summary.details.items.find((it) => it.name === 'Agua refrescante').vendor, 25);
+  assert.equal(summary.details.items.find((it) => it.name === 'Agua refrescante').bound, true);
+  // Tela: 1p 20c en la subasta, sin precio de tienda: 114c por unidad ya sin el 5%, por 12.
+  assert.equal(linen.auctionGain, 1368);
+  assert.equal(summary.details.items.find((it) => it.name === 'Agua refrescante').auctionGain, undefined);
 
   const ask = (q) => wow.buildContextText(ctx.snap, q, { auction: ctx.auction });
   const lino = ask('¿cuánto vale la tela de lino?');
-  assert.match(lino, /Agua refrescante x8 \[tienda 25c\], Paño de lino x12 \[subasta 1p 20c\]/);
+  assert.match(lino, /Agua refrescante x8 \[ligado, tienda 25c\], Paño de lino x12 \[subasta 1p 20c, mejor en la subasta: \+13p 68c con la pila\]/);
+  assert.match(lino, /Conviene venderlo en la subasta y no en la tienda \(saca al menos el doble, ya sin el 5% que se queda la subasta\): Paño de lino\. En total, unos 13p 68c más/);
   assert.match(lino, /precios por unidad: «subasta» es el de Auctionator/);
   assert.match(lino, /Lo que vale lo que lleva en las bolsas: en la subasta unos 14p 40c \(solo cuenta lo que tiene precio en Auctionator\); a un vendedor 2p\./);
   assert.match(lino, /Subasta: precios de Auctionator \(reino «Shadowheart Horde»\), 3 objetos con precio; el último escaneo fue hoy/);
@@ -440,6 +453,13 @@ async function testAuction() {
     'el nombre entero va primero, sin tildes ni mayúsculas',
   );
   assert.deepEqual(names('¿qué es mejor vender?'), [], 'una palabra suelta de un nombre largo no basta');
+  // Mejor en la subasta: al menos el doble que en la tienda (ya sin el 5%) y 1 de plata más con la pila.
+  assert.equal(auction.auctionGain({ ah: 120, vendor: 13, count: 12 }), 1212);
+  assert.equal(auction.auctionGain({ ah: 120, count: 12 }), 1368, 'sin precio de tienda vale cualquier precio');
+  assert.equal(auction.auctionGain({ ah: 20, vendor: 15 }), 0, 'menos del doble no');
+  assert.equal(auction.auctionGain({ ah: 50 }), 0, 'menos de 1 de plata no compensa');
+  assert.equal(auction.auctionGain({ ah: 5000, bound: true }), 0, 'lo ligado no se subasta');
+  assert.equal(auction.auctionGain({ ah: 5000, classID: 12 }), 0, 'lo de misión tampoco');
   assert.equal(auction.money(30000), '3o');
   assert.equal(auction.money(12345), '1o 23p 45c');
   assert.equal(auction.money(0), '0c');
@@ -471,7 +491,7 @@ try {
   runLua(L, 'SlashCmdList.ARKY("")', 'help');
   const help = runLua(L, 'return table.concat(chat, "\\n")', 'chat2');
   assert.match(help, /^\|cff7ea6ffArky AI\|r: /m, 'los mensajes llevan el nombre nuevo');
-  assert.match(help, /v1.0.2 — comandos:/);
+  assert.match(help, /v1.0.3 — comandos:/);
   assert.match(help, /\/arky sync/);
   assert.match(help, /\/arky estado/);
   assert.match(help, /Ctrl-Mayús-S — lo mismo que \/arky sync/, 'la ayuda dice qué tecla tiene asignada');
@@ -655,16 +675,16 @@ try {
   fs.mkdirSync(svDir, { recursive: true });
 
   assert.deepEqual(wow.addonStatus(fakeWow, ADDON_DIR), {
-    wowFound: true, installedVersion: '', bundledVersion: '1.0.2',
+    wowFound: true, installedVersion: '', bundledVersion: '1.0.3',
   });
   const installed = wow.installAddon(fakeWow, ADDON_DIR);
-  assert.deepEqual(installed, { version: '1.0.2' });
+  assert.deepEqual(installed, { version: '1.0.3' });
   assert.equal(installed.version, wow.addonStatus(fakeWow, ADDON_DIR).bundledVersion);
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.lua')));
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc')));
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'Bindings.xml')));
   assert.deepEqual(wow.addonStatus(fakeWow, ADDON_DIR), {
-    wowFound: true, installedVersion: '1.0.2', bundledVersion: '1.0.2',
+    wowFound: true, installedVersion: '1.0.3', bundledVersion: '1.0.3',
   });
   assert.throws(() => wow.installAddon(path.join(fakeWow, 'no-existe'), ADDON_DIR), /No encuentro la carpeta/);
 
@@ -683,7 +703,7 @@ try {
   fs.mkdirSync(bare);
   fs.writeFileSync(path.join(bare, 'Wow.exe'), '');
   assert.equal(wow.isWowFolder(bare), true);
-  assert.equal(wow.installAddon(bare, ADDON_DIR).version, '1.0.2');
+  assert.equal(wow.installAddon(bare, ADDON_DIR).version, '1.0.3');
   assert.ok(fs.existsSync(path.join(bare, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc')));
   fs.rmSync(wowRoot, { recursive: true, force: true });
 

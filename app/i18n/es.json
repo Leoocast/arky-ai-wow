@@ -564,7 +564,17 @@
     "coinGold": "oro",
     "coinSilver": "plata",
     "coinCopper": "cobre",
-    "stackPrice": "Los {n} en la subasta"
+    "stackPrice": "Los {n} en la subasta",
+    "sellMark": "vale más en la subasta",
+    "askAuction": "¿Qué vendo en la subasta?",
+    "askAuctionText": "¿Qué me conviene vender en la subasta y no en la tienda? Dime a qué precio ponerlo y si merece la pena.",
+    "filterAuction": "Para la subasta",
+    "sellNoteBefore": "Vendiéndolo en la subasta sacas unos",
+    "sellNoteAfter": "más que en la tienda (ya sin el 5% que se queda la subasta).",
+    "boundNoAuction": "Ligado: no se puede subastar.",
+    "sellBetter": "Mejor en la subasta:",
+    "sellBetterAfter": "que en la tienda (ya sin el 5%)",
+    "sellStale": "Ojo: precio de hace {n} días."
   },
   "welcome": {
     "title": "Bienvenida",

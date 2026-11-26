@@ -4,7 +4,7 @@
 --
 -- El addon solo LEE información del juego: no automatiza nada ni envía nada a internet.
 
-local VERSION = "1.0.2"
+local VERSION = "1.0.3"
 local SCHEMA = 1
 local DEBOUNCE_SECONDS = 3
 
@@ -591,10 +591,11 @@ local function collectEquipment()
   return items
 end
 
+-- Enlace, cantidad, calidad, ID y si está ligado (nil si esta versión del juego no lo dice).
 local function bagItem(bag, slot)
   if C_Container and C_Container.GetContainerItemInfo then
     local info = C_Container.GetContainerItemInfo(bag, slot)
-    if info then return info.hyperlink, info.stackCount, info.quality, info.itemID end
+    if info then return info.hyperlink, info.stackCount, info.quality, info.itemID, info.isBound end
   elseif GetContainerItemInfo then
     local _, count, _, quality, _, _, link, _, _, itemID = GetContainerItemInfo(bag, slot)
     return link, count, quality, itemID
@@ -609,7 +610,7 @@ local function collectBags()
     local slots = numSlotsFn(bag) or 0
     total = total + slots
     for slot = 1, slots do
-      local link, count, quality, itemID = bagItem(bag, slot)
+      local link, count, quality, itemID, isBound = bagItem(bag, slot)
       if link then
         local name = linkName(link) or ("item:" .. tostring(itemID))
         local entry = byName[name]
@@ -629,10 +630,20 @@ local function collectBags()
           items[#items + 1] = entry
         end
         entry.count = entry.count + (count or 1)
+        -- Ligado (no se puede subastar) solo si lo están todos los montones con ese nombre.
+        if isBound == true then
+          if entry.bound == nil then entry.bound = true end
+        elseif isBound == false then
+          entry.bound = false
+        end
       else
         free = free + 1
       end
     end
+  end
+  -- Solo se guarda "bound = true" (lo normal es que no lo esté).
+  for _, it in ipairs(items) do
+    if it.bound ~= true then it.bound = nil end
   end
   return { items = items, slots = total, free = free }
 end
