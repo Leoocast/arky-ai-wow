@@ -173,7 +173,8 @@ export default function App() {
   }, [reduceMotion]);
   // Tema (Ajustes → Ventana): main.tsx ya puso el recordado; aquí manda el de los ajustes guardados.
   // Sin valor (un proceso principal anterior al ajuste) se queda el que haya.
-  const skin = settings?.skin;
+  // «Juego» sin texturas en este PC (se borraron, o son los ajustes de otro PC): se ve el Moderno.
+  const skin = settings?.skin === 'juego' && !settings.gameTextures ? 'moderno' : settings?.skin;
   useEffect(() => {
     if (skin) applySkin(skin);
   }, [skin]);

@@ -79,6 +79,8 @@ export default function CharacterHeader({ ctx, onOpenSettings, onRefresh }: Prop
             <Ico name={classIcon} px={20} />
           </span>
         ) : null}
+        {/* Solo en el tema «Juego»: el nivel en el círculo del marco del jugador */}
+        {level ? <span className="portrait-lvl">{level}</span> : null}
       </button>
 
       <div className="char-info">

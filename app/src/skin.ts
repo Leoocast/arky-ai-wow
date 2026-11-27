@@ -19,8 +19,8 @@ export function applySkin(skin: Skin): void {
   const html = document.documentElement;
   if (skin === 'default') delete html.dataset.skin;
   else html.dataset.skin = skin;
-  // Moderno y Clásico comparten las reglas de src/skins/wow.css; cambia solo la paleta.
-  if (skin === 'moderno' || skin === 'clasico') html.dataset.wow = '';
+  // Moderno, Clásico y Juego comparten las reglas de src/skins/wow.css; Juego pone encima las texturas.
+  if (skin !== 'default') html.dataset.wow = '';
   else delete html.dataset.wow;
   try {
     localStorage.setItem(KEY, skin);

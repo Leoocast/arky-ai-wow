@@ -9,7 +9,7 @@ import { LANGS, timeAgo, useT, type LangSetting, type TKey } from './i18n';
 import { applySkin, cachedSkin } from './skin';
 import { SKINS, type AuthMode, type ContextState, type ModelOption, type Profile, type PublicSettings, type Skin } from './types';
 
-const SKIN_LABEL: Record<Skin, TKey> = { default: 'settings.skinDefault', moderno: 'settings.skinModerno', clasico: 'settings.skinClasico' };
+const SKIN_LABEL: Record<Skin, TKey> = { default: 'settings.skinDefault', moderno: 'settings.skinModerno', clasico: 'settings.skinClasico', juego: 'settings.skinJuego' };
 
 interface Props {
   settings: PublicSettings;
@@ -453,7 +453,7 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onDone
               onSaved(next);
             }}
           >
-            {SKINS.map((s) => (
+            {SKINS.filter((s) => s !== 'juego' || settings.gameTextures || skin === 'juego').map((s) => (
               <option key={s} value={s}>
                 {t(SKIN_LABEL[s])}
               </option>

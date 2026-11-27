@@ -1,0 +1,849 @@
+/* =====================================================================
+   Tema «Juego»: los menús de WoW con sus texturas y fuentes reales.
+   Va encima de wow.css (las reglas comunes) y de la paleta del Clásico. Las texturas las sirve el
+   proceso principal con arkytex://t/<archivo> desde una carpeta de este PC (game-textures.cjs):
+   son arte de Blizzard y no están en el repositorio. Diseño: estilo «Juego» de dev/mocks/skin-wow.html.
+
+   En este tema sí se cambia algo el acomodo para parecerse al juego: el panel lateral es el registro de
+   misiones (con el icono en su hueco redondo y la X arriba a la derecha), el retrato lleva el aro del
+   marco del jugador con el nivel en su círculo, y Arky «lanza» una barra de hechizo mientras piensa.
+   (El protocolo se llama arkytex, sin guion: Vite trata como externas solo las URL con un esquema de
+   letras, y con guion reescribía las del CSS como rutas de archivo.)
+   ===================================================================== */
+
+@font-face {
+  font-family: 'Friz Quadrata WoW';
+  src: url('arkytex://t/friz.ttf');
+}
+
+@font-face {
+  font-family: 'Morpheus WoW';
+  src: url('arkytex://t/morpheus.ttf');
+}
+
+@font-face {
+  font-family: 'Arial Narrow WoW';
+  src: url('arkytex://t/arialn.ttf');
+}
+
+:root[data-skin='juego'] {
+  /* Todo en Friz Quadrata, como el juego; Morpheus para los títulos de las respuestas */
+  --f-ui: 'Friz Quadrata WoW', 'Palatino Linotype', Georgia, serif;
+  --f-body: 'Friz Quadrata WoW', 'Segoe UI', sans-serif;
+  --f-quest: 'Morpheus WoW', 'Palatino Linotype', Georgia, serif;
+  --f-num: 'Arial Narrow WoW', 'Arial Narrow', Arial, sans-serif;
+  --tip-bg: rgba(9, 9, 25, 0.92);
+
+  /* Barras de desplazamiento con las texturas del juego (con scrollbar-color no se podrían dibujar) */
+  scrollbar-color: auto;
+  scrollbar-width: auto;
+}
+
+[data-skin='juego'] :is(textarea, input, select, button) {
+  font-family: var(--f-body);
+}
+
+/* ---------- Ventana: el borde y el fondo de los diálogos del juego ---------- */
+
+[data-skin='juego'] .app {
+  background: url('arkytex://t/marble.png') repeat, #0b0b0c;
+}
+
+[data-skin='juego'] .app::before {
+  display: none;
+}
+
+[data-skin='juego'] .app::after {
+  padding: 0;
+  background: none;
+  -webkit-mask: none;
+  mask: none;
+  border: 24px solid transparent;
+  border-image: url('arkytex://t/dialog-border.png') 32 / 24px / 0 round;
+}
+
+[data-skin='juego'] :is(.drawer, .modal, .panel.wide .panel-inner) {
+  background: url('arkytex://t/dialog-bg.png') repeat, #09090a;
+  border: 1px solid transparent;
+  border-radius: 0;
+  border-image: url('arkytex://t/dialog-border.png') 32 / 24px / 0 round;
+  box-shadow: none;
+}
+
+[data-skin='juego'] .app.chats-open .drawer {
+  border-image: url('arkytex://t/dialog-border.png') 32 / 24px / 0 round;
+  box-shadow: none;
+}
+
+[data-skin='juego'] .modal {
+  box-shadow: 0 30px 80px -20px #000;
+}
+
+/* ---------- Estandartes de los títulos: la placa de los diálogos del juego ---------- */
+
+[data-skin='juego'] :is(.chat-title, .d-head h2, .m-head h2, .panel.wide .p-head h2) {
+  padding: 0 12px;
+  border: 0 solid transparent;
+  border-width: 0 13px;
+  border-radius: 0;
+  border-image: url('arkytex://t/dialog-header.png') 0 34 fill / 0 13px / 0 stretch;
+  background: none;
+  box-shadow: none;
+  font-family: var(--f-ui);
+  font-size: 13.5px;
+  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.7));
+}
+
+[data-skin='juego'] :is(.chat-title, .p-head h2, .d-head h2, .m-head h2)::before {
+  display: none;
+}
+
+/* ---------- Botones: el rojo del juego (UI-Panel-Button) ---------- */
+
+[data-skin='juego'] :is(.btn-primary, .btn-secondary, .send, .copy) {
+  border-color: transparent;
+  border-radius: 0;
+  border-image: url('arkytex://t/btn-up.png') 0 12 fill / 0 11px / 0 stretch;
+  background: none;
+  box-shadow: none;
+  font-family: var(--f-ui);
+  text-shadow: 1px 1px 0 #000;
+}
+
+[data-skin='juego'] :is(.btn-primary, .btn-secondary, .send, .copy):hover:not(:disabled) {
+  border-color: transparent;
+  filter: brightness(1.18);
+}
+
+[data-skin='juego'] :is(.btn-primary, .btn-secondary, .send, .copy):active:not(:disabled) {
+  border-image-source: url('arkytex://t/btn-down.png');
+  background: none;
+}
+
+[data-skin='juego'] :is(.btn-primary, .btn-secondary, .send, .copy):disabled {
+  border-image-source: url('arkytex://t/btn-disabled.png');
+  color: #808080;
+}
+
+[data-skin='juego'] .send.stop {
+  border-image-source: url('arkytex://t/btn-disabled.png');
+  background: none;
+}
+
+[data-skin='juego'] .copy.done {
+  background: none;
+  filter: hue-rotate(95deg) saturate(1.3);
+}
+
+/* El selector segmentado: el pulgar es el botón rojo */
+[data-skin='juego'] .seg .thumb {
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image: url('arkytex://t/btn-up.png') 0 12 fill / 0 7px / 0 stretch;
+  background: none;
+  box-shadow: none;
+}
+
+/* ---------- Botones de ventana: la X del juego y minimizar/maximizar a juego con ella ---------- */
+
+[data-skin='juego'] .close-btn {
+  border-radius: 0;
+  background: url('arkytex://t/close-up.png') center / 40px 40px no-repeat;
+  box-shadow: none;
+}
+
+[data-skin='juego'] .close-btn:hover:not(:disabled) {
+  background:
+    url('arkytex://t/close-highlight.png') center / 40px 40px no-repeat,
+    url('arkytex://t/close-up.png') center / 40px 40px no-repeat;
+  background-blend-mode: screen, normal;
+  filter: none;
+}
+
+[data-skin='juego'] .close-btn:active:not(:disabled) {
+  background: url('arkytex://t/close-down.png') center / 40px 40px no-repeat;
+}
+
+[data-skin='juego'] .close-btn .i {
+  visibility: hidden;
+}
+
+/* Minimizar y maximizar: misma cara granate, borde negro e icono dorado que la X del juego */
+[data-skin='juego'] .win-btn:not(.close-btn) {
+  width: 23px;
+  height: 23px;
+  border-radius: 4px;
+  color: #d6b610;
+  background: radial-gradient(120% 95% at 50% 12%, #8a0a02 0%, #4a0201 42%, #250000 78%, #160000 100%);
+  box-shadow:
+    0 0 0 1px #000,
+    inset 0 0 0 1px #080000,
+    inset 0 0 3px #000;
+}
+
+[data-skin='juego'] .win-btn:not(.close-btn):hover:not(:disabled) {
+  color: #ffe45a;
+  background: radial-gradient(120% 95% at 50% 12%, #a8140a 0%, #5e0603 42%, #300000 78%, #1c0000 100%);
+  filter: drop-shadow(0 0 4px rgba(255, 200, 60, 0.45));
+}
+
+[data-skin='juego'] .win-btn:not(.close-btn):active:not(:disabled) {
+  background: radial-gradient(120% 95% at 50% 88%, #6a0602 0%, #380100 50%, #140000 100%);
+}
+
+[data-skin='juego'] .win-btn:not(.close-btn) .i {
+  width: 12px;
+  height: 12px;
+  stroke-width: 3.4;
+  filter: drop-shadow(0 1px 0 #000);
+}
+
+/* Botones de herramienta: el hueco vacío de la barra de acción */
+[data-skin='juego'] .titlebar .ib:not(.win-btn):not(.close-btn),
+[data-skin='juego'] .p-head .ib:not(.close-btn) {
+  border-radius: 2px;
+  background: #000 url('arkytex://t/slot-empty.png') center / 150% no-repeat;
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px #4a4a4a;
+}
+
+[data-skin='juego'] .titlebar .ib:not(.win-btn):not(.close-btn):hover:not(:disabled),
+[data-skin='juego'] .p-head .ib:not(.close-btn):hover:not(:disabled) {
+  background:
+    url('arkytex://t/slot-highlight.png') center / 100% 100% no-repeat,
+    #000 url('arkytex://t/slot-empty.png') center / 150% no-repeat;
+  background-blend-mode: screen, normal;
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px #6a6a6a;
+}
+
+/* ---------- Retrato: el aro del marco del jugador (UI-TargetingFrame), con el nivel en su círculo ---------- */
+
+/* Retrato de 50 px; en la textura, el hueco del retrato mide 64 px: escala 0,78125.
+   Se recorta la zona del aro (x 36–108, y 8–84 de los 232×100 del marco). */
+[data-skin='juego'] .portrait {
+  border-color: transparent;
+  background: #000;
+  box-shadow: none;
+  overflow: visible;
+}
+
+[data-skin='juego'] .portrait:hover {
+  box-shadow: 0 0 14px rgba(255, 209, 0, 0.35);
+}
+
+[data-skin='juego'] .portrait::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  left: -6.7px;
+  top: -5.1px;
+  width: 56.25px;
+  height: 59.4px;
+  pointer-events: none;
+  background: url('arkytex://t/player-frame.png') -28.125px -6.25px / 181.25px 78.125px no-repeat;
+}
+
+[data-skin='juego'] .portrait-lvl {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  z-index: 3;
+  left: 7.8px;
+  top: 40.2px;
+  min-width: 20px;
+  transform: translate(-50%, -50%);
+  font: 11px/1 var(--f-ui);
+  color: var(--gold);
+  text-shadow:
+    1px 1px 0 #000,
+    -1px -1px 0 #000;
+}
+
+[data-skin='juego'] .cls-badge {
+  z-index: 3;
+}
+
+/* El nivel ya va en el aro */
+[data-skin='juego'] .lvl {
+  display: none;
+}
+
+[data-skin='juego'] .pname {
+  font-family: var(--f-ui);
+}
+
+/* ---------- Barra derecha: botones de acción (UI-Quickslot2, brillo azul y dorado al estar activo) ---------- */
+
+/* Icono de 32 px centrado arriba del botón (6 px de relleno): centro en (28, 22) */
+[data-skin='juego'] .rbtn::before,
+[data-skin='juego'] .rbtn::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 22px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+[data-skin='juego'] .rbtn::before {
+  z-index: 1;
+  width: 57px;
+  height: 57px;
+  background: url('arkytex://t/slot-bg.png') center / 100% 100% no-repeat;
+}
+
+[data-skin='juego'] .rbtn::after {
+  z-index: 1;
+  width: 34px;
+  height: 34px;
+  opacity: 0;
+  background: url('arkytex://t/slot-highlight.png') center / 100% 100% no-repeat;
+  mix-blend-mode: screen;
+  transition: opacity 0.12s;
+}
+
+[data-skin='juego'] .rbtn:hover::after {
+  opacity: 1;
+}
+
+[data-skin='juego'] .rbtn[aria-pressed='true']::after {
+  opacity: 1;
+  background-image: url('arkytex://t/slot-checked.png');
+}
+
+[data-skin='juego'] .rbtn .ico,
+[data-skin='juego'] .rbtn:hover .ico,
+[data-skin='juego'] .rbtn[aria-pressed='true'] .ico {
+  --ico-radius: 0;
+  box-shadow: none;
+  transform: none;
+}
+
+[data-skin='juego'] .rbtn:hover,
+[data-skin='juego'] .rbtn[aria-pressed='true'] {
+  background: none;
+}
+
+[data-skin='juego'] .count {
+  z-index: 2;
+}
+
+[data-skin='juego'] .rail-ind {
+  display: none;
+}
+
+/* ---------- Huecos de objeto (mochila y personaje) ---------- */
+
+[data-skin='juego'] :is(.slot, .dslot) {
+  border-radius: 0;
+  background: #000 url('arkytex://t/slot-empty.png') center / 150% no-repeat;
+  box-shadow: none;
+}
+
+[data-skin='juego'] :is(.slot, .dslot) .ico {
+  --ico-radius: 0;
+}
+
+/* El marco de la barra de acción por encima del icono (UI-Quickslot2: 64 px para un botón de 37) */
+[data-skin='juego'] :is(.slot, .dslot):not(.free):not(.vacant)::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: -35%;
+  pointer-events: none;
+  background: url('arkytex://t/slot-bg.png') center / 100% 100% no-repeat;
+}
+
+[data-skin='juego'] :is(.slot, .dslot)::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  background: url('arkytex://t/slot-highlight.png') center / 100% 100% no-repeat;
+  mix-blend-mode: screen;
+}
+
+[data-skin='juego'] :is(.slot, .dslot):hover::after {
+  opacity: 1;
+}
+
+[data-skin='juego'] :is(.slot, .dslot).attached::after {
+  opacity: 1;
+  background-image: url('arkytex://t/slot-checked.png');
+}
+
+[data-skin='juego'] :is(.slot, .dslot):hover,
+[data-skin='juego'] .dslot:hover:not(.vacant) {
+  transform: none;
+  box-shadow: none;
+}
+
+[data-skin='juego'] .slot :is(.n, .sell-mark) {
+  z-index: 3;
+}
+
+[data-skin='juego'] .slot .n {
+  font-family: var(--f-num);
+  font-size: 13px;
+}
+
+/* Casillas vacías del personaje: la silueta de cada ranura */
+[data-skin='juego'] .dslot.vacant {
+  border-style: solid;
+  border-color: transparent;
+  background: center / 100% 100% no-repeat;
+}
+
+[data-skin='juego'] .dslot.vacant[data-slot='HeadSlot'] { background-image: url('arkytex://t/pd-head.png'); }
+[data-skin='juego'] .dslot.vacant[data-slot='NeckSlot'] { background-image: url('arkytex://t/pd-neck.png'); }
+[data-skin='juego'] .dslot.vacant[data-slot='ShoulderSlot'] { background-image: url('arkytex://t/pd-shoulder.png'); }
+[data-skin='juego'] .dslot.vacant[data-slot='BackSlot'] { background-image: url('arkytex://t/pd-rear.png'); }
+[data-skin='juego'] .dslot.vacant[data-slot='ChestSlot'] { background-image: url('arkytex://t/pd-chest.png'); }
+[data-skin='juego'] .dslot.vacant[data-slot='ShirtSlot'] { background-image: url('arkytex://t/pd-shirt.png'); }
+[data-skin='juego'] .dslot.vacant[data-slot='TabardSlot'] { background-image: url('arkytex://t/pd-tabard.png'); }
+[data-skin='juego'] .dslot.vacant[data-slot='WristSlot'] { background-image: url('arkytex://t/pd-wrists.png'); }
+[data-skin='juego'] .dslot.vacant[data-slot='HandsSlot'] { background-image: url('arkytex://t/pd-hands.png'); }
+[data-skin='juego'] .dslot.vacant[data-slot='WaistSlot'] { background-image: url('arkytex://t/pd-waist.png'); }
+[data-skin='juego'] .dslot.vacant[data-slot='LegsSlot'] { background-image: url('arkytex://t/pd-legs.png'); }
+[data-skin='juego'] .dslot.vacant[data-slot='FeetSlot'] { background-image: url('arkytex://t/pd-feet.png'); }
+[data-skin='juego'] .dslot.vacant[data-slot^='Finger'] { background-image: url('arkytex://t/pd-finger.png'); }
+[data-skin='juego'] .dslot.vacant[data-slot^='Trinket'] { background-image: url('arkytex://t/pd-trinket.png'); }
+[data-skin='juego'] .dslot.vacant[data-slot='MainHandSlot'] { background-image: url('arkytex://t/pd-mainhand.png'); }
+[data-skin='juego'] .dslot.vacant[data-slot='SecondaryHandSlot'] { background-image: url('arkytex://t/pd-secondaryhand.png'); }
+[data-skin='juego'] .dslot.vacant[data-slot='RangedSlot'] { background-image: url('arkytex://t/pd-ranged.png'); }
+
+/* ---------- Panel lateral: el registro de misiones del juego ---------- */
+
+/* El marco de 352×440 (4 texturas) estirado al panel: la cabecera con el hueco redondo, la barra del
+   título y la X arriba, el surco de la barra de desplazamiento a la derecha y la fila de botones abajo. */
+[data-skin='juego'] .panel.open:not(.wide) {
+  border-left-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+
+[data-skin='juego'] .panel:not(.wide) .panel-inner {
+  position: relative;
+  border: 0 solid transparent;
+  border-image: url('arkytex://t/questlog-frame.png') 74 30 40 72 fill / 74px 30px 40px 72px / 0 stretch;
+}
+
+/* El icono del panel en el hueco redondo */
+[data-skin='juego'] .panel:not(.wide) .p-crest {
+  display: block;
+  position: absolute;
+  z-index: 1;
+  left: 9px;
+  top: 7px;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #000;
+}
+
+[data-skin='juego'] .p-crest .ico {
+  width: 100%;
+  height: 100%;
+  --ico-radius: 50%;
+}
+
+/* El título en la barra de arriba, a la derecha del hueco; la cabecera ocupa hasta donde acaba el marco */
+[data-skin='juego'] .panel:not(.wide) .p-head {
+  height: 72px;
+  padding: 14px 64px 0 78px;
+  align-items: flex-start;
+}
+
+[data-skin='juego'] .panel:not(.wide) .p-head h2 {
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-image: none;
+  background: none;
+  box-shadow: none;
+  filter: none;
+  font: 13px/20px var(--f-ui);
+  color: var(--gold);
+}
+
+[data-skin='juego'] .panel:not(.wide) .p-head .close-btn {
+  position: absolute;
+  top: 10px;
+  right: 3px;
+  margin: 0;
+}
+
+[data-skin='juego'] .panel:not(.wide) .p-head .wide-btn {
+  position: absolute;
+  top: 10px;
+  right: 34px;
+  margin: 0;
+}
+
+/* Buscador y vistas, a la derecha del hueco redondo */
+[data-skin='juego'] .panel:not(.wide) .p-tools {
+  margin-top: -34px;
+  height: 34px;
+  padding: 0 36px 0 78px;
+  align-items: center;
+}
+
+/* La lista: su barra de desplazamiento cae en el surco del marco y deja libre la fila de botones */
+[data-skin='juego'] .panel:not(.wide) .p-body {
+  padding: 6px 4px 46px 20px;
+}
+
+/* ---------- Huecos y campos: el borde de los tooltips del juego ---------- */
+
+[data-skin='juego'] :is(.scroller, .scroller.shadow-top, .composer, .bubble, .way, .md pre, .chip, .sugg-card, .status, .settings section, .search input, .field input, .field select, .memory-edit, .chat-rename input) {
+  border: 1px solid transparent;
+  border-radius: 5px;
+  border-image: url('arkytex://t/tooltip-border.png') 16 / 12px / 0 round;
+  box-shadow: none;
+}
+
+[data-skin='juego'] .composer:focus-within,
+[data-skin='juego'] :is(.search input, .field input, .field select, .memory-edit):focus {
+  box-shadow: 0 0 12px rgba(255, 209, 0, 0.22);
+}
+
+[data-skin='juego'] .bubble {
+  background: rgba(9, 9, 25, 0.75);
+}
+
+[data-skin='juego'] .status {
+  border-image-width: 8px;
+}
+
+/* Tooltips, menús y avisos: el tooltip del juego */
+[data-skin='juego'] :is(.tip, .menu, .wtt, .toast) {
+  border-color: transparent;
+  border-radius: 6px;
+  border-image: url('arkytex://t/tooltip-border.png') 16 / 16px / 4px round;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6);
+}
+
+[data-skin='juego'] .tip::after {
+  display: none;
+}
+
+/* Sugerencias y misiones al pasar el ratón: el brillo de las misiones del registro */
+[data-skin='juego'] :is(.qrow, .eq, .prof, .sugg-card, .chip):hover:not(:disabled) {
+  background: url('arkytex://t/quest-title-highlight.png') 0 0 / 100% 100% no-repeat;
+}
+
+[data-skin='juego'] .qrow.attached {
+  background: url('arkytex://t/quest-title-highlight.png') 0 0 / 100% 100% no-repeat;
+  box-shadow: none;
+}
+
+/* Misión lista para entregar: el «?» amarillo del juego */
+[data-skin='juego'] .qstat.ready {
+  font-size: 0;
+  text-shadow: none;
+  background: url('arkytex://t/quest-active.png') center / 20px 20px no-repeat;
+}
+
+/* Zonas del registro de misiones: el «+» y el «−» del juego */
+[data-skin='juego'] .grp .i {
+  stroke: transparent;
+  background: url('arkytex://t/minus-up.png') center / 16px 16px no-repeat;
+}
+
+[data-skin='juego'] .grp[aria-expanded='false'] .i {
+  transform: none;
+  background-image: url('arkytex://t/plus-up.png');
+}
+
+/* ---------- Respuestas de Arky en el pergamino de las misiones ---------- */
+
+[data-skin='juego'] .msg.ai .ai-body {
+  padding: 12px 16px 14px 14px;
+  border: 0 solid transparent;
+  border-image: url('arkytex://t/quest-bg.png') 24 24 24 12 fill / 12px 12px 12px 6px / 0 stretch;
+}
+
+[data-skin='juego'] .msg.ai .md {
+  color: #2a1a08;
+}
+
+[data-skin='juego'] .msg.ai .md :is(h1, h2, h3, h4) {
+  font-family: var(--f-quest);
+  font-weight: 400;
+  font-size: 18px;
+  color: #1f1204;
+}
+
+[data-skin='juego'] .msg.ai .md :is(h1, h2, h3, h4)::after {
+  content: '';
+  display: block;
+  height: 12px;
+  margin-top: 1px;
+  opacity: 0.75;
+  background: url('arkytex://t/quest-break.png') -23px -10px / 256px 32px no-repeat;
+}
+
+[data-skin='juego'] .msg.ai .md strong {
+  color: #000;
+}
+
+[data-skin='juego'] .msg.ai .md ul {
+  list-style-image: url('arkytex://t/quest-bullet.png');
+}
+
+[data-skin='juego'] .msg.ai .md li::marker {
+  color: #8a5a1c;
+}
+
+[data-skin='juego'] .msg.ai .md a {
+  color: #7a4c00;
+}
+
+[data-skin='juego'] .msg.ai .md code {
+  color: #3a2208;
+  background: rgba(43, 24, 6, 0.12);
+  border-color: rgba(90, 55, 15, 0.35);
+}
+
+[data-skin='juego'] .msg.ai .md th {
+  color: #1f1204;
+  background: rgba(90, 55, 15, 0.12);
+}
+
+[data-skin='juego'] .msg.ai .md :is(th, td) {
+  border-color: rgba(90, 55, 15, 0.35);
+}
+
+/* Los nombres del juego, en tonos oscuros que se lean sobre el pergamino */
+[data-skin='juego'] .msg.ai .gl-item.q0 { color: #5f5f5f; }
+[data-skin='juego'] .msg.ai .gl-item.q1 { color: #2a1a08; }
+[data-skin='juego'] .msg.ai .gl-item.q2 { color: #126b00; }
+[data-skin='juego'] .msg.ai .gl-item.q3 { color: #004f9e; }
+[data-skin='juego'] .msg.ai .gl-item.q4 { color: #6a1fb0; }
+[data-skin='juego'] .msg.ai .gl-item.q5 { color: #b35400; }
+[data-skin='juego'] .msg.ai .gl-quest { color: #7a4c00; }
+[data-skin='juego'] .msg.ai .gl-npc { color: #1a6a1a; }
+[data-skin='juego'] .msg.ai .gl-place { color: #6b4a12; }
+
+/* Mientras Arky piensa: la barra de lanzamiento del juego (CastingBarFrame: barra de 195×13 y su borde
+   de 256×64), que se llena en bucle con el texto encima */
+[data-skin='juego'] .typing {
+  position: relative;
+  justify-content: center;
+  width: 195px;
+  height: 13px;
+  margin: 22px 0 20px 31px;
+  gap: 0;
+  background: rgba(0, 0, 0, 0.65);
+}
+
+[data-skin='juego'] .typing .dots {
+  display: none;
+}
+
+[data-skin='juego'] .typing .think-text {
+  position: relative;
+  z-index: 3;
+  font: 11px/13px var(--f-ui);
+  color: #fff;
+  white-space: nowrap;
+  text-shadow:
+    1px 1px 0 #000,
+    -1px -1px 0 #000;
+}
+
+[data-skin='juego'] .typing::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  background: url('arkytex://t/statusbar.png') 0 0 / 100% 100%, #ffb200;
+  background-blend-mode: multiply;
+  animation: castFill 2.6s ease-in infinite;
+}
+
+[data-skin='juego'] .typing::after {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  left: -31px;
+  top: -28px;
+  width: 256px;
+  height: 64px;
+  pointer-events: none;
+  background: url('arkytex://t/cast-border.png') 0 0 / 256px 64px no-repeat;
+}
+
+@keyframes castFill {
+  0% {
+    width: 0;
+  }
+  88% {
+    width: 100%;
+    filter: none;
+  }
+  94% {
+    width: 100%;
+    filter: brightness(1.8);
+  }
+  100% {
+    width: 100%;
+    opacity: 0;
+  }
+}
+
+/* ---------- Barras: la UI-StatusBar del juego, teñida ---------- */
+
+[data-skin='juego'] .xp-fill {
+  background: url('arkytex://t/statusbar.png') 0 0 / 100% 100%, #940089;
+  background-blend-mode: multiply;
+}
+
+[data-skin='juego'] .xp-rest {
+  background: url('arkytex://t/statusbar.png') 0 0 / 100% 100%, rgba(0, 99, 224, 0.6);
+  background-blend-mode: multiply;
+}
+
+[data-skin='juego'] .qbar i {
+  background: url('arkytex://t/statusbar.png') 0 0 / 100% 100%, #ffb200;
+  background-blend-mode: multiply;
+}
+
+[data-skin='juego'] .qsub.done .qbar i {
+  background: url('arkytex://t/statusbar.png') 0 0 / 100% 100%, #00ff00;
+  background-blend-mode: multiply;
+}
+
+[data-skin='juego'] .pbar i {
+  background: url('arkytex://t/statusbar.png') 0 0 / 100% 100%, #2a4ff0;
+  background-blend-mode: multiply;
+}
+
+[data-skin='juego'] .bm-bar i {
+  background: url('arkytex://t/statusbar.png') 0 0 / 100% 100%, linear-gradient(90deg, #00ff00, #ffd100);
+  background-blend-mode: multiply;
+}
+
+/* ---------- Monedas, casillas, deslizador ---------- */
+
+[data-skin='juego'] .coin {
+  border-radius: 0;
+  box-shadow: none;
+  background: center / contain no-repeat;
+}
+
+[data-skin='juego'] .coin.gold {
+  background-image: url('arkytex://t/coin-gold.png');
+}
+
+[data-skin='juego'] .coin.silver {
+  background-image: url('arkytex://t/coin-silver.png');
+}
+
+[data-skin='juego'] .coin.copper {
+  background-image: url('arkytex://t/coin-copper.png');
+}
+
+/* Los interruptores de Ajustes, como la casilla del juego (mismo hueco) */
+[data-skin='juego'] .switch {
+  border-radius: 0;
+  box-shadow: none;
+  background: url('arkytex://t/check-up.png') -4px center / 30px 30px no-repeat;
+}
+
+[data-skin='juego'] .switch::after {
+  display: none;
+}
+
+[data-skin='juego'] .switch[aria-checked='true'] {
+  background:
+    url('arkytex://t/check-check.png') -4px center / 30px 30px no-repeat,
+    url('arkytex://t/check-up.png') -4px center / 30px 30px no-repeat;
+}
+
+[data-skin='juego'] input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 32px;
+  background: transparent;
+}
+
+[data-skin='juego'] input[type='range']::-webkit-slider-runnable-track {
+  height: 1px;
+  border: 8px solid transparent;
+  border-image: url('arkytex://t/slider-border.png') 8 / 8px / 0 round;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+[data-skin='juego'] input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 32px;
+  height: 32px;
+  margin-top: -16px;
+  border: 0;
+  background: url('arkytex://t/slider-thumb.png') center / 100% no-repeat;
+}
+
+/* ---------- Barras de desplazamiento del juego ---------- */
+
+[data-skin='juego'] :is(.scroller, .p-body, .settings, .d-list) {
+  scrollbar-color: auto;
+  scrollbar-width: auto;
+}
+
+[data-skin='juego'] ::-webkit-scrollbar {
+  width: 16px;
+  height: 16px;
+}
+
+[data-skin='juego'] ::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.4);
+  box-shadow:
+    inset 1px 0 0 #2c2c2c,
+    inset -1px 0 0 #2c2c2c;
+}
+
+[data-skin='juego'] ::-webkit-scrollbar-thumb {
+  min-height: 22px;
+  background: url('arkytex://t/scroll-knob.png') center / 26px 26px no-repeat;
+}
+
+[data-skin='juego'] ::-webkit-scrollbar-button:single-button:vertical:decrement {
+  display: block;
+  height: 16px;
+  background: url('arkytex://t/scroll-up.png') center / 27px 27px no-repeat;
+}
+
+[data-skin='juego'] ::-webkit-scrollbar-button:single-button:vertical:increment {
+  display: block;
+  height: 16px;
+  background: url('arkytex://t/scroll-down.png') center / 27px 27px no-repeat;
+}
+
+[data-skin='juego'] ::-webkit-scrollbar-button:single-button:vertical:decrement:active {
+  background-image: url('arkytex://t/scroll-up-down.png');
+}
+
+[data-skin='juego'] ::-webkit-scrollbar-button:single-button:vertical:increment:active {
+  background-image: url('arkytex://t/scroll-down-down.png');
+}
+
+[data-skin='juego'] ::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Huecos libres de la mochila: la casilla vacía del juego (sin el borde punteado del tema normal) */
+[data-skin='juego'] .slot.free {
+  border-style: solid;
+  border-color: transparent;
+  background: #000 url('arkytex://t/slot-empty.png') center / 150% no-repeat;
+}

@@ -29,6 +29,7 @@ const { createBubble } = require('./bubble.cjs');
 const { createVideoMini } = require('./video-mini.cjs');
 const { createItemIconCache } = require('./item-icons.cjs');
 const { createIconStore, iconProtocolHandler } = require('./icon-store.cjs');
+const { createGameTextures } = require('./game-textures.cjs');
 const { createImageStore } = require('./images.cjs');
 const { createMemoryStore } = require('./memory.cjs');
 const { createLinkOpener, createDialogHost, cleanSites } = require('./external-links.cjs');
@@ -38,6 +39,8 @@ const { tr } = i18n;
 // Protocolo propio para los iconos de WoW (se guardan en disco; ver icon-store.cjs).
 protocol.registerSchemesAsPrivileged([
   { scheme: 'arky-icon', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  // Texturas y fuentes del juego para el tema «Juego» (ver game-textures.cjs); las fuentes van con CORS.
+  { scheme: 'arkytex', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
 ]);
 
 const focusKeeper = createFocusKeeper();
@@ -46,6 +49,15 @@ const focusKeeper = createFocusKeeper();
 // escuchando en 127.0.0.1:5173, con acceso al puente de la app (ajustes, capturas…).
 const isDev = !app.isPackaged && process.argv.includes('--dev');
 const startHidden = process.argv.includes('--hidden');
+
+// Texturas del juego: en %APPDATA%\Arky AI\wow-textures y, al ejecutar desde el código, también las que saca
+// dev/mocks/tools/extract-wow-assets.mjs en dev/mocks/wow-assets (no se suben al repositorio).
+const gameTextures = createGameTextures({
+  dirs: () => [
+    path.join(app.getPath('userData'), 'wow-textures'),
+    ...(isDev ? [path.join(__dirname, '..', '..', 'dev', 'mocks', 'wow-assets')] : []),
+  ],
+});
 
 const PLAN_BASE_URL = 'https://api.openai.com/v1';
 // Groq (compatible con OpenAI): https://console.groq.com/docs/openai
@@ -149,7 +161,7 @@ const effortUnsupported = new Set();
 let lastPlanModels = [];
 const EFFORTS = ['low', 'medium', 'high'];
 // Temas de la interfaz (src/skins/*.css; 'default' es styles.css sin más)
-const SKINS = ['default', 'moderno', 'clasico'];
+const SKINS = ['default', 'moderno', 'clasico', 'juego'];
 
 const currentModelId = () =>
   settings.authMode === 'apikey' ? settings.model : settings.authMode === 'groq' ? settings.groqModel : settings.planModel;
@@ -365,6 +377,7 @@ function publicSettings() {
     effortSupport: effortSupport(currentModelId()),
     canOpenAtLogin: app.isPackaged,
     openAtLogin: getOpenAtLogin(),
+    gameTextures: gameTextures.available(),
   };
 }
 
@@ -1218,6 +1231,7 @@ if (!app.requestSingleInstanceLock()) {
       'arky-icon',
       iconProtocolHandler(createIconStore({ dir: path.join(app.getPath('userData'), 'icons') })),
     );
+    protocol.handle('arkytex', gameTextures.handler);
     memory = createMemoryStore({ file: path.join(app.getPath('userData'), 'memory.json') });
     images = createImageStore({ dir: path.join(app.getPath('userData'), 'images') });
     images.prune(30);

@@ -355,6 +355,7 @@
     "skinDefault": "Predeterminado",
     "skinModerno": "Moderno (menús de WoW)",
     "skinClasico": "Clásico (menús de WoW)",
+    "skinJuego": "Juego (texturas reales)",
     "addon": "Addon de WoW",
     "receivingFrom": "Recibiendo datos de {name}",
     "lastSync": "Última sincronización {ago}",

@@ -1,7 +1,9 @@
 /* Tema «Clásico»: piedra gris con estandarte granate, como los menús del WoW original.
    Solo colores (los del estilo Clásico de dev/mocks/skin-wow.html); las reglas están en wow.css. */
 
-:root[data-skin='clasico'] {
+/* El tema «Juego» parte de esta paleta y pone encima las texturas reales (juego.css). */
+:root[data-skin='clasico'],
+:root[data-skin='juego'] {
   --bg: #111113;
   --bg-2: #0b0b0d;
   --surface: #18181b;

@@ -12,6 +12,7 @@ import './styles.css';
 import './skins/wow.css';
 import './skins/moderno.css';
 import './skins/clasico.css';
+import './skins/juego.css';
 
 // El tema recordado, antes del primer dibujo (los ajustes llegan un instante después)
 applySkin(cachedSkin());

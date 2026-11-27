@@ -584,6 +584,10 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
           </div>
         ) : shown ? (
           <div className="panel-inner">
+            {/* Solo en el tema «Juego»: el icono del panel en el hueco redondo del marco */}
+            <span className="p-crest" aria-hidden>
+              <Ico name={PANELS.find((p) => p.id === shown)?.icon ?? 'inv_misc_note_01'} px={56} />
+            </span>
             <div className="p-head">
               <h2>
                 {t(`panel.${shown}` as TKey)}

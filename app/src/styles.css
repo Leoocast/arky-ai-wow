@@ -5348,3 +5348,10 @@ html.rm *::after {
     display: none;
   }
 }
+
+/* Piezas que solo usa el tema «Juego» (src/skins/juego.css): el icono del panel en el hueco redondo del
+   registro de misiones y el nivel en el círculo del marco del jugador. */
+.p-crest,
+.portrait-lvl {
+  display: none;
+}

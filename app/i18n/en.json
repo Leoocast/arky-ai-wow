@@ -355,6 +355,7 @@
     "skinDefault": "Default",
     "skinModerno": "Modern (WoW menus)",
     "skinClasico": "Classic (WoW menus)",
+    "skinJuego": "Game (real textures)",
     "addon": "WoW addon",
     "receivingFrom": "Receiving data from {name}",
     "lastSync": "Last sync {ago}",

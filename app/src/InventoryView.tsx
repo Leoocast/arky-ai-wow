@@ -153,7 +153,7 @@ export default function InventoryView({ game, attachedKeys, onAttach, onAttachNe
   const dollSlot = (key: string) => {
     const e = bySlot.get(key);
     if (!e) {
-      return <span key={key} className="dslot vacant" data-tip={`${t(`inv.slots.${key}` as TKey)}\n${t('inv.emptySlot')}`} />;
+      return <span key={key} className="dslot vacant" data-slot={key} data-tip={`${t(`inv.slots.${key}` as TKey)}\n${t('inv.emptySlot')}`} />;
     }
     const a = equipmentAttachment(t, e, e.id ? icons[e.id] : null);
     return (

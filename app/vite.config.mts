@@ -10,7 +10,7 @@ const csp: Plugin = {
   transformIndexHtml(html) {
     return html.replace(
       '<head>',
-      `<head>\n    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: arky-icon: https://i.ytimg.com ${imageHostSources()}; frame-src https://www.youtube-nocookie.com; connect-src 'none'; object-src 'none'; base-uri 'none'" />`,
+      `<head>\n    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' arkytex:; img-src 'self' data: arky-icon: arkytex: https://i.ytimg.com ${imageHostSources()}; frame-src https://www.youtube-nocookie.com; connect-src 'none'; object-src 'none'; base-uri 'none'" />`,
     );
   },
 };

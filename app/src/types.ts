@@ -17,8 +17,8 @@ export type AuthMode = 'chatgpt' | 'groq' | 'apikey';
 export type Effort = 'low' | 'medium' | 'high';
 
 /** Tema de la interfaz: 'default' = el de siempre; 'moderno' y 'clasico' = menús de WoW (metal oscuro con filo dorado, o piedra gris). */
-export type Skin = 'default' | 'moderno' | 'clasico';
-export const SKINS: Skin[] = ['default', 'moderno', 'clasico'];
+export type Skin = 'default' | 'moderno' | 'clasico' | 'juego';
+export const SKINS: Skin[] = ['default', 'moderno', 'clasico', 'juego'];
 
 export interface Account {
   signedIn: boolean;
@@ -52,6 +52,8 @@ export interface PublicSettings {
   reduceMotion: boolean;
   /** Tema de la interfaz (solo cambia el aspecto, no dónde está cada cosa). */
   skin: Skin;
+  /** Hay texturas del juego en este PC (el tema «juego» solo se ofrece entonces). */
+  gameTextures?: boolean;
   /** Sitios cuyos enlaces se abren sin preguntar (sin "www."). */
   trustedSites: string[];
   reasoningEffort: Effort;
