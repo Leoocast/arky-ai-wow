@@ -16,8 +16,12 @@ export function cachedSkin(): Skin {
 }
 
 export function applySkin(skin: Skin): void {
-  if (skin === 'default') delete document.documentElement.dataset.skin;
-  else document.documentElement.dataset.skin = skin;
+  const html = document.documentElement;
+  if (skin === 'default') delete html.dataset.skin;
+  else html.dataset.skin = skin;
+  // Moderno y Clásico comparten las reglas de src/skins/wow.css; cambia solo la paleta.
+  if (skin === 'moderno' || skin === 'clasico') html.dataset.wow = '';
+  else delete html.dataset.wow;
   try {
     localStorage.setItem(KEY, skin);
   } catch {

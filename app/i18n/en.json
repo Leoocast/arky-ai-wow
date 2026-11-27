@@ -354,6 +354,7 @@
     "skinHint": "Only the look changes: everything stays where it is.",
     "skinDefault": "Default",
     "skinModerno": "Modern (WoW menus)",
+    "skinClasico": "Classic (WoW menus)",
     "addon": "WoW addon",
     "receivingFrom": "Receiving data from {name}",
     "lastSync": "Last sync {ago}",

@@ -1,0 +1,38 @@
+/* Tema «Clásico»: piedra gris con estandarte granate, como los menús del WoW original.
+   Solo colores (los del estilo Clásico de dev/mocks/skin-wow.html); las reglas están en wow.css. */
+
+:root[data-skin='clasico'] {
+  --bg: #111113;
+  --bg-2: #0b0b0d;
+  --surface: #18181b;
+  --surface-2: #222226;
+  --surface-3: #2d2d32;
+  --border: #2f2f34;
+  --border-2: #46464d;
+  --text: #ececec;
+  --muted: #b4b4bb;
+  --faint: #7c7c84;
+  --ring: linear-gradient(150deg, #c9c9c9 0%, #7a7a7a 18%, #3e3e3e 46%, #626262 72%, #262626 100%);
+  --trim: rgba(255, 255, 255, 0.07);
+  --title-face: linear-gradient(180deg, #6b1c12 0%, #3b0b06 55%, #250604 100%);
+  --frame-tex:
+    radial-gradient(140% 70% at 50% 0%, rgba(70, 70, 78, 0.32), transparent 65%),
+    linear-gradient(180deg, #141417, #08080a);
+  --btn-face: linear-gradient(180deg, #c72c1d 0%, #921309 40%, #650603 60%, #7c0a05 100%);
+  --btn-face-down: linear-gradient(180deg, #4e0402 0%, #6a0904 55%, #84110a 100%);
+  --btn-ring: #000;
+  --btn-rim: rgba(255, 178, 130, 0.42);
+  --sq-ring: #5b5b5b;
+  --inset-ring: #3d3d3d;
+  --field-ring: #5c5c5c;
+  --x-ring: #8a8a8a;
+  --frame-band: #2e2e31;
+  --sep: #5e5e62;
+  --chip-ring: #3a3a3e;
+  --card-hi: #1b1b1e;
+  --card-lo: #0d0d0f;
+  --seg-off: #8f8f96;
+  --portrait-edge: #8a8a8a;
+  --portrait-ring: #4a4a4e;
+  --portrait-ring-hi: #66666b;
+}

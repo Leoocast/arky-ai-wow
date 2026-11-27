@@ -1,0 +1,961 @@
+/* =====================================================================
+   Temas «menús de WoW» (Moderno y Clásico): las reglas comunes.
+   Se aplican con <html data-wow> (lo pone skin.ts); los colores salen de la paleta de cada tema,
+   en src/skins/moderno.css y src/skins/clasico.css. Diseño: dev/mocks/skin-wow.html.
+
+   Sobre todo cambia el aspecto. Lo que se mueve es poco y a propósito, para que el tema se note:
+   el título del chat va en un estandarte, el chat en un hueco oscuro con borde, la barra de
+   experiencia es más gruesa y con marcas, y los botones de ventana y de cerrar son los rojos del
+   juego. Todo lo demás sigue donde está en styles.css.
+   ===================================================================== */
+
+:root[data-wow] {
+  /* Lo que comparten los dos temas: el dorado y los colores de estado, tooltips, textura y fuentes */
+  --accent: #e9bd50;
+  --accent-strong: #c08f2a;
+  --accent-rgb: 233, 189, 80;
+  --accent-strong-rgb: 192, 143, 42;
+  --accent-hi: #f0cd6a;
+  --ok: #1eff00;
+  --ok-bg: #0f2a0b;
+  --warn: #ffd100;
+  --warn-bg: #2e2508;
+  --err: #ff4a3a;
+  --err-bg: #34100b;
+  --gold: #ffd100;
+  --gold-hi: #fff1a6;
+  --tip-bg: rgba(9, 9, 25, 0.95);
+  --tip-ring: #b9b9c6;
+  --hl-blue: linear-gradient(90deg, rgba(90, 140, 255, 0.08), rgba(130, 170, 255, 0.42) 50%, rgba(90, 140, 255, 0.08));
+  --noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .075 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --f-ui: 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  --f-body: 'Segoe UI', system-ui, sans-serif;
+
+  scrollbar-color: var(--field-ring) transparent;
+  /* Barra derecha un poco más ancha: los botones no quedan pegados al marco */
+  --rail: 78px;
+}
+
+@media (max-width: 560px) {
+  :root[data-wow] {
+    --rail: 66px;
+  }
+}
+
+[data-wow] body,
+[data-wow] .tip,
+[data-wow] .menu,
+[data-wow] .wtt,
+[data-wow] .iprice {
+  font-family: var(--f-body);
+}
+
+[data-wow] .scroller,
+[data-wow] .p-body,
+[data-wow] .settings {
+  scrollbar-color: var(--field-ring) transparent;
+}
+
+/* ---------- Ventana: el marco del mock (anillo de metal, línea negra y filo dorado) ---------- */
+
+[data-wow] .app {
+  border-color: #000;
+  background: var(--noise), var(--frame-tex);
+}
+
+/* El anillo: el degradado solo se ve en el borde (máscara que excluye el interior) */
+[data-wow] .app::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 59;
+  pointer-events: none;
+  padding: 4px;
+  background: var(--noise), var(--ring);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+/* Por dentro del anillo: una línea negra y el filo dorado (en lugar del brillo que se movía) */
+[data-wow] .app::before {
+  inset: 4px;
+  left: 4px;
+  top: 4px;
+  width: auto;
+  height: auto;
+  z-index: 59;
+  animation: none;
+  background: none;
+  border: 1px solid #000;
+  box-shadow: inset 0 0 0 1px var(--trim);
+}
+
+/* ---------- Barra superior ---------- */
+
+[data-wow] .titlebar {
+  padding: 4px 16px 0;
+  border-bottom-color: transparent;
+  background: none;
+}
+
+[data-wow] .titlebar::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--sep), transparent);
+}
+
+/* El título del chat, en el estandarte del mock, junto al botón de chats */
+[data-wow] .chat-title,
+[data-wow] .p-head h2,
+[data-wow] .d-head h2,
+[data-wow] .m-head h2 {
+  position: relative;
+  isolation: isolate;
+  display: inline-block;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 24px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 400 14.5px/28px var(--f-ui);
+  letter-spacing: 0.3px;
+  text-transform: none;
+  color: var(--gold);
+  text-shadow:
+    0 1px 0 #000,
+    0 0 6px #000;
+  border-radius: 4px;
+  background: var(--noise), var(--ring);
+  box-shadow:
+    0 0 0 1px #000,
+    0 2px 4px rgba(0, 0, 0, 0.6);
+}
+
+[data-wow] .chat-title::before,
+[data-wow] .p-head h2::before,
+[data-wow] .d-head h2::before,
+[data-wow] .m-head h2::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  z-index: -1;
+  border-radius: 2px;
+  background: var(--title-face);
+  box-shadow: 0 0 0 1px #000;
+}
+
+/* Botones de herramienta: cuadrados oscuros con aro dorado (.wsq del mock) */
+[data-wow] .titlebar .ib:not(.win-btn):not(.close-btn),
+[data-wow] .p-head .ib:not(.close-btn) {
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+  color: var(--gold);
+  background: linear-gradient(180deg, #2e2e2e, #111);
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px var(--sq-ring),
+    0 0 0 3px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+[data-wow] .titlebar .ib:not(.win-btn):not(.close-btn):hover:not(:disabled),
+[data-wow] .p-head .ib:not(.close-btn):hover:not(:disabled) {
+  color: var(--gold-hi);
+  background: linear-gradient(180deg, #2e2e2e, #111);
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px var(--sq-ring),
+    0 0 0 3px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 0 9px rgba(255, 209, 0, 0.38);
+}
+
+[data-wow] .titlebar .ib:not(.win-btn):not(.close-btn)[aria-expanded='true'] {
+  color: var(--gold-hi);
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px var(--gold),
+    0 0 0 3px #000,
+    inset 0 0 9px rgba(255, 209, 0, 0.4);
+}
+
+/* Minimizar, maximizar/restaurar y cerrar: los botones rojos del juego (.wx del mock) */
+[data-wow] .win-btn,
+[data-wow] .close-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: #fff1c4;
+  background: radial-gradient(circle at 45% 32%, #d93b2a, #8b1008 58%, #4a0503);
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px var(--x-ring),
+    0 0 0 3px #000,
+    inset 0 1px 0 rgba(255, 200, 160, 0.45),
+    0 2px 4px #000;
+}
+
+/* Solo en la barra de arriba: un poco de aire entre los tres. En el panel, el cajón y Ajustes la X
+   conserva su margen, que es el que la lleva al extremo derecho. */
+[data-wow] .titlebar .win-btn,
+[data-wow] .titlebar .close-btn {
+  margin: 0 3px;
+}
+
+[data-wow] .win-btn:hover:not(:disabled),
+[data-wow] .close-btn:hover:not(:disabled) {
+  color: #fff;
+  background: radial-gradient(circle at 45% 32%, #d93b2a, #8b1008 58%, #4a0503);
+  filter: brightness(1.22) drop-shadow(0 0 5px rgba(255, 190, 80, 0.55));
+}
+
+[data-wow] .win-btn .i,
+[data-wow] .close-btn .i {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.8;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.6));
+}
+
+/* Estado del addon: la etiqueta del mock («Addon conectado» con su punto) */
+[data-wow] .status {
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.5);
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px #3a3a3a;
+}
+
+/* ---------- Cabecera del personaje ---------- */
+
+[data-wow] .portrait {
+  border-color: var(--portrait-edge);
+  border-radius: 50%;
+  background: #000;
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 4px var(--portrait-ring),
+    0 0 0 5px #000,
+    0 6px 14px rgba(0, 0, 0, 0.8);
+}
+
+[data-wow] .portrait:hover {
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 4px var(--portrait-ring-hi),
+    0 0 0 5px #000,
+    0 0 16px rgba(255, 209, 0, 0.35);
+}
+
+[data-wow] .portrait > .ico {
+  --ico-radius: 50%;
+}
+
+[data-wow] .cls-badge {
+  border-color: #a8873a;
+  background: radial-gradient(circle at 40% 30%, #3b3122, #0c0a06);
+}
+
+[data-wow] .pname {
+  font-family: var(--f-ui);
+  font-size: 17px;
+  color: var(--gold);
+  text-shadow:
+    0 1px 0 #000,
+    0 0 8px rgba(0, 0, 0, 0.8);
+}
+
+/* Nivel: la gema dorada del mock */
+[data-wow] .lvl {
+  border-radius: 9px;
+  color: var(--gold);
+  background: radial-gradient(circle at 40% 30%, #3b3122, #0c0a06);
+  border-color: #a8873a;
+  box-shadow: 0 0 8px rgba(255, 209, 0, 0.25);
+}
+
+[data-wow] .b {
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.5);
+  border-color: #3a3a3a;
+}
+
+/* Barra de experiencia del juego: más gruesa, morada, con descanso en azul y sus 20 marcas */
+[data-wow] .xp {
+  height: 10px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.85);
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px #4b4b4b,
+    0 0 0 3px rgba(0, 0, 0, 0.7);
+}
+
+[data-wow] .xp::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 1px), rgba(0, 0, 0, 0.7) calc(5% - 1px) 5%);
+}
+
+[data-wow] .xp-rest {
+  background: linear-gradient(180deg, rgba(90, 140, 255, 0.55), rgba(40, 80, 220, 0.45));
+}
+
+[data-wow] .xp-fill {
+  border-radius: 0;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.05) 48%, transparent 52%),
+    linear-gradient(180deg, #c64fcf, #940089 55%, #5e0058);
+  box-shadow: none;
+}
+
+/* ---------- Chat: el hueco oscuro del mock ---------- */
+
+/* Margen abajo: el compositor va debajo del hueco, sin pisar su borde */
+[data-wow] .scroller,
+[data-wow] .scroller.shadow-top {
+  margin: 0 12px 12px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.5);
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px var(--inset-ring),
+    0 0 0 3px rgba(0, 0, 0, 0.7),
+    inset 0 0 20px rgba(0, 0, 0, 0.8);
+}
+
+[data-wow] .bubble {
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.045);
+  border-color: #000;
+  color: #fff;
+  box-shadow: 0 0 0 1px #383838;
+}
+
+[data-wow] .md {
+  color: var(--text);
+}
+
+[data-wow] .md h1,
+[data-wow] .md h2,
+[data-wow] .md h3,
+[data-wow] .md h4 {
+  font-family: var(--f-ui);
+  font-size: 16px;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0.2px;
+  color: var(--gold);
+}
+
+[data-wow] .md strong {
+  color: #fff;
+}
+
+[data-wow] .md li::marker {
+  color: var(--gold);
+}
+
+[data-wow] .md code {
+  background: rgba(0, 0, 0, 0.6);
+  border-color: #3a3a3a;
+  color: var(--gold);
+}
+
+/* Bloque /way: el del mock (fondo negro, texto dorado) con el botón rojo de copiar */
+[data-wow] .md pre,
+[data-wow] .way {
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.82);
+  border-color: #000;
+  box-shadow:
+    0 0 0 1px #575757,
+    inset 0 0 8px #000;
+}
+
+[data-wow] .way code,
+[data-wow] .md .way code {
+  color: var(--gold);
+}
+
+[data-wow] .copy {
+  border-color: #000;
+  border-radius: 4px;
+  color: var(--gold);
+  background: var(--btn-face);
+  box-shadow:
+    0 0 0 1px var(--btn-ring),
+    inset 0 1px 0 var(--btn-rim),
+    0 2px 3px rgba(0, 0, 0, 0.55);
+}
+
+[data-wow] .copy:hover {
+  color: var(--gold-hi);
+  border-color: #000;
+  filter: brightness(1.2);
+}
+
+[data-wow] .copy.done {
+  border-color: #000;
+  background: linear-gradient(180deg, #2c6b1c, #144a0b);
+}
+
+[data-wow] .md th {
+  background: rgba(255, 209, 0, 0.06);
+  color: var(--gold);
+}
+
+[data-wow] .md .web-image,
+[data-wow] .md .web-image-link {
+  border-color: #3a3a3a;
+  border-radius: 4px;
+}
+
+/* Aviso de memoria: el mensaje del sistema del chat del juego (amarillo) */
+[data-wow] .memory {
+  color: #ffff66;
+  background: rgba(255, 255, 0, 0.04);
+  border-color: rgba(255, 255, 0, 0.22);
+  border-radius: 4px;
+}
+
+[data-wow] .memory::after {
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 209, 0, 0.14) 50%, transparent 70%);
+}
+
+/* ---------- Chat nuevo y sugerencias ---------- */
+
+[data-wow] .empty h2 {
+  font-family: var(--f-ui);
+  color: var(--gold);
+}
+
+[data-wow] .sugg-card,
+[data-wow] .chip {
+  border-radius: 4px;
+  background: linear-gradient(180deg, var(--card-hi), var(--card-lo));
+  border-color: #000;
+  box-shadow: 0 0 0 1px var(--chip-ring);
+}
+
+[data-wow] .sugg-card:hover:not(:disabled),
+[data-wow] .chip:hover {
+  color: var(--gold);
+  border-color: #000;
+  background: linear-gradient(90deg, rgba(255, 209, 0, 0.04), rgba(255, 209, 0, 0.14) 50%, rgba(255, 209, 0, 0.04)), var(--card-lo);
+  box-shadow:
+    0 0 0 1px var(--sq-ring),
+    0 0 10px rgba(255, 209, 0, 0.15);
+}
+
+/* ---------- Compositor: el campo del mock y el botón rojo ---------- */
+
+[data-wow] .composer {
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.82);
+  border-color: #000;
+  box-shadow:
+    0 0 0 1px var(--field-ring),
+    0 0 0 2px rgba(0, 0, 0, 0.7),
+    inset 0 1px 6px #000;
+}
+
+[data-wow] .composer:focus-within {
+  border-color: #000;
+  box-shadow:
+    0 0 0 1px #a8904a,
+    0 0 0 2px #000,
+    0 0 12px rgba(255, 209, 0, 0.25),
+    inset 0 1px 6px #000;
+}
+
+[data-wow] .composer.dropping {
+  background: var(--surface-2);
+}
+
+[data-wow] .composer textarea {
+  color: #fff;
+}
+
+[data-wow] .seg {
+  border-radius: 4px;
+  background: linear-gradient(180deg, #151515, #060606);
+  border-color: #000;
+  box-shadow:
+    0 0 0 1px var(--field-ring),
+    inset 0 1px 3px #000;
+}
+
+[data-wow] .seg button {
+  border-radius: 3px;
+  color: var(--seg-off);
+}
+
+[data-wow] .seg button:hover:not(:disabled) {
+  color: var(--gold);
+}
+
+[data-wow] .seg button[aria-checked='true'] {
+  color: var(--gold);
+  text-shadow: 0 1px 1px #000;
+}
+
+[data-wow] .seg .thumb {
+  border-radius: 3px;
+  background: var(--btn-face);
+  box-shadow:
+    0 0 0 1px #000,
+    inset 0 1px 0 var(--btn-rim);
+}
+
+[data-wow] .send {
+  border-radius: 4px;
+  color: var(--gold);
+  background: var(--btn-face);
+  box-shadow:
+    0 0 0 1px var(--btn-ring),
+    0 0 0 2px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 var(--btn-rim),
+    inset 0 -3px 5px rgba(0, 0, 0, 0.45),
+    0 3px 4px rgba(0, 0, 0, 0.55);
+}
+
+[data-wow] .send:hover:not(:disabled) {
+  filter: brightness(1.2);
+}
+
+[data-wow] .send:active:not(:disabled) {
+  background: var(--btn-face-down);
+}
+
+[data-wow] .send.stop {
+  color: #fff;
+  background: linear-gradient(180deg, #5b5b5b, #333 50%, #262626);
+}
+
+/* ---------- Barra derecha: los huecos de acción del mock ---------- */
+
+[data-wow] .rail {
+  border-left-color: transparent;
+  background: none;
+}
+
+[data-wow] .rail-ind {
+  background: var(--gold);
+  box-shadow: 0 0 12px var(--gold);
+}
+
+[data-wow] .rbtn {
+  border-radius: 4px;
+}
+
+[data-wow] .rbtn:hover,
+[data-wow] .rbtn[aria-pressed='true'] {
+  background: none;
+  color: var(--gold);
+}
+
+[data-wow] .rbtn .ico {
+  --ico-radius: 4px;
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px #3f3f3f,
+    0 0 0 3px rgba(0, 0, 0, 0.8);
+}
+
+[data-wow] .rbtn:hover .ico {
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px #8a8a8a,
+    0 0 0 3px rgba(0, 0, 0, 0.8),
+    0 0 10px rgba(160, 200, 255, 0.45);
+}
+
+[data-wow] .rbtn[aria-pressed='true'] .ico {
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px var(--gold),
+    0 0 0 3px #000,
+    0 0 14px rgba(255, 209, 0, 0.6);
+}
+
+/* Cantidad: una gema oscura con aro dorado, como el nivel (roja cuando avisa de algo) */
+[data-wow] .count {
+  color: var(--gold);
+  background: radial-gradient(circle at 40% 30%, #3b3122, #0c0a06);
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px #a8873a,
+    0 0 0 3px rgba(0, 0, 0, 0.8);
+  text-shadow: 0 1px 0 #000;
+}
+
+[data-wow] .count.warn {
+  color: #fff1c4;
+  background: radial-gradient(circle at 45% 32%, #d93b2a, #8b1008 58%, #4a0503);
+}
+
+/* ---------- Panel lateral: un marco del mock con su estandarte y su X roja ---------- */
+
+[data-wow] .panel {
+  background: var(--noise), var(--frame-tex);
+}
+
+[data-wow] .panel.open {
+  border-left-color: #000;
+  box-shadow:
+    inset 0 0 0 1px #000,
+    inset 0 0 0 4px var(--frame-band),
+    inset 0 0 0 5px #000,
+    inset 0 0 0 6px var(--trim);
+}
+
+[data-wow] .splitter:hover::before,
+[data-wow] .body.resizing .splitter::before,
+[data-wow] .splitter:hover::after,
+[data-wow] .body.resizing .splitter::after {
+  background: var(--gold);
+}
+
+[data-wow] .p-head .pc {
+  color: var(--gold);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+[data-wow] .search input,
+[data-wow] .field input,
+[data-wow] .field select,
+[data-wow] .memory-edit,
+[data-wow] .chat-rename input {
+  border-radius: 4px;
+  border-color: #000;
+  background: rgba(0, 0, 0, 0.78);
+  box-shadow:
+    0 0 0 1px var(--field-ring),
+    inset 0 1px 4px #000;
+}
+
+[data-wow] .search input:focus,
+[data-wow] .field input:focus,
+[data-wow] .field select:focus,
+[data-wow] .memory-edit:focus {
+  border-color: #000;
+  box-shadow:
+    0 0 0 1px #a8904a,
+    0 0 10px rgba(255, 209, 0, 0.28),
+    inset 0 1px 4px #000;
+}
+
+/* Cabeceras de grupo: las zonas doradas del registro de misiones */
+[data-wow] .grp {
+  font-family: var(--f-ui);
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--gold);
+}
+
+[data-wow] .grp:not(.static):hover {
+  color: var(--gold-hi);
+}
+
+[data-wow] .qrow,
+[data-wow] .eq,
+[data-wow] .prof {
+  border-radius: 2px;
+}
+
+[data-wow] .qrow:hover,
+[data-wow] .eq:hover,
+[data-wow] .prof:hover {
+  background: linear-gradient(90deg, rgba(255, 209, 0, 0.16), rgba(255, 209, 0, 0.02));
+}
+
+[data-wow] .qbar,
+[data-wow] .bm-bar,
+[data-wow] .pbar {
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.85);
+  box-shadow: 0 0 0 1px #000, 0 0 0 2px #3a3a3a;
+}
+
+[data-wow] .qbar i {
+  border-radius: 0;
+  background: linear-gradient(180deg, #ffe36a, #ffb400 55%, #c97f00);
+}
+
+[data-wow] .qsub.done .qbar i {
+  background: linear-gradient(180deg, #36e236, #0ea30e 55%, #087008);
+}
+
+[data-wow] .bm-bar i {
+  border-radius: 0;
+}
+
+/* Barra de habilidad: el azul de las profesiones */
+[data-wow] .pbar i {
+  border-radius: 0;
+  background: linear-gradient(180deg, #4370ff, #1739b5 55%, #0d2479);
+}
+
+/* Huecos de objeto (.slot del mock) */
+[data-wow] .slot,
+[data-wow] .dslot {
+  border-radius: 4px;
+  background: radial-gradient(circle at 50% 40%, #262626, #080808 75%);
+}
+
+[data-wow] .slot .ico,
+[data-wow] .dslot .ico,
+[data-wow] .eq .ico,
+[data-wow] .prof .ico,
+[data-wow] .att .ico {
+  --ico-radius: 3px;
+}
+
+[data-wow] .slot.free,
+[data-wow] .dslot.vacant {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+[data-wow] .ico {
+  background: linear-gradient(135deg, #2a2a2a, #0a0a0a);
+}
+
+/* ---------- Tooltips, menús y avisos: el azul marino con borde plateado del juego ---------- */
+
+[data-wow] .wtt,
+[data-wow] .tip,
+[data-wow] .menu,
+[data-wow] .toast {
+  color: #fff;
+  background: var(--tip-bg);
+  border-color: var(--tip-ring);
+  border-radius: 5px;
+  box-shadow:
+    0 0 0 1px #000,
+    inset 0 0 0 1px #000,
+    inset 0 0 0 2px rgba(150, 150, 175, 0.22),
+    0 6px 16px rgba(0, 0, 0, 0.6);
+}
+
+[data-wow] .tip::after {
+  background: var(--tip-bg);
+}
+
+[data-wow] .menu-title,
+[data-wow] .toast-action {
+  color: var(--gold);
+}
+
+[data-wow] .menu button:hover:not(:disabled),
+[data-wow] .menu button:focus-visible {
+  background: var(--hl-blue);
+}
+
+/* ---------- Cajón de chats ---------- */
+
+[data-wow] .drawer {
+  border-right-color: #000;
+  background: var(--noise), var(--frame-tex);
+  box-shadow:
+    inset 0 0 0 1px #000,
+    inset 0 0 0 4px var(--frame-band),
+    inset 0 0 0 5px #000,
+    inset 0 0 0 6px var(--trim),
+    20px 0 50px -20px rgba(0, 0, 0, 0.8);
+}
+
+[data-wow] .app.chats-open .drawer {
+  box-shadow:
+    inset 0 0 0 1px #000,
+    inset 0 0 0 4px var(--frame-band),
+    inset 0 0 0 5px #000,
+    inset 0 0 0 6px var(--trim);
+}
+
+[data-wow] .citem {
+  border-radius: 2px;
+}
+
+[data-wow] .citem:hover {
+  background: var(--hl-blue);
+}
+
+[data-wow] .citem.current {
+  background: rgba(255, 209, 0, 0.08);
+}
+
+[data-wow] .citem.current .citem-main b {
+  color: var(--gold);
+}
+
+/* ---------- Ajustes y otros diálogos ---------- */
+
+[data-wow] .modal {
+  border-radius: 10px;
+  border-color: #000;
+  background: var(--noise), var(--frame-tex);
+  box-shadow:
+    inset 0 0 0 4px var(--frame-band),
+    inset 0 0 0 5px #000,
+    inset 0 0 0 6px var(--trim),
+    inset 0 0 40px rgba(0, 0, 0, 0.55),
+    0 0 0 1px #000,
+    0 18px 50px rgba(0, 0, 0, 0.72);
+}
+
+[data-wow] .settings section {
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.5);
+  border-color: #000;
+  box-shadow:
+    0 0 0 1px var(--inset-ring),
+    0 0 0 2px rgba(0, 0, 0, 0.7),
+    inset 0 0 20px rgba(0, 0, 0, 0.8);
+}
+
+[data-wow] .settings h2 {
+  font-family: var(--f-ui);
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: 0.2px;
+  color: var(--gold);
+}
+
+[data-wow] .row .rt b,
+[data-wow] .field > span {
+  color: var(--gold);
+}
+
+[data-wow] .switch {
+  background: linear-gradient(180deg, #1d1d1d, #050505);
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px var(--field-ring),
+    inset 0 1px 3px #000;
+}
+
+[data-wow] .switch::after {
+  background: linear-gradient(180deg, #f3e6c4, #b9a57a);
+}
+
+[data-wow] .switch[aria-checked='true'] {
+  background: var(--btn-face);
+}
+
+[data-wow] input[type='range'] {
+  accent-color: #c99a2e;
+}
+
+/* Botones: el rojo con texto dorado del juego (.wb del mock) */
+[data-wow] .btn-primary,
+[data-wow] .btn-secondary,
+[data-wow] .new-btn {
+  color: var(--gold);
+  border-color: #000;
+  border-radius: 4px;
+  background: var(--btn-face);
+  text-shadow:
+    0 1px 1px #000,
+    0 0 2px #000;
+  box-shadow:
+    0 0 0 1px var(--btn-ring),
+    0 0 0 2px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 var(--btn-rim),
+    inset 0 -3px 5px rgba(0, 0, 0, 0.45),
+    0 3px 4px rgba(0, 0, 0, 0.55);
+}
+
+[data-wow] .btn-primary:hover:not(:disabled),
+[data-wow] .btn-secondary:hover:not(:disabled),
+[data-wow] .new-btn:hover {
+  color: var(--gold-hi);
+  border-color: #000;
+  filter: brightness(1.2);
+}
+
+[data-wow] .btn-primary:active:not(:disabled),
+[data-wow] .btn-secondary:active:not(:disabled),
+[data-wow] .new-btn:active {
+  background: var(--btn-face-down);
+}
+
+[data-wow] .btn-danger {
+  border-radius: 4px;
+}
+
+/* ---------- Bienvenida ---------- */
+
+[data-wow] .w-hero h1,
+[data-wow] .w-card h2 {
+  font-family: var(--f-ui);
+  color: var(--gold);
+}
+
+/* Cabecera de los paneles (ampliar / volver y la X): los dos del mismo tamaño y con aire entre ellos */
+/* (:not(.close-btn) para pesar lo mismo que la regla de los botones de herramienta, que va antes) */
+[data-wow] .p-head .ib:not(.close-btn) {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+
+[data-wow] .p-head .ib + .ib {
+  margin-left: 8px;
+}
+
+[data-wow] .p-head .ib:not(.close-btn) .i {
+  width: 14px;
+  height: 14px;
+}
+
+/* La X de los paneles, de la lista de chats y de Ajustes, separada del marco de la derecha */
+[data-wow] .p-head,
+[data-wow] .d-head {
+  padding-right: 18px;
+}
+
+[data-wow] .m-head {
+  padding-right: 20px;
+}
+
+/* «Nuevo chat»: botón verde (crear), con el mismo filo dorado que los rojos */
+[data-wow] .new-btn {
+  color: #f1ffe4;
+  background: linear-gradient(180deg, #3c9a24 0%, #22700f 50%, #134a07 100%);
+  text-shadow: 0 1px 1px #000;
+}
+
+[data-wow] .new-btn:active {
+  background: linear-gradient(180deg, #0d3605 0%, #1a5a0b 100%);
+}
+
+[data-wow] .new-btn:hover {
+  color: #fff;
+}
+
+/* Chat actual en la lista: sin la barrita de la izquierda (lo marcan el fondo y el título dorado) */
+[data-wow] .citem.current::before {
+  display: none;
+}
+
+/* Selectores: el pulgar se desliza y se para en su sitio, sin el rebote (que lo pasaba unos píxeles) */
+[data-wow] .seg .thumb {
+  transition:
+    transform 0.22s var(--out),
+    width 0.22s var(--out),
+    opacity 0.2s;
+}

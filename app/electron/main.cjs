@@ -105,7 +105,7 @@ const DEFAULT_SETTINGS = {
   videoMiniWidth: 320,
   // Sin animaciones ni transiciones (interfaz y botón flotante).
   reduceMotion: false,
-  // Tema de la interfaz: 'default' (el de siempre) o 'moderno' (menús de WoW). Solo cambia el aspecto.
+  // Tema de la interfaz: 'default' (el de siempre), 'moderno' o 'clasico' (menús de WoW). Solo cambia el aspecto.
   skin: 'default',
   // Sitios cuyos enlaces se abren sin preguntar ("No volver a preguntar para este sitio").
   trustedSites: [],
@@ -149,7 +149,7 @@ const effortUnsupported = new Set();
 let lastPlanModels = [];
 const EFFORTS = ['low', 'medium', 'high'];
 // Temas de la interfaz (src/skins/*.css; 'default' es styles.css sin más)
-const SKINS = ['default', 'moderno'];
+const SKINS = ['default', 'moderno', 'clasico'];
 
 const currentModelId = () =>
   settings.authMode === 'apikey' ? settings.model : settings.authMode === 'groq' ? settings.groqModel : settings.planModel;

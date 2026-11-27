@@ -16,9 +16,9 @@ export type AuthMode = 'chatgpt' | 'groq' | 'apikey';
 /** Cuánto piensa el modelo antes de responder. */
 export type Effort = 'low' | 'medium' | 'high';
 
-/** Tema de la interfaz: 'default' = el de siempre; 'moderno' = menús de WoW en metal oscuro con filo dorado. */
-export type Skin = 'default' | 'moderno';
-export const SKINS: Skin[] = ['default', 'moderno'];
+/** Tema de la interfaz: 'default' = el de siempre; 'moderno' y 'clasico' = menús de WoW (metal oscuro con filo dorado, o piedra gris). */
+export type Skin = 'default' | 'moderno' | 'clasico';
+export const SKINS: Skin[] = ['default', 'moderno', 'clasico'];
 
 export interface Account {
   signedIn: boolean;

@@ -354,6 +354,7 @@
     "skinHint": "Solo cambia el aspecto: todo sigue en su sitio.",
     "skinDefault": "Predeterminado",
     "skinModerno": "Moderno (menús de WoW)",
+    "skinClasico": "Clásico (menús de WoW)",
     "addon": "Addon de WoW",
     "receivingFrom": "Recibiendo datos de {name}",
     "lastSync": "Última sincronización {ago}",

@@ -9,7 +9,7 @@ import { LANGS, timeAgo, useT, type LangSetting, type TKey } from './i18n';
 import { applySkin, cachedSkin } from './skin';
 import { SKINS, type AuthMode, type ContextState, type ModelOption, type Profile, type PublicSettings, type Skin } from './types';
 
-const SKIN_LABEL: Record<Skin, TKey> = { default: 'settings.skinDefault', moderno: 'settings.skinModerno' };
+const SKIN_LABEL: Record<Skin, TKey> = { default: 'settings.skinDefault', moderno: 'settings.skinModerno', clasico: 'settings.skinClasico' };
 
 interface Props {
   settings: PublicSettings;
