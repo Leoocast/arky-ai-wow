@@ -35,7 +35,7 @@ export default function Seg<V extends string>({ value, options, onChange, ariaLa
       }
       thumb.style.opacity = '1';
       thumb.style.width = `${on.offsetWidth}px`;
-      thumb.style.transform = `translateX(${on.offsetLeft - 2}px)`;
+      thumb.style.transform = `translateX(${on.offsetLeft}px)`;
     };
     place();
     const ro = new ResizeObserver(place);

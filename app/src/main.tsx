@@ -2,11 +2,17 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import { applySkin, cachedSkin } from './skin';
 import '@fontsource-variable/inter';
 import '@fontsource/jetbrains-mono/500.css';
 import '@fontsource/jetbrains-mono/600.css';
 import '../electron/companion.css';
 import './styles.css';
+// Temas: solo se aplican con <html data-skin="…"> (Ajustes → Ventana → Tema)
+import './skins/moderno.css';
+
+// El tema recordado, antes del primer dibujo (los ajustes llegan un instante después)
+applySkin(cachedSkin());
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

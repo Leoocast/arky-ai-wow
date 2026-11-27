@@ -24,7 +24,7 @@ export default function MaximizeButton() {
   return (
     <button
       type="button"
-      className="ib"
+      className="ib win-btn"
       aria-label={label}
       data-tip={label}
       onClick={async () => setMaximized(await window.arky.toggleMaximize())}

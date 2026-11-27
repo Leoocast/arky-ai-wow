@@ -31,6 +31,7 @@
     "newChat": "Nuevo chat",
     "settings": "Ajustes",
     "hide": "Ocultar (Esc)",
+    "minimize": "Minimizar",
     "maximize": "Maximizar",
     "restore": "Hacer más pequeña"
   },
@@ -53,7 +54,15 @@
     "thinking": "Pensando ({level})…",
     "copyReply": "Copiar respuesta",
     "replyCopied": "Respuesta copiada",
-    "regenerate": "Regenerar"
+    "regenerate": "Regenerar",
+    "linkQuest": "Misión de nivel {level}",
+    "linkQuestNoLevel": "Misión",
+    "linkQuestReady": "Lista para entregar",
+    "linkTurnIn": "Se entrega a {npc}",
+    "linkInBags": "En tu mochila",
+    "linkInBagsCount": "En tu mochila (×{count})",
+    "linkEquipped": "Equipado: {slot}",
+    "linkNpc": "Aquí entregas «{quest}»"
   },
   "composer": {
     "placeholder": "Pregunta lo que quieras sobre tu partida…",
@@ -341,6 +350,10 @@
     "languageLabel": "Idioma de Arky AI",
     "languageAuto": "Automático (idioma de tu WoW)",
     "languageHint": "La IA responde en el idioma en que le escribas, elijas lo que elijas aquí.",
+    "skin": "Tema",
+    "skinHint": "Solo cambia el aspecto: todo sigue en su sitio.",
+    "skinDefault": "Predeterminado",
+    "skinModerno": "Moderno (menús de WoW)",
     "addon": "Addon de WoW",
     "receivingFrom": "Recibiendo datos de {name}",
     "lastSync": "Última sincronización {ago}",

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import Settings from './Settings';
@@ -20,6 +20,8 @@ import { addonInstallNotice } from './addon-notice';
 import { flyToComposer, replayClass } from './motion';
 import { imageAttachment, toApiMessage } from './attachments';
 import { qualityColor } from './wow';
+import { applySkin } from './skin';
+import { buildLexicon, remarkGameLinks, setGameLexicon } from './game-links';
 import { LangContext, resolveLang, translate, useT, type T, type TKey } from './i18n';
 import {
   autoTitle,
@@ -64,7 +66,8 @@ function nodeText(node: unknown): string {
 
 // Fuera del componente: si se crearan en cada render, React volvería a montar los bloques /way y los
 // vídeos (se repetirían sus animaciones y un vídeo en marcha se pararía).
-const REMARK = [remarkGfm];
+// remarkGameLinks: nombres del juego (objetos, misiones, PNJ y lugares) con su color, como en el chat de WoW.
+const REMARK = [remarkGfm, remarkGameLinks];
 const MD_COMPONENTS: Components = {
   a: ({ node, ...props }) => <a {...props} target="_blank" rel="noreferrer" />,
   // Imágenes de internet: solo las de webs de WoW conocidas; las demás, como enlace (ver web-images.ts).
@@ -94,6 +97,11 @@ const CHAT_W = { def: 430, min: 340 }; // chat en la vista de inventario
 const MIN_CHAT = 320; // el chat nunca queda más estrecho que esto
 const MIN_INV = 560; // ni el inventario
 
+// La lista de chats fija a la izquierda (se recuerda en este PC). Por debajo de este ancho de ventana no cabe
+// al lado del chat y se abre encima, como un cajón (el mismo corte que en styles.css).
+const CHATS_KEY = 'arky.chatsOpen';
+const chatsOverlay = () => window.matchMedia('(max-width: 760px)').matches;
+
 function readWidth(key: string, fallback: number): number {
   try {
     const v = Number(localStorage.getItem(key));
@@ -117,7 +125,12 @@ export default function App() {
   const [settings, setSettings] = useState<PublicSettings | null>(null);
   const [view, setView] = useState<'chat' | 'settings'>('chat');
   const [settingsFocus, setSettingsFocus] = useState<string | undefined>(undefined);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  // Lista de chats: fija a la izquierda (empuja el chat) y se abre o cierra con su botón; se recuerda.
+  // En ventanas estrechas no cabe al lado, así que va encima del chat como un cajón (ver chatsOverlay).
+  const [drawerOpen, setDrawerOpen] = useState(() => localStorage.getItem(CHATS_KEY) === '1');
+  useEffect(() => {
+    localStorage.setItem(CHATS_KEY, drawerOpen ? '1' : '0');
+  }, [drawerOpen]);
   // Vista de inventario: Objetos y Equipo a lo grande con el chat a la izquierda (la ventana se ensancha).
   // Se recuerda en los ajustes (wideView) y solo aplica con Objetos o Equipo abiertos.
   const wide =
@@ -158,6 +171,12 @@ export default function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('rm', reduceMotion);
   }, [reduceMotion]);
+  // Tema (Ajustes → Ventana): main.tsx ya puso el recordado; aquí manda el de los ajustes guardados.
+  // Sin valor (un proceso principal anterior al ajuste) se queda el que haya.
+  const skin = settings?.skin;
+  useEffect(() => {
+    if (skin) applySkin(skin);
+  }, [skin]);
 
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -218,6 +237,9 @@ export default function App() {
 
   // Ya llegan datos del juego: WoW cargó el addon, así que no hace falta volver a abrirlo.
   const gameAvailable = Boolean(ctx?.summary.available);
+  // Lo que el chat reconoce y colorea en las respuestas; se rehace cuando llegan datos nuevos del juego.
+  const lexicon = useMemo(() => buildLexicon(ctx?.summary, t), [ctx?.summary, t]);
+  setGameLexicon(lexicon);
   useEffect(() => {
     if (gameAvailable) setRestartWow(false);
   }, [gameAvailable]);
@@ -299,7 +321,7 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.preventDefault();
-      if (drawerOpen) setDrawerOpen(false);
+      if (drawerOpen && chatsOverlay()) setDrawerOpen(false);
       else if (view === 'settings' && (settings?.ready || !settings?.onboarded)) setView('chat');
       else if (wide) setWide(false);
       else window.arky.hide();
@@ -309,7 +331,7 @@ export default function App() {
   }, [view, settings, drawerOpen, wide]);
 
   useEffect(() => {
-    if (view === 'chat' && !drawerOpen) inputRef.current?.focus();
+    if (view === 'chat' && (!drawerOpen || !chatsOverlay())) inputRef.current?.focus();
   }, [view, store.activeId, drawerOpen]);
 
   /** Pide la respuesta de Arky AI para `history` y la va escribiendo en el mensaje `assistant`. */
@@ -420,7 +442,7 @@ export default function App() {
 
   const newChat = () => {
     setView('chat');
-    setDrawerOpen(false);
+    if (chatsOverlay()) setDrawerOpen(false);
     // Si el chat actual está vacío, se reutiliza.
     if (active && active.messages.length === 0) {
       inputRef.current?.focus();
@@ -433,7 +455,7 @@ export default function App() {
   const selectChat = (id: string) => {
     setStore((s) => ({ ...s, activeId: id }));
     setView('chat');
-    setDrawerOpen(false);
+    if (chatsOverlay()) setDrawerOpen(false);
   };
 
   const renameChat = (id: string, title: string) => {
@@ -495,7 +517,9 @@ export default function App() {
     if (e.button !== 0 || !bodyRef.current) return;
     e.preventDefault();
     const rail = bodyRef.current.querySelector<HTMLElement>('.rail')?.offsetWidth ?? 68;
-    const total = bodyRef.current.getBoundingClientRect().width - rail;
+    // Sin contar la lista de chats fija (va como relleno a la izquierda del cuerpo).
+    const side = parseFloat(getComputedStyle(bodyRef.current).paddingLeft) || 0;
+    const total = bodyRef.current.getBoundingClientRect().width - rail - side;
     const startX = e.clientX;
     const start = wide ? chatW : panelW;
     let last = start;
@@ -671,13 +695,14 @@ export default function App() {
       ? t('chat.thinking', { level: t(`effort.${settings.reasoningEffort}` as TKey).toLowerCase() })
       : `${t('chat.typing')}…`;
 
+  const minimizeTip = `${t('titlebar.minimize')}\n${t(settings.hotkeyActive ? 'footer.tipToggle' : 'footer.tipUnavailable', { hotkey: settings.hotkey })}`;
   const hideTip = `${t('titlebar.hide')}\n${t(settings.hotkeyActive ? 'footer.tipToggle' : 'footer.tipUnavailable', { hotkey: settings.hotkey })}`;
   const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
   const title = active ? displayTitle(active, t('chats.untitled')) : 'Arky AI';
 
   return (
     <LangContext.Provider value={lang}>
-      <div className="app">
+      <div className={`app ${drawerOpen ? 'chats-open' : ''}`}>
         <TooltipLayer />
         <Toasts />
         {lightbox ? <Lightbox image={lightbox} onClose={() => setLightbox(null)} /> : null}
@@ -723,8 +748,11 @@ export default function App() {
           >
             <Icon name="gear" />
           </button>
+          <button type="button" className="ib win-btn" aria-label={t('titlebar.minimize')} data-tip={minimizeTip} onClick={() => window.arky.hide()}>
+            <Icon name="minimize" />
+          </button>
           <MaximizeButton />
-          <button type="button" className="ib" aria-label={t('titlebar.hide')} data-tip={hideTip} onClick={() => window.arky.hide()}>
+          <button type="button" className="ib win-btn close-btn" aria-label={t('titlebar.hide')} data-tip={hideTip} onClick={() => window.arky.hide()}>
             <Icon name="x" />
           </button>
         </header>
@@ -1040,7 +1068,7 @@ export default function App() {
               <div className="m-head">
                 <h2>{t('settings.title')}</h2>
                 {settings.ready || !settings.onboarded ? (
-                  <button type="button" className="ib" aria-label={t('settings.close')} data-tip={t('common.close')} onClick={() => setView('chat')}>
+                  <button type="button" className="ib close-btn" aria-label={t('settings.close')} data-tip={t('common.close')} onClick={() => setView('chat')}>
                     <Icon name="x" />
                   </button>
                 ) : null}

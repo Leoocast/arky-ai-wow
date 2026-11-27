@@ -258,7 +258,7 @@ export default function InventoryView({ game, attachedKeys, onAttach, onAttachNe
         <button type="button" className="ib" aria-label={t('inv.exit')} data-tip={t('inv.exit')} onClick={onExit}>
           <Icon name="collapse" />
         </button>
-        <button type="button" className="ib" aria-label={t('panel.close')} data-tip={t('common.close')} onClick={onClose}>
+        <button type="button" className="ib close-btn" aria-label={t('panel.close')} data-tip={t('common.close')} onClick={onClose}>
           <Icon name="x" />
         </button>
       </div>

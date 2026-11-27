@@ -5,8 +5,11 @@ import Icon from './Icon';
 import Seg from './Seg';
 import { GAME_VERSIONS } from './wow';
 import { addonInstallNotice, addonNeedsInstall } from './addon-notice';
-import { LANGS, timeAgo, useT, type LangSetting } from './i18n';
-import type { AuthMode, ContextState, ModelOption, Profile, PublicSettings } from './types';
+import { LANGS, timeAgo, useT, type LangSetting, type TKey } from './i18n';
+import { applySkin, cachedSkin } from './skin';
+import { SKINS, type AuthMode, type ContextState, type ModelOption, type Profile, type PublicSettings, type Skin } from './types';
+
+const SKIN_LABEL: Record<Skin, TKey> = { default: 'settings.skinDefault', moderno: 'settings.skinModerno' };
 
 interface Props {
   settings: PublicSettings;
@@ -63,6 +66,7 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onDone
   const [hideOnBlur, setHideOnBlur] = useState(settings.hideOnBlur);
   const [bubble, setBubble] = useState(settings.bubble);
   const [reduceMotion, setReduceMotion] = useState(settings.reduceMotion);
+  const [skin, setSkin] = useState<Skin>(settings.skin ?? cachedSkin());
   const [webSearch, setWebSearch] = useState(settings.webSearch);
   const [language, setLanguage] = useState<LangSetting>(settings.language);
   const [opacity, setOpacity] = useState(settings.opacity);
@@ -436,6 +440,27 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onDone
           </select>
         </label>
         <p className="hint">{t('settings.languageHint')}</p>
+        <label className="field">
+          <span>{t('settings.skin')}</span>
+          <select
+            value={skin}
+            onChange={async (e) => {
+              const v = e.target.value as Skin;
+              setSkin(v);
+              applySkin(v);
+              // Se ve al momento; se guarda con los ajustes (y en local, para el próximo arranque).
+              const { settings: next } = await window.arky.saveSettings({ skin: v });
+              onSaved(next);
+            }}
+          >
+            {SKINS.map((s) => (
+              <option key={s} value={s}>
+                {t(SKIN_LABEL[s])}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="hint">{t('settings.skinHint')}</p>
         <label className="field">
           <span>{t('settings.hotkey')}</span>
           <input value={hotkey} onChange={(e) => setHotkey(e.target.value)} spellCheck={false} />

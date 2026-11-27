@@ -1,0 +1,986 @@
+/* =====================================================================
+   Tema «Moderno»: menús de WoW en metal oscuro con filo dorado.
+   Sigue el estilo Moderno de dev/mocks/skin-wow.html (respuestas oscuras, texto Segoe UI).
+
+   Sobre todo cambia el aspecto. Lo que se mueve es poco y a propósito, para que el tema se note:
+   el título del chat va en un estandarte centrado, el chat en un hueco oscuro con borde, la barra
+   de experiencia es más gruesa y con marcas, y los botones de ventana y de cerrar son los rojos
+   del juego. Todo lo demás sigue donde está en styles.css.
+   ===================================================================== */
+
+:root[data-skin='moderno'] {
+  --bg: #0e0d0b;
+  --bg-2: #0a0908;
+  --surface: #17150f;
+  --surface-2: #211d15;
+  --surface-3: #2c271c;
+  --border: #2f291e;
+  --border-2: #4d4029;
+  --text: #efe6d2;
+  --muted: #b2a689;
+  --faint: #7d735e;
+  --accent: #e9bd50;
+  --accent-strong: #c08f2a;
+  --accent-rgb: 233, 189, 80;
+  --accent-strong-rgb: 192, 143, 42;
+  --accent-hi: #f0cd6a;
+  --ok: #1eff00;
+  --ok-bg: #0f2a0b;
+  --warn: #ffd100;
+  --warn-bg: #2e2508;
+  --err: #ff4a3a;
+  --err-bg: #34100b;
+
+  /* Del mock (estilo Moderno) */
+  --gold: #ffd100;
+  --gold-hi: #fff1a6;
+  --ring: linear-gradient(180deg, #5a4d3a 0%, #2a241d 30%, #14110e 62%, #30291f 100%);
+  --trim: rgba(214, 172, 82, 0.6);
+  --title-face: linear-gradient(180deg, #24201a 0%, #0c0b09 100%);
+  --frame-tex:
+    radial-gradient(120% 50% at 50% 0%, rgba(120, 92, 40, 0.16), transparent 60%),
+    linear-gradient(180deg, #10100e, #060607);
+  --btn-face: linear-gradient(180deg, #a51d12 0%, #700b05 50%, #4b0402 100%);
+  --btn-face-down: linear-gradient(180deg, #3d0302 0%, #5c0704 100%);
+  --btn-ring: #b48b3a;
+  --btn-rim: rgba(255, 214, 150, 0.28);
+  --sq-ring: #7d6531;
+  --inset-ring: #4e4128;
+  --field-ring: #6b5a34;
+  --tip-bg: rgba(9, 9, 25, 0.95);
+  --tip-ring: #b9b9c6;
+  --hl-blue: linear-gradient(90deg, rgba(90, 140, 255, 0.08), rgba(130, 170, 255, 0.42) 50%, rgba(90, 140, 255, 0.08));
+  --noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .075 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  /* Marcellus y Cinzel en el mock; aquí, la serif clásica que trae Windows */
+  --f-ui: 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  --f-body: 'Segoe UI', system-ui, sans-serif;
+
+  scrollbar-color: #6b5a34 transparent;
+
+  /* Barra derecha un poco más ancha: los botones no quedan pegados al marco */
+  --rail: 78px;
+}
+
+@media (max-width: 560px) {
+  :root[data-skin='moderno'] {
+    --rail: 66px;
+  }
+}
+
+[data-skin='moderno'] body,
+[data-skin='moderno'] .tip,
+[data-skin='moderno'] .menu,
+[data-skin='moderno'] .wtt,
+[data-skin='moderno'] .iprice {
+  font-family: var(--f-body);
+}
+
+[data-skin='moderno'] .scroller,
+[data-skin='moderno'] .p-body,
+[data-skin='moderno'] .settings {
+  scrollbar-color: #6b5a34 transparent;
+}
+
+/* ---------- Ventana: el marco del mock (anillo de metal, línea negra y filo dorado) ---------- */
+
+[data-skin='moderno'] .app {
+  border-color: #000;
+  background: var(--noise), var(--frame-tex);
+}
+
+/* El anillo: el degradado solo se ve en el borde (máscara que excluye el interior) */
+[data-skin='moderno'] .app::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 59;
+  pointer-events: none;
+  padding: 4px;
+  background: var(--noise), var(--ring);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+/* Por dentro del anillo: una línea negra y el filo dorado (en lugar del brillo que se movía) */
+[data-skin='moderno'] .app::before {
+  inset: 4px;
+  left: 4px;
+  top: 4px;
+  width: auto;
+  height: auto;
+  z-index: 59;
+  animation: none;
+  background: none;
+  border: 1px solid #000;
+  box-shadow: inset 0 0 0 1px var(--trim);
+}
+
+/* ---------- Barra superior ---------- */
+
+[data-skin='moderno'] .titlebar {
+  padding: 4px 16px 0;
+  border-bottom-color: transparent;
+  background: none;
+}
+
+[data-skin='moderno'] .titlebar::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #8a6d2f, transparent);
+}
+
+/* El título del chat, en el estandarte del mock, junto al botón de chats */
+[data-skin='moderno'] .chat-title,
+[data-skin='moderno'] .p-head h2,
+[data-skin='moderno'] .d-head h2,
+[data-skin='moderno'] .m-head h2 {
+  position: relative;
+  isolation: isolate;
+  display: inline-block;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 24px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 400 14.5px/28px var(--f-ui);
+  letter-spacing: 0.3px;
+  text-transform: none;
+  color: var(--gold);
+  text-shadow:
+    0 1px 0 #000,
+    0 0 6px #000;
+  border-radius: 4px;
+  background: var(--noise), var(--ring);
+  box-shadow:
+    0 0 0 1px #000,
+    0 2px 4px rgba(0, 0, 0, 0.6);
+}
+
+[data-skin='moderno'] .chat-title::before,
+[data-skin='moderno'] .p-head h2::before,
+[data-skin='moderno'] .d-head h2::before,
+[data-skin='moderno'] .m-head h2::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  z-index: -1;
+  border-radius: 2px;
+  background: var(--title-face);
+  box-shadow: 0 0 0 1px #000;
+}
+
+/* Botones de herramienta: cuadrados oscuros con aro dorado (.wsq del mock) */
+[data-skin='moderno'] .titlebar .ib:not(.win-btn):not(.close-btn),
+[data-skin='moderno'] .p-head .ib:not(.close-btn) {
+  width: 28px;
+  height: 28px;
+  border-radius: 5px;
+  color: var(--gold);
+  background: linear-gradient(180deg, #2e2e2e, #111);
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px var(--sq-ring),
+    0 0 0 3px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+[data-skin='moderno'] .titlebar .ib:not(.win-btn):not(.close-btn):hover:not(:disabled),
+[data-skin='moderno'] .p-head .ib:not(.close-btn):hover:not(:disabled) {
+  color: var(--gold-hi);
+  background: linear-gradient(180deg, #2e2e2e, #111);
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px var(--sq-ring),
+    0 0 0 3px rgba(0, 0, 0, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 0 9px rgba(255, 209, 0, 0.38);
+}
+
+[data-skin='moderno'] .titlebar .ib:not(.win-btn):not(.close-btn)[aria-expanded='true'] {
+  color: var(--gold-hi);
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px var(--gold),
+    0 0 0 3px #000,
+    inset 0 0 9px rgba(255, 209, 0, 0.4);
+}
+
+/* Minimizar, maximizar/restaurar y cerrar: los botones rojos del juego (.wx del mock) */
+[data-skin='moderno'] .win-btn,
+[data-skin='moderno'] .close-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: #fff1c4;
+  background: radial-gradient(circle at 45% 32%, #d93b2a, #8b1008 58%, #4a0503);
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px var(--btn-ring),
+    0 0 0 3px #000,
+    inset 0 1px 0 rgba(255, 200, 160, 0.45),
+    0 2px 4px #000;
+}
+
+/* Solo en la barra de arriba: un poco de aire entre los tres. En el panel, el cajón y Ajustes la X
+   conserva su margen, que es el que la lleva al extremo derecho. */
+[data-skin='moderno'] .titlebar .win-btn,
+[data-skin='moderno'] .titlebar .close-btn {
+  margin: 0 3px;
+}
+
+[data-skin='moderno'] .win-btn:hover:not(:disabled),
+[data-skin='moderno'] .close-btn:hover:not(:disabled) {
+  color: #fff;
+  background: radial-gradient(circle at 45% 32%, #d93b2a, #8b1008 58%, #4a0503);
+  filter: brightness(1.22) drop-shadow(0 0 5px rgba(255, 190, 80, 0.55));
+}
+
+[data-skin='moderno'] .win-btn .i,
+[data-skin='moderno'] .close-btn .i {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.8;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.6));
+}
+
+/* Estado del addon: la etiqueta del mock («Addon conectado» con su punto) */
+[data-skin='moderno'] .status {
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.5);
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px #3a3a3a;
+}
+
+/* ---------- Cabecera del personaje ---------- */
+
+[data-skin='moderno'] .portrait {
+  border-color: #b48b3a;
+  border-radius: 50%;
+  background: #000;
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 4px #4a3f2e,
+    0 0 0 5px #000,
+    0 6px 14px rgba(0, 0, 0, 0.8);
+}
+
+[data-skin='moderno'] .portrait:hover {
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 4px #5a4d3a,
+    0 0 0 5px #000,
+    0 0 16px rgba(255, 209, 0, 0.35);
+}
+
+[data-skin='moderno'] .portrait > .ico {
+  --ico-radius: 50%;
+}
+
+[data-skin='moderno'] .cls-badge {
+  border-color: #a8873a;
+  background: radial-gradient(circle at 40% 30%, #3b3122, #0c0a06);
+}
+
+[data-skin='moderno'] .pname {
+  font-family: var(--f-ui);
+  font-size: 17px;
+  color: var(--gold);
+  text-shadow:
+    0 1px 0 #000,
+    0 0 8px rgba(0, 0, 0, 0.8);
+}
+
+/* Nivel: la gema dorada del mock */
+[data-skin='moderno'] .lvl {
+  border-radius: 9px;
+  color: var(--gold);
+  background: radial-gradient(circle at 40% 30%, #3b3122, #0c0a06);
+  border-color: #a8873a;
+  box-shadow: 0 0 8px rgba(255, 209, 0, 0.25);
+}
+
+[data-skin='moderno'] .b {
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.5);
+  border-color: #3a3a3a;
+}
+
+/* Barra de experiencia del juego: más gruesa, morada, con descanso en azul y sus 20 marcas */
+[data-skin='moderno'] .xp {
+  height: 10px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.85);
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px #4b4b4b,
+    0 0 0 3px rgba(0, 0, 0, 0.7);
+}
+
+[data-skin='moderno'] .xp::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(5% - 1px), rgba(0, 0, 0, 0.7) calc(5% - 1px) 5%);
+}
+
+[data-skin='moderno'] .xp-rest {
+  background: linear-gradient(180deg, rgba(90, 140, 255, 0.55), rgba(40, 80, 220, 0.45));
+}
+
+[data-skin='moderno'] .xp-fill {
+  border-radius: 0;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.05) 48%, transparent 52%),
+    linear-gradient(180deg, #c64fcf, #940089 55%, #5e0058);
+  box-shadow: none;
+}
+
+/* ---------- Chat: el hueco oscuro del mock ---------- */
+
+/* Margen abajo: el compositor va debajo del hueco, sin pisar su borde */
+[data-skin='moderno'] .scroller,
+[data-skin='moderno'] .scroller.shadow-top {
+  margin: 0 12px 12px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.5);
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px var(--inset-ring),
+    0 0 0 3px rgba(0, 0, 0, 0.7),
+    inset 0 0 20px rgba(0, 0, 0, 0.8);
+}
+
+[data-skin='moderno'] .bubble {
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.045);
+  border-color: #000;
+  color: #fff;
+  box-shadow: 0 0 0 1px #383838;
+}
+
+[data-skin='moderno'] .md {
+  color: var(--text);
+}
+
+[data-skin='moderno'] .md h1,
+[data-skin='moderno'] .md h2,
+[data-skin='moderno'] .md h3,
+[data-skin='moderno'] .md h4 {
+  font-family: var(--f-ui);
+  font-size: 16px;
+  font-weight: 700;
+  text-transform: none;
+  letter-spacing: 0.2px;
+  color: var(--gold);
+}
+
+[data-skin='moderno'] .md strong {
+  color: #fff;
+}
+
+[data-skin='moderno'] .md li::marker {
+  color: var(--gold);
+}
+
+[data-skin='moderno'] .md code {
+  background: rgba(0, 0, 0, 0.6);
+  border-color: #3a3a3a;
+  color: var(--gold);
+}
+
+/* Bloque /way: el del mock (fondo negro, texto dorado) con el botón rojo de copiar */
+[data-skin='moderno'] .md pre,
+[data-skin='moderno'] .way {
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.82);
+  border-color: #000;
+  box-shadow:
+    0 0 0 1px #575757,
+    inset 0 0 8px #000;
+}
+
+[data-skin='moderno'] .way code,
+[data-skin='moderno'] .md .way code {
+  color: var(--gold);
+}
+
+[data-skin='moderno'] .copy {
+  border-color: #000;
+  border-radius: 4px;
+  color: var(--gold);
+  background: var(--btn-face);
+  box-shadow:
+    0 0 0 1px var(--btn-ring),
+    inset 0 1px 0 var(--btn-rim),
+    0 2px 3px rgba(0, 0, 0, 0.55);
+}
+
+[data-skin='moderno'] .copy:hover {
+  color: var(--gold-hi);
+  border-color: #000;
+  filter: brightness(1.2);
+}
+
+[data-skin='moderno'] .copy.done {
+  border-color: #000;
+  background: linear-gradient(180deg, #2c6b1c, #144a0b);
+}
+
+[data-skin='moderno'] .md th {
+  background: rgba(255, 209, 0, 0.06);
+  color: var(--gold);
+}
+
+[data-skin='moderno'] .md .web-image,
+[data-skin='moderno'] .md .web-image-link {
+  border-color: #3a3a3a;
+  border-radius: 4px;
+}
+
+/* Aviso de memoria: el mensaje del sistema del chat del juego (amarillo) */
+[data-skin='moderno'] .memory {
+  color: #ffff66;
+  background: rgba(255, 255, 0, 0.04);
+  border-color: rgba(255, 255, 0, 0.22);
+  border-radius: 4px;
+}
+
+[data-skin='moderno'] .memory::after {
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 209, 0, 0.14) 50%, transparent 70%);
+}
+
+/* ---------- Chat nuevo y sugerencias ---------- */
+
+[data-skin='moderno'] .empty h2 {
+  font-family: var(--f-ui);
+  color: var(--gold);
+}
+
+[data-skin='moderno'] .sugg-card,
+[data-skin='moderno'] .chip {
+  border-radius: 4px;
+  background: linear-gradient(180deg, #1a1712, #0d0c0a);
+  border-color: #000;
+  box-shadow: 0 0 0 1px #3a3226;
+}
+
+[data-skin='moderno'] .sugg-card:hover:not(:disabled),
+[data-skin='moderno'] .chip:hover {
+  color: var(--gold);
+  border-color: #000;
+  background: linear-gradient(90deg, rgba(255, 209, 0, 0.04), rgba(255, 209, 0, 0.14) 50%, rgba(255, 209, 0, 0.04)), #12100c;
+  box-shadow:
+    0 0 0 1px #7d6531,
+    0 0 10px rgba(255, 209, 0, 0.15);
+}
+
+/* ---------- Compositor: el campo del mock y el botón rojo ---------- */
+
+[data-skin='moderno'] .composer {
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.82);
+  border-color: #000;
+  box-shadow:
+    0 0 0 1px var(--field-ring),
+    0 0 0 2px rgba(0, 0, 0, 0.7),
+    inset 0 1px 6px #000;
+}
+
+[data-skin='moderno'] .composer:focus-within {
+  border-color: #000;
+  box-shadow:
+    0 0 0 1px #a8904a,
+    0 0 0 2px #000,
+    0 0 12px rgba(255, 209, 0, 0.25),
+    inset 0 1px 6px #000;
+}
+
+[data-skin='moderno'] .composer.dropping {
+  background: #1a160d;
+}
+
+[data-skin='moderno'] .composer textarea {
+  color: #fff;
+}
+
+[data-skin='moderno'] .seg {
+  border-radius: 4px;
+  background: linear-gradient(180deg, #151515, #060606);
+  border-color: #000;
+  box-shadow:
+    0 0 0 1px var(--field-ring),
+    inset 0 1px 3px #000;
+}
+
+[data-skin='moderno'] .seg button {
+  border-radius: 3px;
+  color: #8c8270;
+}
+
+[data-skin='moderno'] .seg button:hover:not(:disabled) {
+  color: var(--gold);
+}
+
+[data-skin='moderno'] .seg button[aria-checked='true'] {
+  color: var(--gold);
+  text-shadow: 0 1px 1px #000;
+}
+
+[data-skin='moderno'] .seg .thumb {
+  border-radius: 3px;
+  background: var(--btn-face);
+  box-shadow:
+    0 0 0 1px #000,
+    inset 0 1px 0 var(--btn-rim);
+}
+
+[data-skin='moderno'] .send {
+  border-radius: 4px;
+  color: var(--gold);
+  background: var(--btn-face);
+  box-shadow:
+    0 0 0 1px var(--btn-ring),
+    0 0 0 2px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 var(--btn-rim),
+    inset 0 -3px 5px rgba(0, 0, 0, 0.45),
+    0 3px 4px rgba(0, 0, 0, 0.55);
+}
+
+[data-skin='moderno'] .send:hover:not(:disabled) {
+  filter: brightness(1.2);
+}
+
+[data-skin='moderno'] .send:active:not(:disabled) {
+  background: var(--btn-face-down);
+}
+
+[data-skin='moderno'] .send.stop {
+  color: #fff;
+  background: linear-gradient(180deg, #5b5b5b, #333 50%, #262626);
+}
+
+/* ---------- Barra derecha: los huecos de acción del mock ---------- */
+
+[data-skin='moderno'] .rail {
+  border-left-color: transparent;
+  background: none;
+}
+
+[data-skin='moderno'] .rail-ind {
+  background: var(--gold);
+  box-shadow: 0 0 12px var(--gold);
+}
+
+[data-skin='moderno'] .rbtn {
+  border-radius: 4px;
+}
+
+[data-skin='moderno'] .rbtn:hover,
+[data-skin='moderno'] .rbtn[aria-pressed='true'] {
+  background: none;
+  color: var(--gold);
+}
+
+[data-skin='moderno'] .rbtn .ico {
+  --ico-radius: 4px;
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px #3f3f3f,
+    0 0 0 3px rgba(0, 0, 0, 0.8);
+}
+
+[data-skin='moderno'] .rbtn:hover .ico {
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px #8a8a8a,
+    0 0 0 3px rgba(0, 0, 0, 0.8),
+    0 0 10px rgba(160, 200, 255, 0.45);
+}
+
+[data-skin='moderno'] .rbtn[aria-pressed='true'] .ico {
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px var(--gold),
+    0 0 0 3px #000,
+    0 0 14px rgba(255, 209, 0, 0.6);
+}
+
+/* Cantidad: una gema oscura con aro dorado, como el nivel (roja cuando avisa de algo) */
+[data-skin='moderno'] .count {
+  color: var(--gold);
+  background: radial-gradient(circle at 40% 30%, #3b3122, #0c0a06);
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px #a8873a,
+    0 0 0 3px rgba(0, 0, 0, 0.8);
+  text-shadow: 0 1px 0 #000;
+}
+
+[data-skin='moderno'] .count.warn {
+  color: #fff1c4;
+  background: radial-gradient(circle at 45% 32%, #d93b2a, #8b1008 58%, #4a0503);
+}
+
+/* ---------- Panel lateral: un marco del mock con su estandarte y su X roja ---------- */
+
+[data-skin='moderno'] .panel {
+  background: var(--noise), var(--frame-tex);
+}
+
+[data-skin='moderno'] .panel.open {
+  border-left-color: #000;
+  box-shadow:
+    inset 0 0 0 1px #000,
+    inset 0 0 0 4px #2a241d,
+    inset 0 0 0 5px #000,
+    inset 0 0 0 6px var(--trim);
+}
+
+[data-skin='moderno'] .splitter:hover::before,
+[data-skin='moderno'] .body.resizing .splitter::before,
+[data-skin='moderno'] .splitter:hover::after,
+[data-skin='moderno'] .body.resizing .splitter::after {
+  background: var(--gold);
+}
+
+[data-skin='moderno'] .p-head .pc {
+  color: var(--gold);
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+[data-skin='moderno'] .search input,
+[data-skin='moderno'] .field input,
+[data-skin='moderno'] .field select,
+[data-skin='moderno'] .memory-edit,
+[data-skin='moderno'] .chat-rename input {
+  border-radius: 4px;
+  border-color: #000;
+  background: rgba(0, 0, 0, 0.78);
+  box-shadow:
+    0 0 0 1px var(--field-ring),
+    inset 0 1px 4px #000;
+}
+
+[data-skin='moderno'] .search input:focus,
+[data-skin='moderno'] .field input:focus,
+[data-skin='moderno'] .field select:focus,
+[data-skin='moderno'] .memory-edit:focus {
+  border-color: #000;
+  box-shadow:
+    0 0 0 1px #a8904a,
+    0 0 10px rgba(255, 209, 0, 0.28),
+    inset 0 1px 4px #000;
+}
+
+/* Cabeceras de grupo: las zonas doradas del registro de misiones */
+[data-skin='moderno'] .grp {
+  font-family: var(--f-ui);
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--gold);
+}
+
+[data-skin='moderno'] .grp:not(.static):hover {
+  color: var(--gold-hi);
+}
+
+[data-skin='moderno'] .qrow,
+[data-skin='moderno'] .eq,
+[data-skin='moderno'] .prof {
+  border-radius: 2px;
+}
+
+[data-skin='moderno'] .qrow:hover,
+[data-skin='moderno'] .eq:hover,
+[data-skin='moderno'] .prof:hover {
+  background: linear-gradient(90deg, rgba(255, 209, 0, 0.16), rgba(255, 209, 0, 0.02));
+}
+
+[data-skin='moderno'] .qbar,
+[data-skin='moderno'] .bm-bar,
+[data-skin='moderno'] .pbar {
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.85);
+  box-shadow: 0 0 0 1px #000, 0 0 0 2px #3a3a3a;
+}
+
+[data-skin='moderno'] .qbar i {
+  border-radius: 0;
+  background: linear-gradient(180deg, #ffe36a, #ffb400 55%, #c97f00);
+}
+
+[data-skin='moderno'] .qsub.done .qbar i {
+  background: linear-gradient(180deg, #36e236, #0ea30e 55%, #087008);
+}
+
+[data-skin='moderno'] .bm-bar i {
+  border-radius: 0;
+}
+
+/* Barra de habilidad: el azul de las profesiones */
+[data-skin='moderno'] .pbar i {
+  border-radius: 0;
+  background: linear-gradient(180deg, #4370ff, #1739b5 55%, #0d2479);
+}
+
+/* Huecos de objeto (.slot del mock) */
+[data-skin='moderno'] .slot,
+[data-skin='moderno'] .dslot {
+  border-radius: 4px;
+  background: radial-gradient(circle at 50% 40%, #262626, #080808 75%);
+}
+
+[data-skin='moderno'] .slot .ico,
+[data-skin='moderno'] .dslot .ico,
+[data-skin='moderno'] .eq .ico,
+[data-skin='moderno'] .prof .ico,
+[data-skin='moderno'] .att .ico {
+  --ico-radius: 3px;
+}
+
+[data-skin='moderno'] .slot.free,
+[data-skin='moderno'] .dslot.vacant {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+[data-skin='moderno'] .ico {
+  background: linear-gradient(135deg, #2a2a2a, #0a0a0a);
+}
+
+/* ---------- Tooltips, menús y avisos: el azul marino con borde plateado del juego ---------- */
+
+[data-skin='moderno'] .wtt,
+[data-skin='moderno'] .tip,
+[data-skin='moderno'] .menu,
+[data-skin='moderno'] .toast {
+  color: #fff;
+  background: var(--tip-bg);
+  border-color: var(--tip-ring);
+  border-radius: 5px;
+  box-shadow:
+    0 0 0 1px #000,
+    inset 0 0 0 1px #000,
+    inset 0 0 0 2px rgba(150, 150, 175, 0.22),
+    0 6px 16px rgba(0, 0, 0, 0.6);
+}
+
+[data-skin='moderno'] .tip::after {
+  background: var(--tip-bg);
+}
+
+[data-skin='moderno'] .menu-title,
+[data-skin='moderno'] .toast-action {
+  color: var(--gold);
+}
+
+[data-skin='moderno'] .menu button:hover:not(:disabled),
+[data-skin='moderno'] .menu button:focus-visible {
+  background: var(--hl-blue);
+}
+
+/* ---------- Cajón de chats ---------- */
+
+[data-skin='moderno'] .drawer {
+  border-right-color: #000;
+  background: var(--noise), var(--frame-tex);
+  box-shadow:
+    inset 0 0 0 1px #000,
+    inset 0 0 0 4px #2a241d,
+    inset 0 0 0 5px #000,
+    inset 0 0 0 6px var(--trim),
+    20px 0 50px -20px rgba(0, 0, 0, 0.8);
+}
+
+[data-skin='moderno'] .app.chats-open .drawer {
+  box-shadow:
+    inset 0 0 0 1px #000,
+    inset 0 0 0 4px #2a241d,
+    inset 0 0 0 5px #000,
+    inset 0 0 0 6px var(--trim);
+}
+
+[data-skin='moderno'] .citem {
+  border-radius: 2px;
+}
+
+[data-skin='moderno'] .citem:hover {
+  background: var(--hl-blue);
+}
+
+[data-skin='moderno'] .citem.current {
+  background: rgba(255, 209, 0, 0.08);
+}
+
+[data-skin='moderno'] .citem.current .citem-main b {
+  color: var(--gold);
+}
+
+/* ---------- Ajustes y otros diálogos ---------- */
+
+[data-skin='moderno'] .modal {
+  border-radius: 10px;
+  border-color: #000;
+  background: var(--noise), var(--frame-tex);
+  box-shadow:
+    inset 0 0 0 4px #2a241d,
+    inset 0 0 0 5px #000,
+    inset 0 0 0 6px var(--trim),
+    inset 0 0 40px rgba(0, 0, 0, 0.55),
+    0 0 0 1px #000,
+    0 18px 50px rgba(0, 0, 0, 0.72);
+}
+
+[data-skin='moderno'] .settings section {
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.5);
+  border-color: #000;
+  box-shadow:
+    0 0 0 1px var(--inset-ring),
+    0 0 0 2px rgba(0, 0, 0, 0.7),
+    inset 0 0 20px rgba(0, 0, 0, 0.8);
+}
+
+[data-skin='moderno'] .settings h2 {
+  font-family: var(--f-ui);
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: 0.2px;
+  color: var(--gold);
+}
+
+[data-skin='moderno'] .row .rt b,
+[data-skin='moderno'] .field > span {
+  color: var(--gold);
+}
+
+[data-skin='moderno'] .switch {
+  background: linear-gradient(180deg, #1d1d1d, #050505);
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px var(--field-ring),
+    inset 0 1px 3px #000;
+}
+
+[data-skin='moderno'] .switch::after {
+  background: linear-gradient(180deg, #f3e6c4, #b9a57a);
+}
+
+[data-skin='moderno'] .switch[aria-checked='true'] {
+  background: var(--btn-face);
+}
+
+[data-skin='moderno'] input[type='range'] {
+  accent-color: #c99a2e;
+}
+
+/* Botones: el rojo con texto dorado del juego (.wb del mock) */
+[data-skin='moderno'] .btn-primary,
+[data-skin='moderno'] .btn-secondary,
+[data-skin='moderno'] .new-btn {
+  color: var(--gold);
+  border-color: #000;
+  border-radius: 4px;
+  background: var(--btn-face);
+  text-shadow:
+    0 1px 1px #000,
+    0 0 2px #000;
+  box-shadow:
+    0 0 0 1px var(--btn-ring),
+    0 0 0 2px rgba(0, 0, 0, 0.85),
+    inset 0 1px 0 var(--btn-rim),
+    inset 0 -3px 5px rgba(0, 0, 0, 0.45),
+    0 3px 4px rgba(0, 0, 0, 0.55);
+}
+
+[data-skin='moderno'] .btn-primary:hover:not(:disabled),
+[data-skin='moderno'] .btn-secondary:hover:not(:disabled),
+[data-skin='moderno'] .new-btn:hover {
+  color: var(--gold-hi);
+  border-color: #000;
+  filter: brightness(1.2);
+}
+
+[data-skin='moderno'] .btn-primary:active:not(:disabled),
+[data-skin='moderno'] .btn-secondary:active:not(:disabled),
+[data-skin='moderno'] .new-btn:active {
+  background: var(--btn-face-down);
+}
+
+[data-skin='moderno'] .btn-danger {
+  border-radius: 4px;
+}
+
+/* ---------- Bienvenida ---------- */
+
+[data-skin='moderno'] .w-hero h1,
+[data-skin='moderno'] .w-card h2 {
+  font-family: var(--f-ui);
+  color: var(--gold);
+}
+
+/* Cabecera de los paneles (ampliar / volver y la X): los dos del mismo tamaño y con aire entre ellos */
+/* (:not(.close-btn) para pesar lo mismo que la regla de los botones de herramienta, que va antes) */
+[data-skin='moderno'] .p-head .ib:not(.close-btn) {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+
+[data-skin='moderno'] .p-head .ib + .ib {
+  margin-left: 8px;
+}
+
+[data-skin='moderno'] .p-head .ib:not(.close-btn) .i {
+  width: 14px;
+  height: 14px;
+}
+
+/* La X de los paneles, de la lista de chats y de Ajustes, separada del marco de la derecha */
+[data-skin='moderno'] .p-head,
+[data-skin='moderno'] .d-head {
+  padding-right: 18px;
+}
+
+[data-skin='moderno'] .m-head {
+  padding-right: 20px;
+}
+
+/* «Nuevo chat»: botón verde (crear), con el mismo filo dorado que los rojos */
+[data-skin='moderno'] .new-btn {
+  color: #f1ffe4;
+  background: linear-gradient(180deg, #3c9a24 0%, #22700f 50%, #134a07 100%);
+  text-shadow: 0 1px 1px #000;
+}
+
+[data-skin='moderno'] .new-btn:active {
+  background: linear-gradient(180deg, #0d3605 0%, #1a5a0b 100%);
+}
+
+[data-skin='moderno'] .new-btn:hover {
+  color: #fff;
+}
+
+/* Chat actual en la lista: sin la barrita de la izquierda (lo marcan el fondo y el título dorado) */
+[data-skin='moderno'] .citem.current::before {
+  display: none;
+}
+
+/* Selectores: el pulgar se desliza y se para en su sitio, sin el rebote (que lo pasaba unos píxeles) */
+[data-skin='moderno'] .seg .thumb {
+  transition:
+    transform 0.22s var(--out),
+    width 0.22s var(--out),
+    opacity 0.2s;
+}

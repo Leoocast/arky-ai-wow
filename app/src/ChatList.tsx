@@ -74,7 +74,7 @@ export default function ChatList({ open, conversations, activeId, busyId, onClos
       <aside className={`drawer ${open ? 'open' : ''}`} aria-label={t('chats.title')} aria-hidden={!open}>
         <div className="d-head">
           <h2>{t('chats.title')}</h2>
-          <button type="button" className="ib" onClick={onClose} aria-label={t('chats.close')} data-tip={t('common.close')}>
+          <button type="button" className="ib close-btn" onClick={onClose} aria-label={t('chats.close')} data-tip={t('common.close')}>
             <Icon name="x" />
           </button>
         </div>

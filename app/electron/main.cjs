@@ -105,6 +105,8 @@ const DEFAULT_SETTINGS = {
   videoMiniWidth: 320,
   // Sin animaciones ni transiciones (interfaz y botón flotante).
   reduceMotion: false,
+  // Tema de la interfaz: 'default' (el de siempre) o 'moderno' (menús de WoW). Solo cambia el aspecto.
+  skin: 'default',
   // Sitios cuyos enlaces se abren sin preguntar ("No volver a preguntar para este sitio").
   trustedSites: [],
   // Opacidad de la ventana con el foco (60–100); sin foco se ve un poco más transparente.
@@ -146,6 +148,8 @@ const effortUnsupported = new Set();
 // Última lista de modelos del plan (para saber qué niveles de razonamiento admite cada uno).
 let lastPlanModels = [];
 const EFFORTS = ['low', 'medium', 'high'];
+// Temas de la interfaz (src/skins/*.css; 'default' es styles.css sin más)
+const SKINS = ['default', 'moderno'];
 
 const currentModelId = () =>
   settings.authMode === 'apikey' ? settings.model : settings.authMode === 'groq' ? settings.groqModel : settings.planModel;
@@ -993,6 +997,7 @@ function registerIpc() {
     if (typeof patch.wideView === 'boolean') settings.wideView = patch.wideView;
     if (typeof patch.bubble === 'boolean') settings.bubble = patch.bubble;
     if (typeof patch.reduceMotion === 'boolean') settings.reduceMotion = patch.reduceMotion;
+    if (SKINS.includes(patch.skin)) settings.skin = patch.skin;
     if (typeof patch.opacity === 'number' && Number.isFinite(patch.opacity)) {
       settings.opacity = Math.round(Math.min(100, Math.max(60, patch.opacity)));
       if (win && win.isFocused()) win.setOpacity(focusedOpacity());

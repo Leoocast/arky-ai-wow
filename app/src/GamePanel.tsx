@@ -594,7 +594,7 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
                   <Icon name="expand" />
                 </button>
               ) : null}
-              <button type="button" className="ib" onClick={() => onToggle('')} aria-label={t('panel.close')} data-tip={t('common.close')}>
+              <button type="button" className="ib close-btn" onClick={() => onToggle('')} aria-label={t('panel.close')} data-tip={t('common.close')}>
                 <Icon name="x" />
               </button>
             </div>

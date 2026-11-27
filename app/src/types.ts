@@ -16,6 +16,10 @@ export type AuthMode = 'chatgpt' | 'groq' | 'apikey';
 /** Cuánto piensa el modelo antes de responder. */
 export type Effort = 'low' | 'medium' | 'high';
 
+/** Tema de la interfaz: 'default' = el de siempre; 'moderno' = menús de WoW en metal oscuro con filo dorado. */
+export type Skin = 'default' | 'moderno';
+export const SKINS: Skin[] = ['default', 'moderno'];
+
 export interface Account {
   signedIn: boolean;
   email: string;
@@ -46,6 +50,8 @@ export interface PublicSettings {
   bubble: boolean;
   /** Sin animaciones ni transiciones. */
   reduceMotion: boolean;
+  /** Tema de la interfaz (solo cambia el aspecto, no dónde está cada cosa). */
+  skin: Skin;
   /** Sitios cuyos enlaces se abren sin preguntar (sin "www."). */
   trustedSites: string[];
   reasoningEffort: Effort;
@@ -88,6 +94,7 @@ export interface SettingsPatch {
   wideView?: boolean;
   bubble?: boolean;
   reduceMotion?: boolean;
+  skin?: Skin;
   /** Olvida los sitios de confianza: sus enlaces vuelven a preguntar antes de abrirse. */
   clearTrustedSites?: boolean;
   reasoningEffort?: Effort;
