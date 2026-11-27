@@ -45,7 +45,7 @@ export default function AddonCheck({ game, wowPath }: { game?: ContextSummary; w
       if (!game.auction.count) return { text: t('addons.auctionEmpty') };
       const days = game.auction.newestAt ? daysSince(game.auction.newestAt) : null;
       const ago =
-        days == null ? '' : ` · ${days === 0 ? t('addons.scanToday') : days === 1 ? t('addons.scanYesterday') : t('addons.scanDays', { n: days })}`;
+        days == null ? '' : `, ${days === 0 ? t('addons.scanToday') : days === 1 ? t('addons.scanYesterday') : t('addons.scanDays', { n: days })}`;
       return { text: t('addons.auctionPrices', { n: game.auction.count }) + ago };
     }
     return null;

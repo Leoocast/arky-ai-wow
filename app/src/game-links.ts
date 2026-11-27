@@ -45,7 +45,7 @@ export function buildLexicon(summary: ContextSummary | undefined, t: T): GameLex
   const d = summary.details;
   for (const q of d?.quests ?? []) {
     const lines = [q.level != null ? t('chat.linkQuest', { level: q.level }) : t('chat.linkQuestNoLevel')];
-    if (q.zone) lines[0] += ` · ${q.zone}`;
+    if (q.zone) lines[0] += `, ${q.zone}`;
     if (q.complete) lines.push(t('chat.linkQuestReady'));
     if (q.turnIn?.name) lines.push(t('chat.linkTurnIn', { npc: q.turnIn.name }));
     add(q.title, { kind: 'quest', tip: `${q.title}\n${lines.join('\n')}`, tipColor: '#ffd100' });
