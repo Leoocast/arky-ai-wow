@@ -119,6 +119,10 @@ const DEFAULT_SETTINGS = {
   reduceMotion: false,
   // Tema de la interfaz: 'default' (el de siempre), 'moderno' o 'clasico' (menús de WoW). Solo cambia el aspecto.
   skin: 'default',
+  // Cómo se ve la mascota, aparte del tema: 'original', 'tema' (vestida con el tema), 'boton' (sin cara) u 'oculta' (sin mascota en el chat).
+  mascot: 'original',
+  // Estilo de la mascota vestida o del botón: 'auto' (el del tema) o uno de los temas, aunque la interfaz lleve otro.
+  mascotStyle: 'auto',
   // Sitios cuyos enlaces se abren sin preguntar ("No volver a preguntar para este sitio").
   trustedSites: [],
   // Opacidad de la ventana con el foco (60–100); sin foco se ve un poco más transparente.
@@ -162,6 +166,9 @@ let lastPlanModels = [];
 const EFFORTS = ['low', 'medium', 'high'];
 // Temas de la interfaz (src/skins/*.css; 'default' es styles.css sin más)
 const SKINS = ['default', 'moderno', 'clasico', 'juego'];
+const MASCOTS = ['original', 'tema', 'boton', 'oculta'];
+// El tema que se ve: «Juego» sin texturas en este PC se ve como el Moderno (igual que en la interfaz, App.tsx).
+const shownSkin = () => (settings.skin === 'juego' && !gameTextures.available() ? 'moderno' : settings.skin);
 
 const currentModelId = () =>
   settings.authMode === 'apikey' ? settings.model : settings.authMode === 'groq' ? settings.groqModel : settings.planModel;
@@ -1011,6 +1018,8 @@ function registerIpc() {
     if (typeof patch.bubble === 'boolean') settings.bubble = patch.bubble;
     if (typeof patch.reduceMotion === 'boolean') settings.reduceMotion = patch.reduceMotion;
     if (SKINS.includes(patch.skin)) settings.skin = patch.skin;
+    if (MASCOTS.includes(patch.mascot)) settings.mascot = patch.mascot;
+    if (patch.mascotStyle === 'auto' || SKINS.includes(patch.mascotStyle)) settings.mascotStyle = patch.mascotStyle;
     if (typeof patch.opacity === 'number' && Number.isFinite(patch.opacity)) {
       settings.opacity = Math.round(Math.min(100, Math.max(60, patch.opacity)));
       if (win && win.isFocused()) win.setOpacity(focusedOpacity());
@@ -1256,6 +1265,8 @@ if (!app.requestSingleInstanceLock()) {
       onClick: toggleOverlay,
       tr,
       hotkey: () => settings.hotkey,
+      // El compañero del botón se viste con la opción y el estilo de mascota de Ajustes (o el del tema).
+      getLook: () => ({ style: settings.mascotStyle === 'auto' || !settings.mascotStyle ? shownSkin() : settings.mascotStyle, mascot: settings.mascot }),
       onMove: () => videoMini?.place(),
     });
     videoMini = createVideoMini({

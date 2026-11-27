@@ -734,6 +734,15 @@ kbd {
   margin-top: 3px;
 }
 
+/* Mascota oculta (Ajustes → Ventana): sin el compañero en las respuestas ni en el chat nuevo. */
+:root[data-mascot='oculta'] .msg.ai {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:root[data-mascot='oculta'] :is(.ai-av, .empty-pal, .empty-sync-pal) {
+  display: none;
+}
+
 .ai-body {
   min-width: 0;
   padding-top: 3px;
@@ -3815,6 +3824,101 @@ li > .way {
   letter-spacing: 0.5px;
   text-transform: uppercase;
   color: var(--faint);
+}
+
+/* Mascota (Ajustes → Ventana): una tarjeta por opción, con la mascota en vivo en el tema de ahora. */
+.mascot-opts {
+  display: grid;
+  /* Dos por fila como mucho (las cuatro en 2 × 2); una sola en ventanas estrechas. */
+  grid-template-columns: repeat(auto-fill, minmax(max(210px, calc(50% - 4px)), 1fr));
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.mascot-opt {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  padding: 8px 30px 8px 8px;
+  text-align: left;
+  border-radius: 12px;
+  border: 1px solid var(--border-2);
+  background: var(--surface);
+  color: var(--text);
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s,
+    background 0.2s;
+}
+
+.mascot-opt:hover {
+  border-color: rgba(var(--accent-rgb), 0.55);
+}
+
+.mascot-opt[aria-checked='true'] {
+  border-color: var(--accent);
+  background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.1), rgba(var(--accent-rgb), 0.03)), var(--surface);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* El radio, arriba a la derecha */
+.mascot-opt::after {
+  content: '';
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1.5px solid var(--border-2);
+}
+
+.mascot-opt[aria-checked='true']::after {
+  border-color: var(--accent);
+  background: radial-gradient(circle, var(--accent) 0 3.4px, transparent 4px);
+}
+
+/* Hueco de la mascota: con sitio arriba para los cuernitos y la nube */
+.mascot-pv {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding-top: 4px;
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.mascot-none {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: var(--faint);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mascot-t {
+  min-width: 0;
+}
+
+.mascot-t b {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mascot-t small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--muted);
 }
 
 .row {

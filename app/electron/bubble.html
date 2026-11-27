@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src data:"
+      content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src data: arkytex:"
     />
     <title>Arky AI</title>
     <!-- El aspecto del compañero (compartido con el chat nuevo de la app). -->
@@ -37,6 +37,7 @@
     <div class="pal" id="pal" role="button" aria-label="Arky AI">
       <div class="pal-bob">
         <div class="pal-hop">
+          <span class="pal-ring"></span>
           <svg class="pal-horn l" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 1.8c.7 5.2 2.9 8.3 8.2 9.2-5.3.9-7.5 4-8.2 9.2-.7-5.2-2.9-8.3-8.2-9.2C9.1 10.1 11.3 7 12 1.8Z" />
           </svg>
@@ -44,6 +45,9 @@
             <path d="M12 1.8c.7 5.2 2.9 8.3 8.2 9.2-5.3.9-7.5 4-8.2 9.2-.7-5.2-2.9-8.3-8.2-9.2C9.1 10.1 11.3 7 12 1.8Z" />
           </svg>
           <div class="pal-body"></div>
+          <svg class="pal-emblem" viewBox="0 0 44 44" aria-hidden="true">
+            <g transform="translate(5.2 6.6) scale(1.4)"><path d="M12 1.8c.7 5.2 2.9 8.3 8.2 9.2-5.3.9-7.5 4-8.2 9.2-.7-5.2-2.9-8.3-8.2-9.2C9.1 10.1 11.3 7 12 1.8Z" /></g>
+          </svg>
           <div class="pal-face">
             <span class="pal-eye l"><span class="pal-pupil"></span></span>
             <span class="pal-eye r"><span class="pal-pupil"></span></span>
@@ -112,6 +116,10 @@
         reduced = Boolean(s.reduceMotion);
         root.classList.toggle('rm', reduced);
         pal.title = s.tip || 'Arky AI';
+        // Mascota de Ajustes: vestida o un botón sin cara (también si está oculta en el chat), con su estilo
+        pal.dataset.style = s.style || 'default';
+        pal.classList.toggle('v-tema', s.mascot === 'tema');
+        pal.classList.toggle('v-boton', s.mascot === 'boton' || s.mascot === 'oculta');
         if (reduced) look(0, 0);
       });
 

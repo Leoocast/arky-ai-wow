@@ -2,14 +2,24 @@ import { useEffect, useState } from 'react';
 import MemorySection from './MemorySection';
 import AddonCheck from './AddonCheck';
 import Icon from './Icon';
+import Companion from './Companion';
 import Seg from './Seg';
 import { GAME_VERSIONS } from './wow';
 import { addonInstallNotice, addonNeedsInstall } from './addon-notice';
 import { LANGS, timeAgo, useT, type LangSetting, type TKey } from './i18n';
-import { applySkin, cachedSkin } from './skin';
-import { SKINS, type AuthMode, type ContextState, type ModelOption, type Profile, type PublicSettings, type Skin } from './types';
+import { applyMascot, applySkin, cachedSkin } from './skin';
+import { MASCOTS, SKINS, type AuthMode, type ContextState, type Mascot, type MascotStyle, type ModelOption, type Profile, type PublicSettings, type Skin } from './types';
 
 const SKIN_LABEL: Record<Skin, TKey> = { default: 'settings.skinDefault', moderno: 'settings.skinModerno', clasico: 'settings.skinClasico', juego: 'settings.skinJuego' };
+
+// Opciones de mascota: nombre y, según el estilo, cómo se ve (diseño: dev/mocks/mascota.html).
+const MASCOT_LABEL: Record<Mascot, TKey> = { original: 'settings.mascotOriginal', tema: 'settings.mascotTema', boton: 'settings.mascotBoton', oculta: 'settings.mascotOculta' };
+const MASCOT_HINT: Record<Mascot, Record<Skin, TKey>> = {
+  original: { default: 'settings.mascotOriginalHint', moderno: 'settings.mascotOriginalHint', clasico: 'settings.mascotOriginalHint', juego: 'settings.mascotOriginalHint' },
+  tema: { default: 'settings.mascotTemaDefault', moderno: 'settings.mascotTemaModerno', clasico: 'settings.mascotTemaClasico', juego: 'settings.mascotTemaJuego' },
+  boton: { default: 'settings.mascotBotonDefault', moderno: 'settings.mascotBotonModerno', clasico: 'settings.mascotBotonClasico', juego: 'settings.mascotBotonJuego' },
+  oculta: { default: 'settings.mascotOcultaHint', moderno: 'settings.mascotOcultaHint', clasico: 'settings.mascotOcultaHint', juego: 'settings.mascotOcultaHint' },
+};
 
 interface Props {
   settings: PublicSettings;
@@ -67,6 +77,10 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onDone
   const [bubble, setBubble] = useState(settings.bubble);
   const [reduceMotion, setReduceMotion] = useState(settings.reduceMotion);
   const [skin, setSkin] = useState<Skin>(settings.skin ?? cachedSkin());
+  const [mascot, setMascot] = useState<Mascot>(settings.mascot ?? 'original');
+  const [mascotStyle, setMascotStyle] = useState<MascotStyle>(settings.mascotStyle ?? 'auto');
+  // El estilo con que se ve la mascota: el elegido o, con «El del tema», el tema de arriba.
+  const lookStyle: Skin = mascotStyle === 'auto' ? skin : mascotStyle;
   const [webSearch, setWebSearch] = useState(settings.webSearch);
   const [language, setLanguage] = useState<LangSetting>(settings.language);
   const [opacity, setOpacity] = useState(settings.opacity);
@@ -86,6 +100,21 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onDone
 
   const setField = (k: keyof Profile) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setProfile((p) => ({ ...p, [k]: e.target.value }));
+
+  // Mascota: se ve al momento (chat y botón flotante) y se guarda ya, como el tema.
+  const pickMascot = async (v: Mascot) => {
+    if (v === mascot) return;
+    setMascot(v);
+    applyMascot(v, mascotStyle);
+    const { settings: next } = await window.arky.saveSettings({ mascot: v });
+    onSaved(next);
+  };
+  const pickMascotStyle = async (v: MascotStyle) => {
+    setMascotStyle(v);
+    applyMascot(mascot, v);
+    const { settings: next } = await window.arky.saveSettings({ mascotStyle: v });
+    onSaved(next);
+  };
 
   const save = async (close: boolean) => {
     setBusy('save');
@@ -461,6 +490,65 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onDone
           </select>
         </label>
         <p className="hint">{t('settings.skinHint')}</p>
+        <div className="field">
+          <span id="mascot-label">{t('settings.mascot')}</span>
+          <div
+            className="mascot-opts"
+            role="radiogroup"
+            aria-labelledby="mascot-label"
+            onKeyDown={(e) => {
+              // Flechas: la opción de al lado (como un grupo de radios)
+              const step = ({ ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 } as Record<string, number>)[e.key];
+              if (!step) return;
+              e.preventDefault();
+              const next = MASCOTS[(MASCOTS.indexOf(mascot) + step + MASCOTS.length) % MASCOTS.length];
+              void pickMascot(next);
+              e.currentTarget.querySelector<HTMLElement>(`[data-mascot="${next}"]`)?.focus();
+            }}
+          >
+            {MASCOTS.map((m) => (
+              <button
+                key={m}
+                type="button"
+                role="radio"
+                className="mascot-opt"
+                data-mascot={m}
+                aria-checked={mascot === m}
+                tabIndex={mascot === m ? 0 : -1}
+                onClick={() => void pickMascot(m)}
+              >
+                <span className="mascot-pv">
+                  {m === 'oculta' ? (
+                    <svg className="mascot-none" viewBox="0 0 24 24" aria-hidden>
+                      <path d="M3 3l18 18" />
+                      <path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c5 0 9 4.5 10 7a13 13 0 0 1-2.9 3.9M6.3 6.4C4.2 7.8 2.7 9.9 2 12c1 2.5 5 7 10 7a10 10 0 0 0 4.8-1.2" />
+                      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+                    </svg>
+                  ) : (
+                    <Companion size={34} variant={m} still={reduceMotion} />
+                  )}
+                </span>
+                <span className="mascot-t">
+                  <b>{t(MASCOT_LABEL[m])}</b>
+                  <small>{t(MASCOT_HINT[m][lookStyle])}</small>
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="hint">{t('settings.mascotHint')}</p>
+        <label className="field">
+          <span>{t('settings.mascotStyle')}</span>
+          <select value={mascotStyle} disabled={mascot === 'original'} onChange={(e) => void pickMascotStyle(e.target.value as MascotStyle)}>
+            <option value="auto">{t('settings.mascotStyleAuto')}</option>
+            {SKINS.filter((s) => s !== 'juego' || settings.gameTextures || mascotStyle === 'juego').map((s) => (
+              <option key={s} value={s}>
+                {t(SKIN_LABEL[s])}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="hint">{t('settings.mascotStyleHint')}</p>
         <label className="field">
           <span>{t('settings.hotkey')}</span>
           <input value={hotkey} onChange={(e) => setHotkey(e.target.value)} spellCheck={false} />

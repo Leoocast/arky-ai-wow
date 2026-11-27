@@ -598,7 +598,362 @@
   animation: none !important;
 }
 
+/* =====================================================================
+   Mascota (Ajustes → Ventana), aparte del tema. Diseño: dev/mocks/mascota.html.
+     .pal.v-tema    vestida con un estilo: Moderno, metal oscuro; Clásico, piedra gris; Juego, redonda
+                    dentro del aro del minimapa. En el Predeterminado es la de siempre.
+     .pal.v-boton   sin cara: la estrella de Arky en un botón de ese estilo (también es el botón flotante
+                    cuando la mascota está oculta en el chat).
+   El estilo va en la propia mascota (data-style) y no en el tema de la interfaz, porque se elige aparte.
+   Con su aro (.pal-ring) y su estrella (.pal-emblem). Todo va aquí (y no en src/skins/) porque el botón
+   flotante es otra ventana que solo carga este archivo.
+   Los aros redondos son círculos con border-radius, que salen suavizados (con degradados de corte
+   seco el borde se veía pixelado).
+   ===================================================================== */
+
+.pal-ring,
+.pal-emblem {
+  display: none;
+}
+
+.pal[data-style='moderno'] {
+  --pal-noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .075 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --pal-frame: linear-gradient(180deg, #5a4d3a 0%, #2a241d 30%, #14110e 62%, #30291f 100%);
+  --pal-face: radial-gradient(circle at 30% 22%, #3d3427, #14110d 70%);
+  --pal-lid: #2c261d;
+  --pal-white: radial-gradient(circle at 40% 35%, #fffcf3, #ece0c3);
+  --pal-ring-face: linear-gradient(160deg, #f6dc8c 0%, #b48b3a 30%, #5e4416 58%, #d2a446 82%, #7a5a20 100%);
+  --pal-inner: 0 0 #0000;
+}
+
+.pal:is([data-style='clasico'], [data-style='juego']) {
+  --pal-noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .075 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --pal-frame: linear-gradient(150deg, #c9c9c9 0%, #7a7a7a 18%, #3e3e3e 46%, #626262 72%, #262626 100%);
+  --pal-face: radial-gradient(circle at 30% 22%, #424248, #141416 72%);
+  --pal-lid: #2e2e33;
+  --pal-white: radial-gradient(circle at 40% 35%, #ffffff, #dedede);
+  --pal-ring-face: linear-gradient(150deg, #c9c9c9 0%, #7a7a7a 18%, #3e3e3e 46%, #626262 72%, #262626 100%);
+  --pal-inner: inset 0 0 0 4px #000, inset 0 0 0 5px rgba(255, 255, 255, 0.07);
+}
+
+/* La cara y los accesorios, encima del aro */
+.pal:is(.v-tema, .v-boton) .pal-face {
+  z-index: 1;
+}
+
+.pal:is(.v-tema, .v-boton) :is(.pal-think, .pal-lens, .pal-pencil, .pal-sparks, .pal-sweat) {
+  z-index: 3;
+}
+
+.pal-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+/* ---------- Solo botón: sin cara, la estrella de Arky grande y centrada ---------- */
+.pal.v-boton .pal-face,
+.pal.v-boton .pal-horn {
+  display: none;
+}
+
+.pal.v-boton .pal-emblem {
+  display: block;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  overflow: visible;
+  fill: var(--pal-accent);
+  filter: drop-shadow(0 0 4px rgba(126, 166, 255, 0.75));
+  transition:
+    filter 0.3s,
+    opacity 0.3s;
+}
+
+.pal-emblem path {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  transition:
+    transform 0.45s var(--pal-spring),
+    fill 0.3s;
+}
+
+.pal.v-boton:hover .pal-emblem path,
+.pal.v-boton.happy .pal-emblem path {
+  transform: rotate(90deg) scale(1.08);
+}
+
+.pal.v-boton:hover .pal-emblem,
+.pal.v-boton.happy .pal-emblem {
+  filter: drop-shadow(0 0 7px rgba(126, 166, 255, 0.95));
+}
+
+.pal.v-boton.thinking .pal-emblem path {
+  animation: pal-emb-spin 1.3s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+}
+
+.pal.v-boton.writing .pal-emblem path {
+  animation: pal-emb-pulse 0.8s ease-in-out infinite;
+}
+
+.pal.v-boton.searching .pal-emblem {
+  opacity: 0.7;
+}
+
+.pal.v-boton.sad .pal-emblem {
+  fill: #8b93a7;
+  filter: none;
+}
+
+.pal.v-boton.sad .pal-emblem path {
+  transform: rotate(16deg) scale(0.84);
+}
+
+.pal.v-boton.sad .pal-sweat {
+  right: 8px;
+  top: 7px;
+}
+
+.pal.v-boton.sleep:not(.unread):not(:hover) .pal-emblem {
+  opacity: 0.4;
+  filter: none;
+}
+
+/* ---------- Moderno y Clásico: estrellas, nube y aviso dorados ---------- */
+.pal:is([data-style='moderno'], [data-style='clasico']):is(.v-tema, .v-boton) {
+  --pal-accent: #f0cd6a;
+  --pal-accent-strong: #c08f2a;
+}
+
+.pal:is([data-style='moderno'], [data-style='clasico']):is(.v-tema, .v-boton) .pal-horn {
+  filter: drop-shadow(0 0 3px rgba(233, 189, 80, 0.85));
+}
+
+.pal:is([data-style='moderno'], [data-style='clasico']):is(.v-tema, .v-boton) .pal-think {
+  filter: drop-shadow(0 0 2.5px rgba(233, 189, 80, 0.55));
+}
+
+.pal:is([data-style='moderno'], [data-style='clasico']).v-boton .pal-emblem {
+  filter: drop-shadow(0 0 3px rgba(233, 189, 80, 0.7));
+}
+
+.pal:is([data-style='moderno'], [data-style='clasico']).v-boton:is(:hover, .happy) .pal-emblem {
+  filter: drop-shadow(0 0 7px rgba(255, 214, 110, 0.95));
+}
+
+.pal:is([data-style='moderno'], [data-style='clasico'], [data-style='juego']):is(.v-tema, .v-boton) .pal-dot {
+  background: linear-gradient(180deg, #ffe590, #c08f2a);
+  box-shadow: 0 0 0 2px #000;
+}
+
+.pal:is([data-style='moderno'], [data-style='clasico'], [data-style='juego']):is(.v-tema, .v-boton) .pal-zz {
+  color: #f0cd6a;
+}
+
+/* ---------- Moderno y Clásico, con el tema: aro del tema y cara oscura ---------- */
+.pal:is([data-style='moderno'], [data-style='clasico']).v-tema .pal-body,
+.pal:is([data-style='moderno'], [data-style='clasico']).v-tema:is(:hover, .happy) .pal-body {
+  border: 1px solid #000;
+  background: var(--pal-noise), var(--pal-face);
+  box-shadow:
+    var(--pal-inner),
+    inset 0 0 12px rgba(0, 0, 0, 0.65),
+    0 4px 10px -4px rgba(0, 0, 0, 0.85);
+}
+
+.pal:is([data-style='moderno'], [data-style='clasico']).v-tema:is(:hover, .happy) .pal-body {
+  box-shadow:
+    var(--pal-inner),
+    inset 0 0 12px rgba(0, 0, 0, 0.65),
+    0 0 14px rgba(233, 189, 80, 0.4),
+    0 4px 10px -4px rgba(0, 0, 0, 0.85);
+}
+
+.pal:is([data-style='moderno'], [data-style='clasico']).v-tema .pal-body::before {
+  left: 7px;
+  right: 7px;
+  top: 6px;
+  height: 10px;
+  background: linear-gradient(180deg, rgba(255, 240, 210, 0.1), transparent);
+}
+
+/* El aro: el degradado del marco solo se ve en el borde (máscara que excluye el interior) */
+.pal:is([data-style='moderno'], [data-style='clasico']).v-tema .pal-body::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  padding: 4px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--pal-noise), var(--pal-frame);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+
+.pal:is([data-style='moderno'], [data-style='clasico']).v-tema .pal-eye,
+.pal:is([data-style='moderno'], [data-style='clasico']).v-tema.dragging .pal-eye {
+  background: var(--pal-white);
+}
+
+.pal[data-style='moderno'].v-tema .pal-pupil {
+  background: radial-gradient(circle at 50% 45%, #2a1f10, #0c0803);
+}
+
+.pal[data-style='clasico'].v-tema .pal-pupil {
+  background: radial-gradient(circle at 50% 45%, #26262b, #09090b);
+}
+
+.pal:is([data-style='moderno'], [data-style='clasico']).v-tema.sad .pal-eye::after {
+  background: var(--pal-lid);
+}
+
+.pal:is([data-style='moderno'], [data-style='clasico']).v-tema.sleep:not(.unread):not(:hover) .pal-eye {
+  border-bottom-color: #e6dcc3;
+}
+
+/* ---------- Moderno y Clásico, solo botón: redondo, con aro dorado (Moderno) o de piedra (Clásico) ----------
+   El aro es un disco entero debajo y la cara, otro disco más pequeño encima: dos círculos con border-radius. */
+.pal:is([data-style='moderno'], [data-style='clasico']).v-boton .pal-ring {
+  display: block;
+  inset: 1px;
+  background: var(--pal-noise), var(--pal-ring-face);
+  box-shadow:
+    0 0 0 1px #000,
+    0 4px 10px -3px rgba(0, 0, 0, 0.85);
+  transition: box-shadow 0.3s;
+}
+
+.pal:is([data-style='moderno'], [data-style='clasico']).v-boton:is(:hover, .happy) .pal-ring {
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 14px rgba(233, 189, 80, 0.45),
+    0 4px 10px -3px rgba(0, 0, 0, 0.85);
+}
+
+.pal:is([data-style='moderno'], [data-style='clasico']).v-boton .pal-body,
+.pal:is([data-style='moderno'], [data-style='clasico']).v-boton:is(:hover, .happy) .pal-body {
+  inset: 5px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--pal-noise), var(--pal-face);
+  box-shadow:
+    0 0 0 1px #000,
+    inset 0 0 9px rgba(0, 0, 0, 0.75);
+}
+
+.pal:is([data-style='moderno'], [data-style='clasico']).v-boton .pal-body::before {
+  left: 7px;
+  right: 7px;
+  top: 3px;
+  height: 9px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(255, 240, 210, 0.12), transparent);
+}
+
+.pal:is([data-style='moderno'], [data-style='clasico']).v-boton.dragging :is(.pal-ring, .pal-body) {
+  transform: scale(1.06);
+}
+
+/* ---------- Juego: dentro del aro de los botones del minimapa ----------
+   El aro es la textura del juego (MiniMap-TrackingBorder, arkytex://t/minimap-border.png, en ::after).
+   Debajo hay uno dibujado por si falta esa textura en la carpeta. */
+.pal[data-style='juego']:is(.v-tema, .v-boton) .pal-ring {
+  display: block;
+  inset: -2px;
+  z-index: 1;
+  border: 5px solid;
+  border-color: #f6dc8c #a87a26 #6e4b12 #d0a244;
+  background: none;
+  box-shadow:
+    0 0 0 1px #000,
+    inset 0 0 0 1px #000;
+  -webkit-mask: none;
+  mask: none;
+}
+
+/* La textura: 64 px con el aro arriba a la izquierda; a 93 px su hueco queda centrado en la mascota */
+.pal[data-style='juego']:is(.v-tema, .v-boton) .pal-ring::after {
+  content: '';
+  position: absolute;
+  left: -10.7px;
+  top: -9.3px;
+  width: 93px;
+  height: 93px;
+  background: url('arkytex://t/minimap-border.png') 0 0 / 93px 93px no-repeat;
+}
+
+.pal[data-style='juego']:is(.v-tema, .v-boton) .pal-body,
+.pal[data-style='juego']:is(.v-tema, .v-boton):is(:hover, .happy) .pal-body {
+  inset: 3px;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 -3px 7px rgba(0, 0, 0, 0.5);
+}
+
+.pal[data-style='juego']:is(.v-tema, .v-boton):is(:hover, .happy) .pal-body {
+  box-shadow:
+    inset 0 -3px 7px rgba(0, 0, 0, 0.5),
+    0 0 14px 2px rgba(255, 209, 0, 0.5);
+}
+
+.pal[data-style='juego'].v-tema .pal-body::before {
+  left: 8px;
+  right: 8px;
+  top: 4px;
+  height: 11px;
+  border-radius: 50% 50% 45% 45%;
+}
+
+/* Los cuernitos asoman por encima del aro */
+.pal[data-style='juego'].v-tema .pal-horn {
+  top: -9px;
+}
+
+.pal[data-style='juego'].v-tema .pal-horn.l {
+  left: 0;
+}
+
+.pal[data-style='juego'].v-tema .pal-horn.r {
+  right: 0;
+}
+
+/* Y la nube, un poco a la derecha para no pisar el cuernito */
+.pal[data-style='juego'].v-tema .pal-think {
+  translate: 2px 0;
+}
+
+.pal[data-style='juego'].v-boton .pal-body {
+  background: radial-gradient(circle at 42% 36%, #242831, #050506 72%);
+}
+
+.pal[data-style='juego'].v-boton .pal-body::before {
+  display: none;
+}
+
+.pal[data-style='juego']:is(.v-tema, .v-boton) .pal-dot {
+  right: -5px;
+  bottom: -5px;
+}
+
 /* ---------- Animaciones ---------- */
+
+@keyframes pal-emb-spin {
+  to {
+    transform: rotate(90deg);
+  }
+}
+
+@keyframes pal-emb-pulse {
+  50% {
+    transform: scale(0.84);
+  }
+}
 
 @keyframes pal-cloud-in {
   from {

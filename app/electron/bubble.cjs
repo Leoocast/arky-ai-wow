@@ -36,7 +36,7 @@ const PAL_BOTTOM = SIZE - 16;
  * @param {() => string} o.hotkey  atajo actual (para el texto de ayuda)
  * @param {() => void} [o.onMove]  el compañero se movió (el mini reproductor de vídeos lo sigue)
  */
-function createBubble({ getSettings, save, isOverlayVisible, onClick, tr, hotkey, onMove = () => {} }) {
+function createBubble({ getSettings, save, isOverlayVisible, onClick, tr, hotkey, getLook = () => ({}), onMove = () => {} }) {
   let win = null;
   let timer = null;
   let unread = false;
@@ -112,6 +112,8 @@ function createBubble({ getSettings, save, isOverlayVisible, onClick, tr, hotkey
       thinking,
       tip: tr('main.bubbleTip', { hotkey: hotkey() }),
       reduceMotion: Boolean(getSettings().reduceMotion),
+      // Tema y opción de mascota (Ajustes → Ventana), para vestir al compañero como en la interfaz
+      ...getLook(),
     });
   }
 

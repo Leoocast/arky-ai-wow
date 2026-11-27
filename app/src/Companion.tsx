@@ -1,5 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { reducedMotion } from './motion';
+import { currentMascot, subscribeMascot } from './skin';
+import type { Mascot } from './types';
 
 // El compañero de Arky AI (el mismo del botón flotante; estilos en electron/companion.css).
 // Por defecto los ojos siguen al ratón dentro de la ventana y parpadea de vez en cuando; al pasarle el
@@ -8,6 +10,10 @@ import { reducedMotion } from './motion';
 // Como avatar de las respuestas: `mood` pone la cara (y un accesorio) de lo que está haciendo: pensando
 // (nubecita), buscando en internet (lupa), escribiendo (lápiz), guardando en memoria (estrellitas),
 // listo (saltito feliz al terminar) o error (carita triste). `still` lo deja quieto.
+//
+// Cómo se ve (Ajustes → Ventana → Mascota) sale de la opción guardada (skin.ts), o de `variant` si se le pasa: la de
+// siempre, vestida o un botón sin cara; y con qué estilo (data-style: el del tema o el que se elija aparte). «Oculta» solo
+// la quita del chat (styles.css, con <html data-mascot>); donde se pinte igualmente, se ve la de siempre.
 
 const STAR = 'M12 1.8c.7 5.2 2.9 8.3 8.2 9.2-5.3.9-7.5 4-8.2 9.2-.7-5.2-2.9-8.3-8.2-9.2C9.1 10.1 11.3 7 12 1.8Z';
 const LOOK_RANGE = 220; // a esta distancia (px) o más, mira del todo hacia ese lado
@@ -23,9 +29,13 @@ interface Props {
   mood?: CompanionMood;
   /** Sin animaciones ni seguir al ratón. */
   still?: boolean;
+  /** Cómo se ve; sin él, la opción de Ajustes. */
+  variant?: Mascot;
 }
 
-export default function Companion({ size = 44, className = '', mood = 'idle', still = false }: Props) {
+export default function Companion({ size = 44, className = '', mood = 'idle', still = false, variant }: Props) {
+  const current = useSyncExternalStore(subscribeMascot, currentMascot);
+  const look = variant ?? current.mascot;
   const ref = useRef<HTMLDivElement>(null);
   const moodRef = useRef(mood);
   moodRef.current = mood;
@@ -83,13 +93,14 @@ export default function Companion({ size = 44, className = '', mood = 'idle', st
     }
   }, [mood]);
 
-  const classes = ['pal', className, mood !== 'idle' ? mood : '', HAPPY.includes(mood) ? 'happy' : '', still ? 'still' : '']
+  const classes = ['pal', look === 'tema' || look === 'boton' ? `v-${look}` : '', className, mood !== 'idle' ? mood : '', HAPPY.includes(mood) ? 'happy' : '', still ? 'still' : '']
     .filter(Boolean)
     .join(' ');
   return (
-    <div ref={ref} className={classes} style={{ zoom: size / 44 }} aria-hidden>
+    <div ref={ref} className={classes} data-style={current.style} style={{ zoom: size / 44 }} aria-hidden>
       <div className="pal-bob">
         <div className="pal-hop">
+          {look === 'tema' || look === 'boton' ? <span className="pal-ring" /> : null}
           <svg className="pal-horn l" viewBox="0 0 24 24">
             <path d={STAR} />
           </svg>
@@ -97,6 +108,13 @@ export default function Companion({ size = 44, className = '', mood = 'idle', st
             <path d={STAR} />
           </svg>
           <div className="pal-body" />
+          {look === 'boton' ? (
+            <svg className="pal-emblem" viewBox="0 0 44 44">
+              <g transform="translate(5.2 6.6) scale(1.4)">
+                <path d={STAR} />
+              </g>
+            </svg>
+          ) : null}
           <div className="pal-face">
             <span className="pal-eye l">
               <span className="pal-pupil" />

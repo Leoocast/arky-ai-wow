@@ -20,7 +20,7 @@ import { addonInstallNotice } from './addon-notice';
 import { flyToComposer, replayClass } from './motion';
 import { imageAttachment, toApiMessage } from './attachments';
 import { qualityColor } from './wow';
-import { applySkin } from './skin';
+import { applyMascot, applySkin } from './skin';
 import { buildLexicon, remarkGameLinks, setGameLexicon } from './game-links';
 import { LangContext, resolveLang, translate, useT, type T, type TKey } from './i18n';
 import {
@@ -178,6 +178,12 @@ export default function App() {
   useEffect(() => {
     if (skin) applySkin(skin);
   }, [skin]);
+  // Mascota (Ajustes → Ventana): cómo se ve el compañero y si se quita del chat (skin.ts, <html data-mascot>).
+  const mascot = settings?.mascot ?? 'original';
+  const mascotStyle = settings?.mascotStyle ?? 'auto';
+  useEffect(() => {
+    applyMascot(mascot, mascotStyle);
+  }, [mascot, mascotStyle]);
 
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);

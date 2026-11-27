@@ -20,6 +20,12 @@ export type Effort = 'low' | 'medium' | 'high';
 export type Skin = 'default' | 'moderno' | 'clasico' | 'juego';
 export const SKINS: Skin[] = ['default', 'moderno', 'clasico', 'juego'];
 
+/** Cómo se ve la mascota, aparte del tema: la de siempre, vestida con el tema, un botón sin cara u oculta en el chat. */
+export type Mascot = 'original' | 'tema' | 'boton' | 'oculta';
+export const MASCOTS: Mascot[] = ['original', 'tema', 'boton', 'oculta'];
+/** Estilo de la mascota vestida o del botón, aparte del tema de la interfaz: 'auto' = el del tema. */
+export type MascotStyle = 'auto' | Skin;
+
 export interface Account {
   signedIn: boolean;
   email: string;
@@ -52,6 +58,10 @@ export interface PublicSettings {
   reduceMotion: boolean;
   /** Tema de la interfaz (solo cambia el aspecto, no dónde está cada cosa). */
   skin: Skin;
+  /** Cómo se ve la mascota (en el chat y en el botón flotante). */
+  mascot: Mascot;
+  /** Con qué estilo se viste (o de qué tema es el botón), aparte del tema de la interfaz. */
+  mascotStyle: MascotStyle;
   /** Hay texturas del juego en este PC (el tema «juego» solo se ofrece entonces). */
   gameTextures?: boolean;
   /** Sitios cuyos enlaces se abren sin preguntar (sin "www."). */
@@ -97,6 +107,8 @@ export interface SettingsPatch {
   bubble?: boolean;
   reduceMotion?: boolean;
   skin?: Skin;
+  mascot?: Mascot;
+  mascotStyle?: MascotStyle;
   /** Olvida los sitios de confianza: sus enlaces vuelven a preguntar antes de abrirse. */
   clearTrustedSites?: boolean;
   reasoningEffort?: Effort;
