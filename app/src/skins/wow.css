@@ -188,19 +188,21 @@
     inset 0 0 9px rgba(255, 209, 0, 0.4);
 }
 
-/* Minimizar, maximizar/restaurar y cerrar: los botones rojos del juego (.wx del mock) */
+/* Minimizar, maximizar/restaurar y cerrar: el acabado de la X del juego (cara granate que se aclara
+   arriba, borde negro por dentro e icono dorado), con el aro de cada tema por fuera */
 [data-wow] .win-btn,
 [data-wow] .close-btn {
   width: 24px;
   height: 24px;
-  border-radius: 6px;
-  color: #fff1c4;
-  background: radial-gradient(circle at 45% 32%, #d93b2a, #8b1008 58%, #4a0503);
+  border-radius: 4px;
+  color: #d6b610;
+  background: radial-gradient(120% 95% at 50% 12%, #8a0a02 0%, #4a0201 42%, #250000 78%, #160000 100%);
   box-shadow:
     0 0 0 1px #000,
     0 0 0 2px var(--x-ring),
     0 0 0 3px #000,
-    inset 0 1px 0 rgba(255, 200, 160, 0.45),
+    inset 0 0 0 1px #080000,
+    inset 0 0 3px #000,
     0 2px 4px #000;
 }
 
@@ -213,17 +215,22 @@
 
 [data-wow] .win-btn:hover:not(:disabled),
 [data-wow] .close-btn:hover:not(:disabled) {
-  color: #fff;
-  background: radial-gradient(circle at 45% 32%, #d93b2a, #8b1008 58%, #4a0503);
-  filter: brightness(1.22) drop-shadow(0 0 5px rgba(255, 190, 80, 0.55));
+  color: #ffe45a;
+  background: radial-gradient(120% 95% at 50% 12%, #a8140a 0%, #5e0603 42%, #300000 78%, #1c0000 100%);
+  filter: drop-shadow(0 0 4px rgba(255, 200, 60, 0.45));
+}
+
+[data-wow] .win-btn:active:not(:disabled),
+[data-wow] .close-btn:active:not(:disabled) {
+  background: radial-gradient(120% 95% at 50% 88%, #6a0602 0%, #380100 50%, #140000 100%);
 }
 
 [data-wow] .win-btn .i,
 [data-wow] .close-btn .i {
-  width: 13px;
-  height: 13px;
-  stroke-width: 2.8;
-  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.6));
+  width: 12px;
+  height: 12px;
+  stroke-width: 3.4;
+  filter: drop-shadow(0 1px 0 #000);
 }
 
 /* Estado del addon: la etiqueta del mock («Addon conectado» con su punto) */

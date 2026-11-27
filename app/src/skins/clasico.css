@@ -20,8 +20,8 @@
   --frame-tex:
     radial-gradient(140% 70% at 50% 0%, rgba(70, 70, 78, 0.32), transparent 65%),
     linear-gradient(180deg, #141417, #08080a);
-  --btn-face: linear-gradient(180deg, #c72c1d 0%, #921309 40%, #650603 60%, #7c0a05 100%);
-  --btn-face-down: linear-gradient(180deg, #4e0402 0%, #6a0904 55%, #84110a 100%);
+  --btn-face: radial-gradient(130% 110% at 50% 8%, #a8180c 0%, #640704 40%, #320200 80%, #1c0000 100%);
+  --btn-face-down: radial-gradient(130% 110% at 50% 92%, #7a0a04 0%, #400200 55%, #180000 100%);
   --btn-ring: #000;
   --btn-rim: rgba(255, 178, 130, 0.42);
   --sq-ring: #5b5b5b;
