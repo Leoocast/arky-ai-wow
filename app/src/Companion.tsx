@@ -112,6 +112,8 @@ export default function Companion({ size = 44, className = '', mood = 'idle', st
               <i />
               <i />
               <i />
+              <i />
+              <i />
             </span>
           ) : null}
           {mood === 'searching' ? (

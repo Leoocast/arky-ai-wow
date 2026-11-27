@@ -353,9 +353,9 @@
 
 /* ---------- Mientras Arky AI responde (avatar del chat) ---------- */
 
-/* Pensando: mira hacia arriba, de un lado a otro, cavilando */
+/* Pensando: mira hacia arriba a la derecha, hacia la nubecita, cavilando */
 .pal.thinking .pal-pupil {
-  animation: pal-think 2.6s ease-in-out infinite;
+  animation: pal-think 2.8s ease-in-out infinite;
 }
 
 .pal.thinking .pal-horn.l {
@@ -397,46 +397,74 @@
 
 /* ---------- Accesorios de cada estado (solo el avatar del chat los pinta) ---------- */
 
-/* Pensando: nubecita de pensamiento, tres burbujas que van saliendo */
+/* Pensando: «nube viva», una nubecita de cinco bolitas que se inflan cada una a su ritmo, arriba a la
+   derecha. Sin cadena de burbujas hasta la cabeza (se veía como una línea). Diseño: dev/mocks/mascota.html.
+   Cada bolita: --x y --y (su centro, en px del dibujo de 44), --s (su tamaño), --t y --d (su ritmo) e --i (cuándo sale).
+   Cabe en la ventana del botón flotante (84 × 84, la mascota en el centro). */
 .pal-think {
   position: absolute;
-  right: -11px;
-  top: -15px;
-  width: 16px;
-  height: 16px;
+  inset: 0;
   pointer-events: none;
+  filter: drop-shadow(0 0 2.5px rgba(126, 166, 255, 0.55));
+  animation: pal-cloud-bob 3.2s ease-in-out infinite;
 }
 
 .pal-think i {
   position: absolute;
+  left: calc(var(--x) * 1px - var(--s) * 0.5px);
+  top: calc(var(--y) * 1px - var(--s) * 0.5px);
+  width: calc(var(--s) * 1px);
+  height: calc(var(--s) * 1px);
   border-radius: 50%;
-  background: #dfe6ff;
-  box-shadow: 0 0 4px rgba(126, 166, 255, 0.6);
-  opacity: 0;
-  animation: pal-bubble 1.8s ease-in-out infinite;
+  background: radial-gradient(circle at 38% 32%, #fff, #e3e9ff 72%);
+  animation:
+    pal-cloud-in 0.45s var(--pal-spring) var(--i) both,
+    pal-cloud-puff var(--t) ease-in-out var(--d) infinite;
 }
 
 .pal-think i:nth-child(1) {
-  left: 0;
-  bottom: 0;
-  width: 3px;
-  height: 3px;
+  --x: 43;
+  --y: -8;
+  --s: 8;
+  --t: 1.7s;
+  --d: 0.5s;
+  --i: 0s;
 }
 
 .pal-think i:nth-child(2) {
-  left: 4px;
-  bottom: 4px;
-  width: 4.5px;
-  height: 4.5px;
-  animation-delay: 0.25s;
+  --x: 48.5;
+  --y: -11.5;
+  --s: 10;
+  --t: 2.2s;
+  --d: 0.8s;
+  --i: 0.08s;
 }
 
 .pal-think i:nth-child(3) {
-  left: 9px;
-  bottom: 8px;
-  width: 7px;
-  height: 7px;
-  animation-delay: 0.5s;
+  --x: 54;
+  --y: -8.5;
+  --s: 8;
+  --t: 1.9s;
+  --d: 0.6s;
+  --i: 0.16s;
+}
+
+.pal-think i:nth-child(4) {
+  --x: 47;
+  --y: -5.5;
+  --s: 7;
+  --t: 2.5s;
+  --d: 1s;
+  --i: 0.04s;
+}
+
+.pal-think i:nth-child(5) {
+  --x: 52;
+  --y: -5;
+  --s: 7;
+  --t: 2.05s;
+  --d: 0.7s;
+  --i: 0.12s;
 }
 
 /* Buscando: una lupa que recorre de lado a lado */
@@ -572,19 +600,25 @@
 
 /* ---------- Animaciones ---------- */
 
-@keyframes pal-bubble {
-  0% {
-    opacity: 0;
-    transform: translateY(2px) scale(0.6);
+@keyframes pal-cloud-in {
+  from {
+    transform: scale(0);
   }
-  30%,
-  70% {
-    opacity: 1;
+}
+
+@keyframes pal-cloud-puff {
+  0%,
+  100% {
     transform: none;
   }
-  100% {
-    opacity: 0;
-    transform: translateY(-2px) scale(0.9);
+  50% {
+    transform: scale(1.13) translateY(-0.3px);
+  }
+}
+
+@keyframes pal-cloud-bob {
+  50% {
+    transform: translate(0.6px, -1px);
   }
 }
 
@@ -632,10 +666,13 @@
 @keyframes pal-think {
   0%,
   100% {
-    transform: translate(1.8px, -3.2px);
+    transform: translate(2.2px, -3.2px);
   }
-  50% {
-    transform: translate(-1.4px, -3.4px);
+  45% {
+    transform: translate(0.4px, -3.6px);
+  }
+  70% {
+    transform: translate(2.6px, -2.6px);
   }
 }
 
