@@ -138,7 +138,9 @@
     "restore": "Volver al chat",
     "minimized": "Sonando en ventana flotante",
     "hidden": "Vídeo quitado",
-    "show": "Mostrar"
+    "show": "Mostrar",
+    "playPause": "Pausar o seguir",
+    "mute": "Silenciar o quitar el silencio"
   },
   "way": {
     "howTo": "En WoW: Enter, Ctrl+V y Enter para poner la flecha",

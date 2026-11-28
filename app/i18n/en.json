@@ -138,7 +138,9 @@
     "restore": "Back to chat",
     "minimized": "Playing in floating window",
     "hidden": "Video removed",
-    "show": "Show"
+    "show": "Show",
+    "playPause": "Pause or play",
+    "mute": "Mute or unmute"
   },
   "way": {
     "howTo": "In WoW: Enter, Ctrl+V and Enter to set the arrow",

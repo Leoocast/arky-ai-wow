@@ -1,22 +1,26 @@
 // Mini reproductor de vídeos de YouTube junto al compañero flotante de Arky AI.
 //
 // Al minimizar un vídeo del chat, sigue sonando en una ventanita aparte, siempre encima y que no toma
-// el foco (WoW sigue activo). Sale pegada al botón de Arky AI y lo sigue si se arrastra; con el botón de
-// mover se lleva a cualquier sitio de la pantalla (y se queda ahí la próxima vez; doble clic en ese botón
-// la devuelve junto a Arky). La esquina de abajo a la derecha cambia el tamaño (siempre 16:9).
-// Los botones solo se ven con el ratón encima. Desde ahí se devuelve al chat (en el mismo segundo) o se
-// cierra.
+// el foco (WoW sigue activo). Sale pegada al botón de Arky AI y lo sigue si se arrastra; arrastrando el
+// propio vídeo (o el botón de mover) se lleva a cualquier sitio de la pantalla y se queda ahí la próxima
+// vez (doble clic en el botón de mover la devuelve junto a Arky). Un clic en el vídeo pausa o sigue; lleva
+// sus propios controles (los de YouTube quedarían debajo de la capa para arrastrar).
+// La esquina de abajo a la derecha del vídeo cambia el tamaño (siempre 16:9). El marco y los botones
+// siguen el tema de la interfaz. Los botones y la esquina solo se ven con el ratón encima. Desde ahí se
+// devuelve al chat (en el mismo segundo) o se cierra.
 const path = require('node:path');
 const { BrowserWindow, ipcMain, screen } = require('electron');
 
-// Vídeo en 16:9, columna de botones a la derecha y margen transparente para la sombra.
+// Vídeo en 16:9, su marco alrededor, columna de botones a la derecha y margen transparente para la sombra.
 const DEFAULT_VIDEO_W = 320;
-// Mínimo: que quepan los cuatro botones de la columna (4 × 30 + huecos) a lo alto del vídeo.
+// Mínimo: que se pueda agarrar el vídeo por encima de los controles de YouTube y quepan los botones.
 const MIN_VIDEO_W = 256;
 const MAX_VIDEO_W = 1280;
 const RAIL_W = 30;
-const GAP = 6;
+const GAP = 8;
 const PAD = 10;
+// Grosor del marco del vídeo según el tema (el mismo --frame de video-mini.html).
+const FRAME = { default: 1, moderno: 7, clasico: 7, juego: 9 };
 // Separación entre el mini reproductor y el compañero (zona visible del botón dentro de su ventana).
 const NEAR = 4;
 // Cada cuánto se mira si el ratón está encima (los botones aparecen y se esconden).
@@ -25,7 +29,7 @@ const HOVER_MS = 100;
 const YT_ID = /^[A-Za-z0-9_-]{11}$/;
 
 const videoH = (w) => Math.round((w * 9) / 16);
-const winSize = (w) => ({ width: PAD + w + GAP + RAIL_W + PAD, height: PAD + videoH(w) + PAD });
+const winSize = (w, f) => ({ width: PAD + f + w + f + GAP + RAIL_W + PAD, height: PAD + f + videoH(w) + f + PAD });
 
 /**
  * @param {object} o
@@ -34,10 +38,11 @@ const winSize = (w) => ({ width: PAD + w + GAP + RAIL_W + PAD, height: PAD + vid
  * @param {(v: { slot: string, t: number }) => void} o.onRestore  devolver el vídeo al chat
  * @param {(key: string, vars?: object) => string} o.tr  traducciones
  * @param {() => any} o.getSettings  ajustes actuales (reduceMotion, videoMiniPos, videoMiniWidth)
+ * @param {() => string} o.getSkin  tema que se ve en la interfaz (default, moderno, clasico o juego)
  * @param {(patch: object) => void} o.save  guarda la posición y el tamaño elegidos
  * @param {(url: string) => void} o.openLink  abre un enlace en el navegador (preguntando antes)
  */
-function createVideoMini({ anchor, onChange, onRestore, tr, getSettings, save, openLink }) {
+function createVideoMini({ anchor, onChange, onRestore, tr, getSettings, getSkin, save, openLink }) {
   let win = null;
   let ready = false;
   let current = null; // { slot, id, start }
@@ -46,10 +51,15 @@ function createVideoMini({ anchor, onChange, onRestore, tr, getSettings, save, o
   let resizeFrom = null; // bounds y ancho del vídeo al empezar a cambiar el tamaño
   let hoverTimer = null;
   let hovering = false;
+  // Grosor del marco con que se hizo la ventana (si cambia el tema, se rehace el tamaño).
+  let frame = FRAME.default;
+
+  const skin = () => (FRAME[getSkin()] === undefined ? 'default' : getSkin());
+  const size = (w) => winSize(w, frame);
 
   function clampWidth(w, area) {
     // Que la ventana entera quepa en la pantalla.
-    const maxByArea = Math.min(area.width - 2 * PAD - GAP - RAIL_W, ((area.height - 2 * PAD) * 16) / 9);
+    const maxByArea = Math.min(area.width - 2 * PAD - 2 * frame - GAP - RAIL_W, ((area.height - 2 * PAD - 2 * frame) * 16) / 9);
     return Math.round(Math.max(MIN_VIDEO_W, Math.min(w, MAX_VIDEO_W, maxByArea)));
   }
 
@@ -77,7 +87,7 @@ function createVideoMini({ anchor, onChange, onRestore, tr, getSettings, save, o
         : { x: Math.round(a.x + a.size / 2), y: Math.round(a.y + a.size / 2) },
     ).workArea;
     videoW = clampWidth(videoW, area);
-    const { width, height } = winSize(videoW);
+    const { width, height } = size(videoW);
     let x;
     let y;
     if (saved) {
@@ -98,10 +108,13 @@ function createVideoMini({ anchor, onChange, onRestore, tr, getSettings, save, o
       id: current.id,
       start: current.start,
       title: tr('video.title'),
+      skin: skin(),
       move: tr('video.move'),
       resize: tr('video.resize'),
       restore: tr('video.restore'),
       close: tr('video.close'),
+      playPause: tr('video.playPause'),
+      mute: tr('video.mute'),
       reduceMotion: Boolean(getSettings().reduceMotion),
     });
   }
@@ -124,7 +137,8 @@ function createVideoMini({ anchor, onChange, onRestore, tr, getSettings, save, o
   function create() {
     ready = false;
     hovering = false;
-    const { width, height } = winSize(videoW);
+    frame = FRAME[skin()];
+    const { width, height } = size(videoW);
     win = new BrowserWindow({
       width,
       height,
@@ -270,10 +284,10 @@ function createVideoMini({ anchor, onChange, onRestore, tr, getSettings, save, o
     const area = screen.getDisplayMatching(bounds).workArea;
     let next = clampWidth(w + (Math.abs(byX) >= Math.abs(byY) ? byX : byY), area);
     // Sin salirse por la derecha ni por abajo.
-    next = Math.min(next, area.x + area.width - bounds.x - 2 * PAD - GAP - RAIL_W);
-    next = Math.min(next, Math.floor(((area.y + area.height - bounds.y - 2 * PAD) * 16) / 9));
+    next = Math.min(next, area.x + area.width - bounds.x - 2 * PAD - 2 * frame - GAP - RAIL_W);
+    next = Math.min(next, Math.floor(((area.y + area.height - bounds.y - 2 * PAD - 2 * frame) * 16) / 9));
     videoW = Math.max(MIN_VIDEO_W, next);
-    win.setBounds({ x: bounds.x, y: bounds.y, ...winSize(videoW) });
+    win.setBounds({ x: bounds.x, y: bounds.y, ...size(videoW) });
   });
 
   ipcMain.on('mini:resize-end', (e) => {
@@ -292,8 +306,16 @@ function createVideoMini({ anchor, onChange, onRestore, tr, getSettings, save, o
     place() {
       if (!getSettings().videoMiniPos) place();
     },
-    /** Idioma o ajustes cambiados: refresca los textos. */
-    refresh: sendState,
+    /** Idioma o ajustes cambiados: refresca los textos y el tema (con otro marco, otro tamaño de ventana). */
+    refresh() {
+      if (win && !win.isDestroyed() && FRAME[skin()] !== frame && !dragFrom && !resizeFrom) {
+        const b = win.getBounds();
+        frame = FRAME[skin()];
+        if (getSettings().videoMiniPos) win.setBounds(clampInto({ x: b.x, y: b.y, ...size(videoW) }));
+        else place();
+      }
+      sendState();
+    },
     /** Volver al chat desde el propio chat: el mini reproductor dice por dónde iba y se cierra. */
     pull() {
       if (win && !win.isDestroyed() && ready) win.webContents.send('mini:pull');

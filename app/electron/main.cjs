@@ -1322,6 +1322,8 @@ if (!app.requestSingleInstanceLock()) {
       },
       tr,
       getSettings: () => settings,
+      // El marco y los botones del mini reproductor, con el tema que se ve en la interfaz.
+      getSkin: shownSkin,
       save: (patch) => {
         Object.assign(settings, patch);
         persistSettings();
