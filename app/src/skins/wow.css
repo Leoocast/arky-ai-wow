@@ -1,7 +1,7 @@
 /* =====================================================================
    Temas «menús de WoW» (Moderno y Clásico): las reglas comunes.
    Se aplican con <html data-wow> (lo pone skin.ts); los colores salen de la paleta de cada tema,
-   en src/skins/moderno.css y src/skins/clasico.css. Diseño: dev/mocks/skin-wow.html.
+   en src/skins/moderno.css y src/skins/clasico.css.
 
    Sobre todo cambia el aspecto. Lo que se mueve es poco y a propósito, para que el tema se note:
    el título del chat va en un estandarte, el chat en un hueco oscuro con borde, la barra de
@@ -56,7 +56,7 @@
   scrollbar-color: var(--field-ring) transparent;
 }
 
-/* ---------- Ventana: el marco del mock (anillo de metal, línea negra y filo dorado) ---------- */
+/* ---------- Ventana: el marco (anillo de metal, línea negra y filo dorado) ---------- */
 
 [data-wow] .app {
   border-color: #000;
@@ -111,7 +111,7 @@
   background: linear-gradient(90deg, transparent, var(--sep), transparent);
 }
 
-/* El título del chat, en el estandarte del mock, junto al botón de chats */
+/* El título del chat, en un estandarte, junto al botón de chats */
 [data-wow] .chat-title,
 [data-wow] .p-head h2,
 [data-wow] .d-head h2,
@@ -152,7 +152,7 @@
   box-shadow: 0 0 0 1px #000;
 }
 
-/* Botones de herramienta: cuadrados oscuros con aro dorado (.wsq del mock) */
+/* Botones de herramienta: cuadrados oscuros con aro dorado */
 [data-wow] .titlebar .ib:not(.win-btn):not(.close-btn),
 [data-wow] .p-head .ib:not(.close-btn),
 [data-wow] .m-head .ib.s-back {
@@ -235,7 +235,7 @@
   filter: drop-shadow(0 1px 0 #000);
 }
 
-/* Estado del addon: la etiqueta del mock («Addon conectado» con su punto) */
+/* Estado del addon: una etiqueta («Addon conectado» con su punto) */
 [data-wow] .status {
   border-radius: 3px;
   background: rgba(0, 0, 0, 0.5);
@@ -284,7 +284,7 @@
     0 0 8px rgba(0, 0, 0, 0.8);
 }
 
-/* Nivel: la gema dorada del mock */
+/* Nivel: una gema dorada */
 [data-wow] .lvl {
   border-radius: 4px;
   color: var(--gold);
@@ -356,7 +356,7 @@
   color: var(--gold);
 }
 
-/* Bloque /way: el del mock (fondo negro, texto dorado) con el botón rojo de copiar */
+/* Bloque /way: fondo negro y texto dorado, con el botón rojo de copiar */
 [data-wow] .md pre,
 [data-wow] .way {
   border-radius: 4px;
@@ -442,7 +442,7 @@
     0 0 10px rgba(255, 209, 0, 0.15);
 }
 
-/* ---------- Compositor: el campo del mock y el botón rojo ---------- */
+/* ---------- Compositor: el campo oscuro y el botón rojo ---------- */
 
 [data-wow] .composer {
   border-radius: 4px;
@@ -527,7 +527,7 @@
   background: linear-gradient(180deg, #5b5b5b, #333 50%, #262626);
 }
 
-/* ---------- Barra derecha: los huecos de acción del mock ---------- */
+/* ---------- Barra derecha: los huecos de la barra de acción ---------- */
 
 [data-wow] .rail {
   border-left-color: transparent;
@@ -589,7 +589,7 @@
   background: radial-gradient(circle at 45% 32%, #d93b2a, #8b1008 58%, #4a0503);
 }
 
-/* ---------- Panel lateral: un marco del mock con su estandarte y su X roja ---------- */
+/* ---------- Panel lateral: un marco con su estandarte y su X roja ---------- */
 
 [data-wow] .panel {
   background: var(--noise), var(--frame-tex);
@@ -745,7 +745,7 @@
   color: var(--muted);
 }
 
-/* Huecos de objeto (.slot del mock) */
+/* Huecos de objeto */
 [data-wow] .slot,
 [data-wow] .dslot {
   border-radius: 4px;
@@ -978,7 +978,7 @@
   accent-color: #c99a2e;
 }
 
-/* Botones: el rojo con texto dorado del juego (.wb del mock) */
+/* Botones: el rojo con texto dorado del juego */
 [data-wow] .btn-primary,
 [data-wow] .btn-secondary,
 [data-wow] .new-btn {

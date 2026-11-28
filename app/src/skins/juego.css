@@ -2,7 +2,7 @@
    Tema «Juego»: los menús de WoW con sus texturas y fuentes reales.
    Va encima de wow.css (las reglas comunes) y de la paleta del Clásico. Las texturas las sirve el
    proceso principal con arkytex://t/<archivo> desde una carpeta de este PC (game-textures.cjs):
-   son arte de Blizzard y no están en el repositorio. Diseño: estilo «Juego» de dev/mocks/skin-wow.html.
+   son arte de Blizzard y no están en el repositorio.
 
    En este tema sí se cambia algo el acomodo para parecerse al juego: el panel lateral es el registro de
    misiones (con el icono en su hueco redondo y la X arriba a la derecha), el retrato lleva el aro del

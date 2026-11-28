@@ -398,7 +398,7 @@
 /* ---------- Accesorios de cada estado (solo el avatar del chat los pinta) ---------- */
 
 /* Pensando: «nube viva», una nubecita de cinco bolitas que se inflan cada una a su ritmo, arriba a la
-   derecha. Sin cadena de burbujas hasta la cabeza (se veía como una línea). Diseño: dev/mocks/mascota.html.
+   derecha. Sin cadena de burbujas hasta la cabeza (se veía como una línea).
    Cada bolita: --x y --y (su centro, en px del dibujo de 44), --s (su tamaño), --t y --d (su ritmo) e --i (cuándo sale).
    Cabe en la ventana del botón flotante (84 × 84, la mascota en el centro). */
 .pal-think {
@@ -599,7 +599,7 @@
 }
 
 /* =====================================================================
-   Mascota (Ajustes → Apariencia), aparte del tema. Diseño: dev/mocks/mascota.html.
+   Mascota (Ajustes → Apariencia), aparte del tema.
      .pal.v-tema    vestida con un estilo: Moderno, metal oscuro; Clásico, piedra gris; Juego, redonda
                     dentro del aro del minimapa. En el Predeterminado es la de siempre.
      .pal.v-boton   sin cara: la estrella de Arky en un botón de ese estilo (también es el botón flotante

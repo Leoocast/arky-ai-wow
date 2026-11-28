@@ -20,7 +20,7 @@ const SKIN_CARD_HINT: Record<Skin, TKey> = { default: 'settings.skinCardDefaultH
 // Botón flotante: sobre el juego (solo con WoW delante), siempre (aunque el juego no esté) u oculto.
 type BubbleMode = 'juego' | 'siempre' | 'oculto';
 
-// Opciones de mascota: nombre y, según el tema, cómo se ve (diseño: dev/mocks/mascota.html).
+// Opciones de mascota: nombre y, según el tema, cómo se ve.
 const MASCOT_LABEL: Record<Mascot, TKey> = { original: 'settings.mascotOriginal', tema: 'settings.mascotTema', boton: 'settings.mascotBoton', oculta: 'settings.mascotOculta' };
 const MASCOT_HINT: Record<Mascot, Record<Skin, TKey>> = {
   original: { default: 'settings.mascotOriginalHint', moderno: 'settings.mascotOriginalHint', clasico: 'settings.mascotOriginalHint', juego: 'settings.mascotOriginalHint' },

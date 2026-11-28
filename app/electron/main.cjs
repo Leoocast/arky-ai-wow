@@ -53,12 +53,10 @@ const focusKeeper = createFocusKeeper();
 const isDev = !app.isPackaged && process.argv.includes('--dev');
 const startHidden = process.argv.includes('--hidden');
 
-// Texturas del juego: en %APPDATA%\Arky AI\wow-textures y, al ejecutar desde el código, también las que saca
-// dev/mocks/tools/extract-wow-assets.mjs en dev/mocks/wow-assets (no se suben al repositorio).
+// Texturas del juego: en %APPDATA%\Arky AI\wow-textures (son arte de Blizzard: no se suben al repositorio).
 const gameTextures = createGameTextures({
   dirs: () => [
     path.join(app.getPath('userData'), 'wow-textures'),
-    ...(isDev ? [path.join(__dirname, '..', '..', 'dev', 'mocks', 'wow-assets')] : []),
   ],
 });
 

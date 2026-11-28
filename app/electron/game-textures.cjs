@@ -1,8 +1,8 @@
 // Texturas y fuentes del cliente de WoW para el tema «Juego» (src/skins/juego.css).
 //
 // Son arte de Blizzard: no van en el repositorio ni en el instalador. Se leen de una carpeta de este PC
-// y se sirven a la interfaz con el protocolo arkytex://t/<archivo>. Las saca del juego
-// dev/mocks/tools/extract-wow-assets.mjs (con AddonSim); el tema solo se ofrece en Ajustes si están.
+// y se sirven a la interfaz con el protocolo arkytex://t/<archivo>. Si no están en
+// esa carpeta, el tema no se ofrece en Ajustes.
 const fs = require('node:fs');
 const path = require('node:path');
 
