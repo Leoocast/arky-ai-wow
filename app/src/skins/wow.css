@@ -674,6 +674,13 @@
   color: var(--gold);
 }
 
+[data-wow] .bag-grp .gc {
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.5);
+  color: var(--gold);
+  font-size: 11px;
+}
+
 [data-wow] .grp:not(.static):hover {
   color: var(--gold-hi);
 }

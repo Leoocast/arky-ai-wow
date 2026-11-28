@@ -62,7 +62,7 @@
   border-image: url('arkytex://t/dialog-border.png') 32 / 24px / 0 round;
 }
 
-[data-skin='juego'] :is(.drawer, .modal, .panel.wide .panel-inner) {
+[data-skin='juego'] :is(.drawer, .modal) {
   background: url('arkytex://t/dialog-bg.png') repeat, #09090a;
   border: 1px solid transparent;
   border-radius: 0;
@@ -81,7 +81,7 @@
 
 /* ---------- Estandartes de los títulos: la placa de los diálogos del juego ---------- */
 
-[data-skin='juego'] :is(.chat-title, .d-head h2, .m-head h2, .panel.wide .p-head h2) {
+[data-skin='juego'] :is(.chat-title, .d-head h2, .m-head h2) {
   padding: 0 12px;
   border: 0 solid transparent;
   border-width: 0 13px;
@@ -479,11 +479,10 @@
   margin: 0;
 }
 
-[data-skin='juego'] .panel:not(.wide) .p-head .wide-btn {
-  position: absolute;
-  top: 10px;
-  right: 34px;
-  margin: 0;
+/* Selector de día del Diario: arriba, junto al título */
+[data-skin='juego'] .panel:not(.wide) .p-head .h-daynav {
+  align-self: flex-start;
+  margin-top: -3px;
 }
 
 /* Buscador y vistas, a la derecha del hueco redondo */
@@ -492,6 +491,11 @@
   height: 34px;
   padding: 0 36px 0 78px;
   align-items: center;
+}
+
+/* Filtros de la mochila: debajo del buscador, sin pisar el borde del marco */
+[data-skin='juego'] .panel:not(.wide) .bag-filters {
+  padding: 6px 30px 4px 20px;
 }
 
 /* La lista: su barra de desplazamiento cae en el surco del marco y deja libre la fila de botones */

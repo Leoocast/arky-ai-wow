@@ -93,9 +93,7 @@ type Connection = 'checking' | 'ok' | 'error' | 'nokey';
 
 // Anchos que se cambian arrastrando el divisor entre el chat y el panel (se recuerdan en este PC).
 const PANEL_W = { def: 344, min: 300 }; // panel normal
-const CHAT_W = { def: 430, min: 340 }; // chat en la vista de inventario
 const MIN_CHAT = 320; // el chat nunca queda más estrecho que esto
-const MIN_INV = 560; // ni el inventario
 
 // La lista de chats fija a la izquierda (se recuerda en este PC). Por debajo de este ancho de ventana no cabe
 // al lado del chat y se abre encima, como un cajón (el mismo corte que en styles.css).
@@ -131,12 +129,7 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem(CHATS_KEY, drawerOpen ? '1' : '0');
   }, [drawerOpen]);
-  // Vista de inventario: Objetos y Equipo a lo grande con el chat a la izquierda (la ventana se ensancha).
-  // Se recuerda en los ajustes (wideView) y solo aplica con Objetos o Equipo abiertos.
-  const wide =
-    Boolean(settings?.wideView) && (settings?.rightPanel === 'items' || settings?.rightPanel === 'equipment');
   const [panelW, setPanelW] = useState(() => readWidth('arky.panelW', PANEL_W.def));
-  const [chatW, setChatW] = useState(() => readWidth('arky.chatW', CHAT_W.def));
   const [resizing, setResizing] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
   const [connection, setConnection] = useState<Connection>('checking');
@@ -228,13 +221,6 @@ export default function App() {
 
   // Ajustes que cambian fuera de la pantalla de Ajustes (un sitio de confianza nuevo al abrir un enlace).
   useEffect(() => window.arky.onSettings(setSettings), []);
-
-  // La ventana se ensancha para la vista de inventario y vuelve a su ancho al salir (también al arrancar
-  // si se dejó expandida).
-  const settingsLoaded = settings !== null;
-  useEffect(() => {
-    if (settingsLoaded) window.arky.setWide(wide);
-  }, [wide, settingsLoaded]);
 
   // Datos del addon: llegan al arrancar y cada vez que WoW reescribe el archivo.
   useEffect(() => {
@@ -330,12 +316,11 @@ export default function App() {
       e.preventDefault();
       if (drawerOpen && chatsOverlay()) setDrawerOpen(false);
       else if (view === 'settings' && (settings?.ready || !settings?.onboarded)) setView('chat');
-      else if (wide) setWide(false);
       else window.arky.hide();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [view, settings, drawerOpen, wide]);
+  }, [view, settings, drawerOpen]);
 
   useEffect(() => {
     if (view === 'chat' && (!drawerOpen || !chatsOverlay())) inputRef.current?.focus();
@@ -520,19 +505,11 @@ export default function App() {
     setSettings(next);
   };
 
-  // Entrar o salir de la vista de inventario (se guarda: al cerrar el panel o Arky AI, la próxima vez
-  // que abras Objetos o Equipo vuelve como lo dejaste).
-  const setWide = async (on: boolean) => {
-    setSettings((s) => (s ? { ...s, wideView: on } : s));
-    const { settings: next } = await window.arky.saveSettings({ wideView: on });
-    setSettings(next);
-  };
-
   const toggleRightPanel = async (panel: RightPanel) => {
     setSettings(await window.arky.setRightPanel(panel));
   };
 
-  // Arrastrar el divisor: en el panel normal cambia el ancho del panel; en la vista de inventario, el del chat.
+  // Arrastrar el divisor cambia el ancho del panel.
   const startResize = (e: React.PointerEvent<HTMLElement>) => {
     if (e.button !== 0 || !bodyRef.current) return;
     e.preventDefault();
@@ -541,14 +518,13 @@ export default function App() {
     const side = parseFloat(getComputedStyle(bodyRef.current).paddingLeft) || 0;
     const total = bodyRef.current.getBoundingClientRect().width - rail - side;
     const startX = e.clientX;
-    const start = wide ? chatW : panelW;
+    const start = panelW;
     let last = start;
     setResizing(true);
     // Se escucha en toda la ventana: el ratón sale enseguida de los 8 px del divisor.
     const move = (ev: PointerEvent) => {
       const dx = ev.clientX - startX;
-      if (wide) setChatW((last = clamp(start + dx, CHAT_W.min, total - MIN_INV)));
-      else setPanelW((last = clamp(start - dx, PANEL_W.min, total - MIN_CHAT)));
+      setPanelW((last = clamp(start - dx, PANEL_W.min, total - MIN_CHAT)));
     };
     const up = () => {
       window.removeEventListener('pointermove', move);
@@ -556,7 +532,7 @@ export default function App() {
       window.removeEventListener('pointercancel', up);
       window.removeEventListener('blur', up);
       setResizing(false);
-      writeWidth(wide ? 'arky.chatW' : 'arky.panelW', last);
+      writeWidth('arky.panelW', last);
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
@@ -566,13 +542,8 @@ export default function App() {
 
   // Doble clic en el divisor: vuelve al ancho de siempre.
   const resetResize = () => {
-    if (wide) {
-      setChatW(CHAT_W.def);
-      writeWidth('arky.chatW', CHAT_W.def);
-    } else {
-      setPanelW(PANEL_W.def);
-      writeWidth('arky.panelW', PANEL_W.def);
-    }
+    setPanelW(PANEL_W.def);
+    writeWidth('arky.panelW', PANEL_W.def);
   };
 
   /** Adjunta estos objetos y deja la pregunta escrita en el cuadro de texto (para revisarla y enviar). */
@@ -780,7 +751,7 @@ export default function App() {
         <div
           ref={bodyRef}
           className={`body ${resizing ? 'resizing' : ''}`}
-          style={{ '--panel': `${panelW}px`, '--chat-w': `${chatW}px` } as React.CSSProperties}
+          style={{ '--panel': `${panelW}px` } as React.CSSProperties}
         >
           <main className="main">
             <CharacterHeader
@@ -1057,9 +1028,6 @@ export default function App() {
             onAttach={attach}
             onAttachNewChat={attachInNewChat}
             attachedKeys={new Set(attachments.map((a) => a.key))}
-            wide={wide}
-            onWide={setWide}
-            onAsk={askWith}
             onResizeStart={startResize}
             onResizeReset={resetResize}
           />

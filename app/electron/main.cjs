@@ -553,10 +553,10 @@ function createWindow() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
       if (!win || win.isDestroyed()) return;
-      // Con la vista de inventario abierta se guarda el ancho normal (la vista no se recuerda al reiniciar).
+      // A pantalla entera no se guarda nada: ya está guardado el tamaño de antes, al que vuelve.
+      if (win.isFullScreen()) return;
       // Maximizada se guarda el tamaño de antes de maximizar: es al que vuelve con "Hacer más pequeña".
-      const b = win.isMaximized() ? win.getNormalBounds() : win.getBounds();
-      settings.bounds = beforeWide ? { ...b, x: beforeWide.x, width: beforeWide.width } : b;
+      settings.bounds = win.isMaximized() ? win.getNormalBounds() : win.getBounds();
       persistSettings();
     }, 400);
   };
@@ -624,29 +624,6 @@ function setRightPanel(panel) {
   }
   persistSettings();
   return publicSettings();
-}
-
-// Vista de inventario (chat a la izquierda, inventario a la derecha): la ventana se ensancha hacia la
-// izquierda (Arky AI suele estar pegado a la derecha) y al salir vuelve a su posición y ancho de antes.
-const WIDE_WIDTH = 1220;
-let beforeWide = null;
-function setWide(on) {
-  if (!win) return false;
-  const b = win.getBounds();
-  const { workArea } = screen.getDisplayMatching(b);
-  if (on && !beforeWide) {
-    beforeWide = { x: b.x, width: b.width };
-    const width = Math.min(Math.max(b.width, WIDE_WIDTH), workArea.width);
-    const x = Math.max(workArea.x, Math.min(b.x + b.width - width, workArea.x + workArea.width - width));
-    win.setBounds({ x, y: b.y, width, height: b.height });
-  } else if (!on && beforeWide) {
-    const { x, width } = beforeWide;
-    beforeWide = null;
-    win.setBounds({ x, y: b.y, width, height: b.height });
-    settings.bounds = win.getBounds();
-    persistSettings();
-  }
-  return Boolean(beforeWide);
 }
 
 // La lista de chats es ahora un cajón dentro de la ventana: no cambia el tamaño (se mantiene por compatibilidad).
@@ -1237,7 +1214,6 @@ function registerIpc() {
   ipcMain.handle('overlay:sidebar', (_e, open) => setSidebar(Boolean(open)));
   ipcMain.handle('icons:items', (_e, ids) => (itemIcons && Array.isArray(ids) ? itemIcons.get(ids) : {}));
   ipcMain.handle('items:tooltip', (_e, id, lang) => (itemIcons ? itemIcons.tooltip(id, lang) : null));
-  ipcMain.handle('overlay:wide', (_e, on) => setWide(Boolean(on)));
   ipcMain.handle('overlay:rightPanel', (_e, panel) => setRightPanel(String(panel || '')));
   // Vídeos minimizados junto al compañero (ver video-mini.cjs).
   ipcMain.handle('video:minimize', (_e, v) => Boolean(videoMini?.open(v)));

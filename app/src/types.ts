@@ -404,8 +404,6 @@ export interface ArkyBridge {
   getItemIcons(ids: number[]): Promise<Record<string, string | null>>;
   /** Tooltip del objeto (HTML de Wowhead, sin limpiar) en el idioma pedido. */
   getItemTooltip(id: number, lang: 'es' | 'en'): Promise<string | null>;
-  /** Ensancha la ventana para la vista de inventario (o la devuelve a su tamaño). */
-  setWide(on: boolean): Promise<boolean>;
   memoryList(): Promise<MemoryItem[]>;
   memoryAdd(text: string): Promise<MemoryItem[]>;
   memoryUpdate(id: string, text: string): Promise<MemoryItem[]>;

@@ -3,12 +3,13 @@ import Icon from './Icon';
 import { Ico } from './WowIcon';
 import ContextMenu, { type MenuItem } from './ContextMenu';
 import Seg from './Seg';
-import InventoryView from './InventoryView';
+import { Doll, ItemCard, type ItemHover } from './Inventory';
 import { CopyButton } from './WayButton';
 import { equipmentAttachment, itemAttachment, professionAttachment, questAttachment } from './attachments';
 import { qualityColor } from './wow';
 import { FALLBACK_ICON, fold, groupItems, ringColor } from './gear';
 import { useT, type T, type TKey } from './i18n';
+import { Coins } from './prices';
 import { toast } from './toast';
 import type { Attachment, ContextSummary, ItemDetail, QuestDetail, RightPanel } from './types';
 
@@ -21,11 +22,6 @@ interface Props {
   /** Abre un chat nuevo con este adjunto. */
   onAttachNewChat(a: Attachment): void;
   attachedKeys: Set<string>;
-  /** Vista de inventario (Objetos y Equipo a lo grande, con el chat a la izquierda). */
-  wide: boolean;
-  onWide(on: boolean): void;
-  /** Adjunta estos objetos y deja escrita la pregunta. */
-  onAsk(atts: Attachment[], text: string): void;
   /** Divisor con el chat: arrastrar cambia el ancho; doble clic lo devuelve al de siempre. */
   onResizeStart(e: React.PointerEvent<HTMLElement>): void;
   onResizeReset(): void;
@@ -42,12 +38,15 @@ const PANELS: { id: PanelId; icon: string }[] = [
   { id: 'professions', icon: 'inv_pick_02' },
 ];
 
-const SEARCH_PLACEHOLDER: Record<PanelId, TKey> = {
+// Equipo (la hoja de personaje) y el Diario no tienen buscador.
+const SEARCH_PLACEHOLDER: Partial<Record<PanelId, TKey>> = {
   quests: 'panel.searchQuests',
   items: 'panel.searchItems',
-  equipment: 'panel.searchEquipment',
   professions: 'panel.searchProfessions',
 };
+
+/** Filtros de la mochila: todo, lo equipable, lo que conviene subastar o un grupo (clave de groupItems). */
+type BagFilter = 'all' | 'gear' | 'auction' | string;
 
 // Preferencias de vista guardadas en este PC (si el almacenamiento falla, se usa el valor por defecto).
 function readPref(key: string, fallback: boolean): boolean {
@@ -103,12 +102,15 @@ interface MenuState {
   way?: string | null;
 }
 
-/** Barra derecha (Misiones, Objetos, Equipo, Profesiones) y el panel que se desliza con su lista. */
-export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewChat, attachedKeys, wide, onWide, onAsk, onResizeStart, onResizeReset, noAddon }: Props) {
+/** Barra derecha (Diario, Misiones, Objetos, Equipo, Profesiones) y el panel que se desliza con su lista. */
+export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewChat, attachedKeys, onResizeStart, onResizeReset, noAddon }: Props) {
   const t = useT();
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [icons, setIcons] = useState<Record<string, string | null>>({});
   const [search, setSearch] = useState('');
+  const [bagFilter, setBagFilter] = useState<BagFilter>('all');
+  // Objeto bajo el ratón en Objetos o Equipo: su tooltip del juego.
+  const [hover, setHover] = useState<ItemHover | null>(null);
   // Misiones: lista por zonas por defecto; "Rutas" las agrupa por punto de entrega.
   const [questRoutes, setQuestRoutes] = useState(() => readPref('arky.questRoutes', false));
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
@@ -122,6 +124,7 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
 
   useEffect(() => {
     setSearch('');
+    setHover(null);
     if (!open) return;
     setShown(open);
     if (seen.current.has(open)) return;
@@ -197,6 +200,7 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
     onClick: (e: React.MouseEvent) => attach(a, e.currentTarget),
     onContextMenu: (e: React.MouseEvent) => {
       e.preventDefault();
+      setHover(null);
       setMenu({ x: e.clientX, y: e.clientY, attachment: a, el: e.currentTarget, way });
     },
   });
@@ -370,6 +374,9 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
   const noMatches = <div className="no-res">{t('panel.noMatches', { q: search.trim() })}</div>;
   let body: React.ReactNode = null;
   let headCount = '';
+  // Objetos: los filtros que van debajo del buscador (solo los que tienen algo) y el que está puesto.
+  let bagChips: { id: BagFilter; label: string; n: number }[] = [];
+  let activeBagFilter: BagFilter = 'all';
 
   if (shown && shown !== 'professions' && !details) {
     body = <div className="no-res">{t(noAddon ? 'panel.noAddon' : 'panel.noData')}</div>;
@@ -381,42 +388,54 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
     body = quests.length ? (questRoutes ? questsRoutes(quests) : questsSimple(quests)) : query ? noMatches : null;
   } else if (shown === 'items' && details) {
     headCount = counts ? `${bagUsed}/${counts.bagSlots}` : '';
-    const items = [...details.items]
-      .sort((x, y) => (y.quality ?? 0) - (x.quality ?? 0) || x.name.localeCompare(y.name))
-      .filter((it) => matches([it.name, it.type, it.subType]));
-    const free = !query && counts ? counts.bagFree : 0;
+    const all = [...details.items].sort((x, y) => (y.quality ?? 0) - (x.quality ?? 0) || x.name.localeCompare(y.name));
+    const groups = groupItems(t, all);
+    // Lo que conviene vender en la subasta y no en la tienda (lo calcula la app con los precios de Auctionator).
+    const toAuction = all.filter((it) => it.auctionGain);
+    bagChips = [
+      { id: 'all', label: t('inv.filterAll'), n: all.length },
+      { id: 'gear', label: t('inv.filterGear'), n: all.filter((it) => it.equipLoc).length },
+      { id: 'auction', label: t('inv.filterAuction'), n: toAuction.length },
+      ...groups.map((g) => ({ id: g.key, label: g.title, n: g.items.length })),
+    ].filter((f) => f.n > 0 || f.id === 'all');
+    // Si el grupo elegido se ha quedado vacío (vendiste lo que había), vuelve a «Todo».
+    const filter = bagChips.some((f) => f.id === bagFilter) ? bagFilter : 'all';
+    activeBagFilter = filter;
+    const keep = (it: ItemDetail, group: string) =>
+      filter === 'all' || (filter === 'gear' ? Boolean(it.equipLoc) : filter === 'auction' ? Boolean(it.auctionGain) : group === filter);
+    const shownGroups = groups
+      .map((g) => ({ ...g, items: g.items.filter((it) => keep(it, g.key) && matches([it.name, it.type, it.subType])) }))
+      .filter((g) => g.items.length);
+    const whole = !query && filter === 'all';
+    const free = whole && counts ? counts.bagFree : 0;
     let idx = 0;
     const slot = (it: ItemDetail) => {
       const a = itemAttachment(t, it, it.id ? icons[it.id] : null);
-      const attached = attachedKeys.has(a.key);
-      const qName = it.quality != null && it.quality >= 0 && it.quality <= 7 ? t(`quality.${it.quality}` as TKey) : '';
-      const kind = [it.type, it.subType && it.subType !== it.type ? it.subType : ''].filter(Boolean).join(' › ');
       return (
         <button
           key={a.key}
           type="button"
-          className={`slot ${attached ? 'attached' : ''}`}
+          className={`slot ${attachedKeys.has(a.key) ? 'attached' : ''}`}
           style={{ '--q': ringColor(it.quality), '--d': idx++ } as React.CSSProperties}
-          data-tip={[
-            `${it.name}${it.count > 1 ? ` x${it.count}` : ''}`,
-            qName,
-            kind,
-            attached ? t('panel.attached') : t('panel.clickTip'),
-          ]
-            .filter(Boolean)
-            .join('\n')}
-          data-tip-color={qualityColor(it.quality) ?? '#ffffff'}
-          aria-label={it.name}
+          aria-label={it.auctionGain ? `${it.name} (${t('inv.sellMark')})` : it.name}
           {...pick(a)}
+          onPointerEnter={(ev) => setHover({ kind: 'bag', item: it, rect: ev.currentTarget.getBoundingClientRect() })}
+          onPointerLeave={() => setHover(null)}
         >
           <Ico name={(it.id && icons[it.id]) || FALLBACK_ICON} px={40} />
           {it.count > 1 ? <span className="n">{it.count}</span> : null}
+          {it.auctionGain ? <i className="coin gold sell-mark" aria-hidden="true" /> : null}
         </button>
       );
     };
-    body = items.length ? (
+    body = shownGroups.length ? (
       <>
-        {!query && counts ? (
+        {filter === 'auction' ? (
+          <p className="sell-note">
+            {t('inv.sellNoteBefore')} <Coins copper={toAuction.reduce((sum, it) => sum + (it.auctionGain ?? 0), 0)} /> {t('inv.sellNoteAfter')}
+          </p>
+        ) : null}
+        {whole && counts ? (
           <div className="bag-meter">
             <div className="bm-top">
               <span>{t('panel.bagUsed')}</span>
@@ -432,9 +451,9 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
         {!details.items.some((it) => it.type || it.classId != null) ? (
           <p className="panel-note">{t('panel.groupNeedsAddon')}</p>
         ) : null}
-        {groupItems(t, items).map((g) => (
+        {shownGroups.map((g) => (
           <div key={g.key}>
-            <div className="grp static">
+            <div className="grp static bag-grp">
               {g.title}
               <span className="gc">{g.items.length}</span>
             </div>
@@ -443,7 +462,7 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
         ))}
         {free ? (
           <div>
-            <div className="grp static">
+            <div className="grp static bag-grp">
               {t('panel.freeSlots')}
               <span className="gc">{free}</span>
             </div>
@@ -458,11 +477,16 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
     ) : query ? (
       noMatches
     ) : null;
-  } else if (shown === 'equipment' && details) {
+  } else if (shown === 'equipment' && details && game) {
     headCount = String(details.equipment.length);
-    const equipment = details.equipment.filter((e) => matches([e.name, e.slot]));
-    body = equipment.length
-      ? equipment.map((e) => {
+    // La hoja de personaje necesita la ranura de cada pieza (addon 0.1.5); con uno anterior, la lista de siempre.
+    const hasSlots = !details.equipment.length || details.equipment.some((e) => e.slotKey);
+    body = hasSlots ? (
+      <Doll game={game} icons={icons} attachedKeys={attachedKeys} slotProps={pick} onHover={setHover} />
+    ) : (
+      <>
+        <p className="panel-note">{t('inv.noGearData')}</p>
+        {details.equipment.map((e) => {
           const a = equipmentAttachment(t, e, e.id ? icons[e.id] : null);
           const attached = attachedKeys.has(a.key);
           return (
@@ -479,10 +503,9 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
               <span className="eq-name">{e.name}</span>
             </button>
           );
-        })
-      : query
-        ? noMatches
-        : null;
+        })}
+      </>
+    );
   } else if (shown === 'professions') {
     const profs = (game?.professions ?? []).filter((p) => matches([p.name]));
     headCount = String(game?.professions?.length ?? 0);
@@ -518,8 +541,6 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
       <div className="no-res">{t('panel.noProfessions')}</div>
     );
   }
-
-  const showWide = wide && (shown === 'items' || shown === 'equipment') && Boolean(details);
 
   const menuItems = (m: MenuState): MenuItem[] => {
     const attached = attachedKeys.has(m.attachment.key);
@@ -558,7 +579,7 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
 
   return (
     <>
-      <aside className={`panel ${open ? 'open' : ''} ${showWide ? 'wide' : ''}`} aria-label={shown ? t(`panel.${shown}` as TKey) : undefined} aria-hidden={!open}>
+      <aside className={`panel ${open ? 'open' : ''}`} aria-label={shown ? t(`panel.${shown}` as TKey) : undefined} aria-hidden={!open}>
         {open ? (
           <div
             className="splitter"
@@ -570,19 +591,7 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
             onDoubleClick={onResizeReset}
           />
         ) : null}
-        {showWide && game ? (
-          <div className="panel-inner wide-inner">
-            <InventoryView
-              game={game}
-              attachedKeys={attachedKeys}
-              onAttach={onAttach}
-              onAttachNewChat={onAttachNewChat}
-              onAsk={onAsk}
-              onExit={() => onWide(false)}
-              onClose={() => onToggle('')}
-            />
-          </div>
-        ) : shown ? (
+        {shown ? (
           <div className="panel-inner">
             {/* Solo en el tema «Juego»: el icono del panel en el hueco redondo del marco */}
             <span className="p-crest" aria-hidden>
@@ -593,11 +602,6 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
                 {t(`panel.${shown}` as TKey)}
                 {headCount ? <span className="pc">{headCount}</span> : null}
               </h2>
-              {(shown === 'items' || shown === 'equipment') && details ? (
-                <button type="button" className="ib wide-btn" onClick={() => onWide(true)} aria-label={t('inv.open')} data-tip={t('inv.openTip')}>
-                  <Icon name="expand" />
-                </button>
-              ) : null}
               <button type="button" className="ib close-btn" onClick={() => onToggle('')} aria-label={t('panel.close')} data-tip={t('common.close')}>
                 <Icon name="x" />
               </button>
@@ -609,7 +613,7 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
                   <input
                     type="search"
                     value={search}
-                    placeholder={t(SEARCH_PLACEHOLDER[shown])}
+                    placeholder={t(SEARCH_PLACEHOLDER[shown]!)}
                     spellCheck={false}
                     onChange={(e) => setSearch(e.target.value)}
                     onKeyDown={(e) => {
@@ -638,7 +642,36 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
                 ) : null}
               </div>
             ) : null}
-            <div className="p-body" key={`${shown}-${questRoutes}`}>
+            {/* Objetos: los filtros, debajo del buscador (la rueda del ratón los pasa de lado) */}
+            {shown === 'items' && bagChips.length > 1 ? (
+              <div
+                className="chips bag-filters"
+                role="radiogroup"
+                aria-label={t('panel.bagFilters')}
+                onWheel={(e) => {
+                  if (e.deltaY) e.currentTarget.scrollLeft += e.deltaY;
+                }}
+              >
+                {bagChips.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={activeBagFilter === f.id}
+                    className={`chip ${activeBagFilter === f.id ? 'on' : ''}`}
+                    onClick={() => setBagFilter(f.id)}
+                  >
+                    {f.label}
+                    <span className="chip-n">{f.n}</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <div
+              className="p-body"
+              key={`${shown}-${questRoutes}`}
+              onScroll={() => setHover(null)}
+            >
               {loading ? (
                 <>
                   <div className="sk s" />
@@ -678,6 +711,9 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
       {menu ? (
         <ContextMenu x={menu.x} y={menu.y} title={menu.attachment.label} onClose={() => setMenu(null)} items={menuItems(menu)} />
       ) : null}
+
+      {/* Tooltip del juego del objeto bajo el ratón (fuera del panel: sus animaciones moverían la referencia) */}
+      {hover && open && (shown === 'items' || shown === 'equipment') ? <ItemCard hover={hover} labels={game?.stats?.labels ?? {}} /> : null}
     </>
   );
 }

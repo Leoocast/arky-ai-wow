@@ -47,7 +47,6 @@ contextBridge.exposeInMainWorld('arky', {
   getImage: (id) => ipcRenderer.invoke('image:get', id),
   getItemIcons: (ids) => ipcRenderer.invoke('icons:items', ids),
   getItemTooltip: (id, lang) => ipcRenderer.invoke('items:tooltip', id, lang),
-  setWide: (on) => ipcRenderer.invoke('overlay:wide', on),
   setRightPanel: (panel) => ipcRenderer.invoke('overlay:rightPanel', panel),
   onStatus: (cb) => subscribe('chat:status', cb),
   videoMinimize: (v) => ipcRenderer.invoke('video:minimize', v),
