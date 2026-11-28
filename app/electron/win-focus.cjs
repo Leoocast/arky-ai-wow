@@ -12,7 +12,10 @@ function load() {
   try {
     const koffi = require('koffi');
     const user32 = koffi.load('user32.dll');
+    const RECT = koffi.struct('ARKY_RECT', { left: 'long', top: 'long', right: 'long', bottom: 'long' });
     api = {
+      GetWindowRect: user32.func('bool __stdcall GetWindowRect(intptr_t hWnd, _Out_ ARKY_RECT *lpRect)'),
+      IsWindowVisible: user32.func('bool __stdcall IsWindowVisible(intptr_t hWnd)'),
       GetForegroundWindow: user32.func('intptr_t __stdcall GetForegroundWindow()'),
       SetForegroundWindow: user32.func('bool __stdcall SetForegroundWindow(intptr_t hWnd)'),
       IsWindow: user32.func('bool __stdcall IsWindow(intptr_t hWnd)'),
@@ -112,6 +115,24 @@ function isWowInFront() {
   }
 }
 
+/**
+ * Rectángulo de la ventana de WoW en píxeles físicos de la pantalla ({ x, y, width, height }), o null si
+ * el juego no está abierto, está minimizado o no se puede saber.
+ */
+function wowWindowRect() {
+  const u = load();
+  if (!u) return null;
+  try {
+    const wow = findWow(u);
+    if (!wow || u.IsIconic(wow) || !u.IsWindowVisible(wow)) return null;
+    const r = {};
+    if (!u.GetWindowRect(wow, r)) return null;
+    return { x: r.left, y: r.top, width: r.right - r.left, height: r.bottom - r.top };
+  } catch {
+    return null;
+  }
+}
+
 /** Para diagnosticar: ventana de WoW encontrada y la que está delante, con su clase y título. */
 function describeWindows() {
   const u = load();
@@ -127,4 +148,4 @@ function describeWindows() {
   };
 }
 
-module.exports = { createFocusKeeper, hwndOf, isWowInFront, describeWindows };
+module.exports = { createFocusKeeper, hwndOf, isWowInFront, wowWindowRect, describeWindows };

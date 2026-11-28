@@ -24,7 +24,7 @@ const openai = require('./openai.cjs');
 const { checkYoutubeLinks } = require('./video-check.cjs');
 const { createChatGPTAuth } = require('./chatgpt-auth.cjs');
 const wow = require('./wow-context.cjs');
-const { createFocusKeeper } = require('./win-focus.cjs');
+const { createFocusKeeper, wowWindowRect } = require('./win-focus.cjs');
 const { createBubble } = require('./bubble.cjs');
 const { createVideoMini } = require('./video-mini.cjs');
 const { createItemIconCache } = require('./item-icons.cjs');
@@ -471,6 +471,42 @@ function boundsFillScreen(b) {
   return b.width >= w.width - 16 && b.height >= w.height - 16;
 }
 
+// ¿Está Arky AI encima de WoW a pantalla completa (en esta misma pantalla)? Entonces el juego tapa la barra
+// de tareas, y maximizar normal (que la respeta) dejaría abajo una franja del juego sin cubrir.
+function overFullscreenGame() {
+  if (!win) return false;
+  const phys = wowWindowRect();
+  if (!phys) return false;
+  const r = screen.screenToDipRect(null, phys);
+  const { bounds: d } = screen.getDisplayMatching(win.getBounds());
+  const slack = 2;
+  return (
+    r.x <= d.x + slack &&
+    r.y <= d.y + slack &&
+    r.x + r.width >= d.x + d.width - slack &&
+    r.y + r.height >= d.y + d.height - slack
+  );
+}
+
+// Maximizada: normal (hasta la barra de tareas) o a pantalla entera (encima del juego).
+const isFilled = () => Boolean(win && !win.isDestroyed() && (win.isMaximized() || win.isFullScreen()));
+
+function toggleMaximize() {
+  if (!win) return false;
+  if (win.isFullScreen()) win.setFullScreen(false);
+  else if (win.isMaximized()) win.unmaximize();
+  else if (overFullscreenGame()) win.setFullScreen(true);
+  else win.maximize();
+  return isFilled();
+}
+
+// Volver al tamaño de antes de maximizar, sea cual sea la forma de maximizar.
+function restoreSize() {
+  if (!win || win.isDestroyed()) return;
+  if (win.isFullScreen()) win.setFullScreen(false);
+  else if (win.isMaximized()) win.unmaximize();
+}
+
 function createWindow() {
   const saved = settings.bounds;
   const bounds = boundsAreVisible(saved) && !boundsFillScreen(saved) ? saved : defaultBounds();
@@ -528,9 +564,19 @@ function createWindow() {
   win.on('resize', rememberBounds);
   // El botón de maximizar/hacer más pequeña sigue el estado real (también al arrastrar la barra o al
   // hacer doble clic en ella).
-  const sendMaximized = () => win.webContents.send('overlay:maximized', win.isMaximized());
-  win.on('maximize', sendMaximized);
+  const sendMaximized = () => win.webContents.send('overlay:maximized', isFilled());
+  // Doble clic en la barra o arrastrarla arriba maximiza a lo Windows; encima del juego, a pantalla entera
+  // (se deshace antes el maximizado para que "Hacer más pequeña" vuelva directa al tamaño de antes).
+  win.on('maximize', () => {
+    if (!win.isFullScreen() && overFullscreenGame()) {
+      win.unmaximize();
+      win.setFullScreen(true);
+    }
+    sendMaximized();
+  });
   win.on('unmaximize', sendMaximized);
+  win.on('enter-full-screen', sendMaximized);
+  win.on('leave-full-screen', sendMaximized);
 
   win.on('focus', () => win.setOpacity(focusedOpacity()));
   win.on('blur', () => {
@@ -1178,19 +1224,14 @@ function registerIpc() {
   ipcMain.on('chat:abort', (_e, requestId) => activeRequests.get(requestId)?.abort());
   ipcMain.on('overlay:hide', hideOverlay);
   // Botón de la barra: maximizar o volver al tamaño de antes (como al arrastrar la ventana maximizada).
-  ipcMain.handle('overlay:isMaximized', () => Boolean(win?.isMaximized()));
-  ipcMain.handle('overlay:toggleMaximize', () => {
-    if (!win) return false;
-    if (win.isMaximized()) win.unmaximize();
-    else win.maximize();
-    return win.isMaximized();
-  });
+  ipcMain.handle('overlay:isMaximized', () => isFilled());
+  ipcMain.handle('overlay:toggleMaximize', () => toggleMaximize());
   // Enlace que hay que usar con Arky AI a la vista (p. ej. "Conseguir clave": copiar la clave y pegarla
   // aquí). Arky AI sigue encima, así que si está maximizado se achica para que se vea el navegador.
   // Solo si el enlace llegó a abrirse (no si el jugador canceló la pregunta).
   ipcMain.handle('link:openBeside', async (_e, url) => {
     const opened = await links.open(String(url || ''));
-    if (opened && win && !win.isDestroyed() && win.isMaximized()) win.unmaximize();
+    if (opened) restoreSize();
     return opened;
   });
   ipcMain.handle('overlay:sidebar', (_e, open) => setSidebar(Boolean(open)));
