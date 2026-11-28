@@ -11,9 +11,9 @@
 
 <p align="center">
   <a href="https://github.com/Leoocast/arky-ai-wow/releases/latest"><b>Download for Windows</b></a>
-  ·
+  &emsp;
   <a href="https://leoocast.github.io/arky-ai-wow/">Website</a>
-  ·
+  &emsp;
   <a href="README.es.md">Español</a>
 </p>
 
@@ -26,15 +26,18 @@
 
 ## What it does
 
-- **Chat on top of the game.** <kbd>Alt</kbd>+<kbd>Q</kbd> opens and closes it, <kbd>Esc</kbd> hides it. Keep as many chats as you like and rename them.
-- **Knows your character.** Level, zone and coordinates, quests and their progress, professions, gear, bags, talents and reputations, through a small read-only addon.
+- **Chat on top of the game.** <kbd>Alt</kbd>+<kbd>Q</kbd> opens and closes it, <kbd>Esc</kbd> hides it, <kbd>Ctrl</kbd>+<kbd>N</kbd> starts a new chat. Keep as many chats as you like and rename them. Over WoW in fullscreen, maximizing covers the taskbar too.
+- **Knows your character.** Level, zone and coordinates, quests and their progress, professions, gear, bags, talents and reputations, through a small read-only addon. Items, quests, NPCs and places from your game are colored in answers like in WoW's chat.
+- **Journal.** What you did each day: distance on foot, mounted, flying, swimming and as a ghost; the places you visited in order (marking the ones you'd never set foot in); flights, dungeons, where you slept, quests, mobs, deaths, gold, items and fish. Pick any day on the calendar, and ask Arky things like "what did I do on Tuesday?". With the [OpenMap](https://github.com/openmap-world/openmap) addon installed, "Where you went" also shows on the world map, with the path you took, the mobs you killed and where you died (and your PvP fights, if you use Spy).
 - **Quest log with answers.** See what's left on each quest and where to turn it in. Click a quest to attach it to the chat; right-click to ask in a new chat or copy the turn-in `/way`. Turn-in locations come from the QuestieDB addon, if you have it installed.
-- **Bags and gear.** An inventory view with item level, stats and Wowhead tooltips.
-- **Screenshots and images.** Capture the WoW window in one click, paste with <kbd>Ctrl</kbd>+<kbd>V</kbd> or drag an image in.
-- **YouTube guides.** Videos from answers play right in the chat, or in a small floating player over the game while you keep playing.
+- **Bags and gear.** Your character sheet with average item level and stats, and your bags grouped by type with filters (equippable, worth selling at the auction house, or one type). Hover an item for its Wowhead tooltip.
+- **Auction house prices.** With the Auctionator addon, tooltips show what each item sells for at the auction house and at a vendor, a gold coin marks what's worth much more at the auction house, and the AI knows the prices when you ask what to sell.
+- **Screenshots and images.** Capture the WoW window in one click, paste with <kbd>Ctrl</kbd>+<kbd>V</kbd> or drag an image in. Images from WoW sites (Wowhead, Warcraft Wiki, Blizzard…) in answers show right in the chat and open bigger with a click.
+- **YouTube guides.** Videos from answers play right in the chat, or in a small floating player over the game while you keep playing. The player has its own controls (pause, seek and volume) and you move it by dragging the video.
 - **Web search** for patches, new quests and items the AI doesn't know yet.
 - **Memory across chats.** Say "remember that…" or "forget that…", or manage it in Settings → Memory.
-- **Floating companion.** Arky floats over the game: one click opens the chat, and it lets you know when an answer arrived while the chat was hidden.
+- **Themes.** Modern (the default) and Classic, made after WoW's own menus, or the original dark blue. Pick one in Settings → Appearance, along with how Arky looks: the original, dressed in a theme, just a button, or hidden.
+- **Floating button.** Arky floats over the game: one click opens the chat, and it lets you know when an answer arrived while the chat was hidden. Show it only over the game, always, or not at all (Settings → General).
 - **English and Spanish.** The interface follows your WoW client's language. The AI answers in whatever language you write in.
 
 ## Requirements
@@ -46,10 +49,18 @@
   - a free **Groq** account, or
   - an **OpenAI API key**.
 - WoW set to **Windowed (Fullscreen)** so the chat can show on top of the game (Options → Graphics → Display Mode).
+- Optional addons. Arky AI works without them, but each one adds something:
+  - **QuestieDB** (comes with Questie): who each quest is turned in to and where.
+  - **Auctionator**: auction house prices.
+  - **Shortest Path Forever** or **TomTom**: the arrow when you paste a `/way`.
+  - **[OpenMap](https://github.com/openmap-world/openmap)**: the world map in the Journal.
+  - **Spy**: your PvP fights in the Journal.
+
+  Settings → Game and addon checks the first three and links to the ones you're missing.
 
 ## Install
 
-1. Download `Arky-AI-Setup-1.0.0-beta.1.exe` from [the latest release](https://github.com/Leoocast/arky-ai-wow/releases/latest) and run it. It installs for your Windows user only (no admin rights needed) and opens Arky AI when it's done.
+1. Download `Arky-AI-Setup-1.0.0-beta.7.exe` from [the latest release](https://github.com/Leoocast/arky-ai-wow/releases/latest) and run it. It installs for your Windows user only (no admin rights needed) and opens Arky AI when it's done.
 
    > The installer isn't code-signed yet, so Windows SmartScreen may show "Windows protected your PC". Click **More info → Run anyway**.
 
@@ -62,10 +73,11 @@
 
 ## Using it
 
-- <kbd>Alt</kbd>+<kbd>Q</kbd> opens and closes Arky AI from anywhere, even with the game in front. You can change the shortcut in Settings → Window.
+- <kbd>Alt</kbd>+<kbd>Q</kbd> opens and closes Arky AI from anywhere, even with the game in front. You can change the shortcut in Settings → General.
 - Arky AI lives in the system tray, next to the clock. To quit completely, right-click the tray icon → **Quit**.
-- It starts with Windows by default, quietly in the tray. Turn that off in Settings → Window.
-- You can run the welcome again from Settings → Window.
+- It starts with Windows by default, quietly in the tray. Turn that off in Settings → General.
+- Settings opens on a menu: Your AI, Memory, Game and addon, Appearance and General, each with a summary of how it's set up. <kbd>Esc</kbd> goes back to the menu.
+- You can run the welcome again from Settings → General.
 
 ### In-game commands
 
@@ -84,22 +96,24 @@ When a new version of the app ships a newer addon, the addon updates itself: jus
 |---|---|---|
 | **ChatGPT** (default) | Included in your ChatGPT Go, Plus, Pro or Business plan | Uses OpenAI's official [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source) for local apps, which is still in preview. Arky AI shares your ChatGPT usage limits; you can see its usage and set a cap at chatgpt.com → Settings → Usage. It can't see your ChatGPT conversations or memory. |
 | **Groq** | Free plan with per-minute and daily limits, or a paid plan with the same key | Very fast. Create a key at [console.groq.com](https://console.groq.com/keys). |
-| **OpenAI API key** | Billed separately at platform.openai.com | Settings → Advanced. |
+| **OpenAI API key** | Billed separately at platform.openai.com | Settings → Your AI → Advanced. |
 
 ## Privacy and account safety
 
 - **Safe for your WoW account.** Arky AI never touches the game client: it doesn't read its memory, send keystrokes or move your character. It's just a window on top of the game, like Discord's overlay.
-- **The addon only reads.** It writes your character's data to WoW's own SavedVariables file (`WTF\Account\<account>\SavedVariables\ArkyAI.lua`) when you `/reload`, log out or quit. It doesn't automate anything or connect to the internet.
+- **The addon only reads.** It writes your character's data to WoW's own SavedVariables file (`WTF\Account\<account>\SavedVariables\ArkyAI.lua`) when you `/reload`, log out or quit, including the Journal of your last 120 days. It doesn't automate anything or connect to the internet.
+- **The Journal map is read from your PC.** Arky AI reads OpenMap's map from your `Interface\AddOns\OpenMap` folder, and the minimap and city maps from the game's own data files, without changing anything. None of that art ships with the installer: it's Blizzard's.
 - **The AI only gets what each question needs.** Character, location, quests and professions always; bags, gear, talents or reputations only when you ask about them. You can turn game data off in Settings.
 - **Your data stays on your PC.** Chats, memory, settings and images live in `%APPDATA%\Arky AI`. Your ChatGPT session and API keys are stored encrypted with Windows DPAPI. *Sign out* in Settings revokes the ChatGPT session.
-- **No telemetry.** Arky AI only talks to the AI provider you chose (OpenAI or Groq), to Wowhead and Blizzard's icon CDN for item icons and tooltips, and to YouTube for videos.
+- **No telemetry.** Arky AI only talks to the AI provider you chose (OpenAI or Groq), to Wowhead and Blizzard's icon CDN for item icons and tooltips, to YouTube for videos, and to the WoW sites whose images appear in an answer.
 
 ## Troubleshooting
 
 - **The chat doesn't show over the game.** Set WoW to *Windowed (Fullscreen)*. In exclusive fullscreen, Windows doesn't let other windows draw on top.
 - **Arky AI doesn't see my character.** Check that *Arky AI* is enabled in the AddOns list at character select, then type `/arky sync`. Right after installing the addon for the first time, restart WoW.
 - **Some quests are missing.** Expand the collapsed categories in your quest log so the addon can read them.
-- **<kbd>Alt</kbd>+<kbd>Q</kbd> does nothing.** Another app may be using it. Pick a different shortcut in Settings → Window.
+- **The Journal has no map.** Install the [OpenMap](https://github.com/openmap-world/openmap) addon.
+- **<kbd>Alt</kbd>+<kbd>Q</kbd> does nothing.** Another app may be using it. Pick a different shortcut in Settings → General.
 
 ## Development
 
@@ -117,7 +131,7 @@ You need Node.js 22 or newer. If npm asks you to approve install scripts, approv
 |---|---|
 | `npm run dev` | Interface with hot reload, plus Electron |
 | `npm start` | Builds the interface and opens the app |
-| `npm test` | Tests sign-in, the AI clients, the addon (on a simulated WoW API with [fengari](https://github.com/fengari-lua/fengari)), memory, links and translations |
+| `npm test` | Tests sign-in, the AI clients, the addon (on a simulated WoW API with [fengari](https://github.com/fengari-lua/fengari)), the Journal map, memory, links and translations |
 | `npm run typecheck` | Checks TypeScript types |
 | `npm run dist` | Builds the installer in `app/release/` |
 
@@ -133,7 +147,11 @@ app/electron/        Main process: overlay window, global shortcut, tray, settin
   wow-context.cjs    Finds and watches the addon's data file and turns it into text for the AI.
   lua-sv.cjs         SavedVariables reader (data only, never runs code).
   item-icons.cjs     Item icons and tooltips from Wowhead, cached on disk.
-app/src/             React interface. Welcome.tsx is the first-run welcome.
+  auction.cjs        Auction house prices from Auctionator.
+  openmap.cjs        The Journal's world map: OpenMap's tiles, served with arkymap://.
+  casc.cjs           Reads the minimap and city maps from the game's local data files.
+app/src/             React interface. Welcome.tsx is the first-run welcome, Huellas.tsx the Journal.
+app/src/skins/       The Modern and Classic themes.
 app/i18n/            Interface text in English and Spanish.
 app/scripts/         Tests.
 docs/                The website, published with GitHub Pages.
