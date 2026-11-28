@@ -459,6 +459,19 @@ export default function App() {
     setStore((s) => ({ conversations: [c, ...s.conversations], activeId: c.id }));
   };
 
+  // Ctrl+N: chat nuevo (como el botón +), desde cualquier sitio de la app.
+  const newChatRef = useRef(newChat);
+  newChatRef.current = newChat;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'n') return;
+      e.preventDefault();
+      newChatRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const selectChat = (id: string) => {
     setStore((s) => ({ ...s, activeId: id }));
     setView('chat');

@@ -28,7 +28,7 @@
   "titlebar": {
     "showChats": "Mostrar chats",
     "hideChats": "Ocultar chats",
-    "newChat": "Nuevo chat",
+    "newChat": "Nuevo chat (Ctrl+N)",
     "settings": "Ajustes",
     "hide": "Ocultar (Esc)",
     "minimize": "Minimizar",
