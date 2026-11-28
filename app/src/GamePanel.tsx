@@ -701,7 +701,9 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
           >
             <Ico name={p.icon} px={32} alt={t(`panel.${p.id}` as TKey)} />
             {railCount[p.id] ? (
-              <span className={`count ${p.id === 'items' && bagsAlmostFull ? 'warn' : ''}`}>{railCount[p.id]}</span>
+              <span className={`count ${p.id === 'items' && bagsAlmostFull ? 'warn' : ''}`}>
+                <span>{railCount[p.id]}</span>
+              </span>
             ) : null}
             <span className="rlabel">{t(`panel.${p.id}` as TKey)}</span>
           </button>

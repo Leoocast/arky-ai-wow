@@ -295,7 +295,7 @@ kbd {
   padding: 0 10px 0 8px;
   margin-right: 2px;
   border: 0;
-  border-radius: 999px;
+  border-radius: 7px;
   background: var(--ok-bg);
   color: var(--ok);
   font-size: 12px;
@@ -371,11 +371,35 @@ kbd {
 /* ---------- Cabecera del personaje ---------- */
 
 .char {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
+  column-gap: 12px;
   padding: 12px 16px 10px;
   flex: none;
+}
+
+/* Retrato a la izquierda (centrado con el nombre y la barra); el nombre y las etiquetas en medio;
+   «hace X min» arriba a la derecha; la experiencia debajo, desde el nombre hasta el borde derecho. */
+.char > .portrait {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+
+.char > .char-info {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.char > .refresh {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+.char > .xp {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  margin-top: 7px;
 }
 
 .portrait {
@@ -415,19 +439,20 @@ kbd {
   color: var(--cls);
 }
 
+/* Badges: cuadrados redondeados, nunca redondos */
 .cls-badge {
   position: absolute;
   right: -8px;
   bottom: -8px;
   display: grid;
-  border-radius: 50%;
+  border-radius: 6px;
   border: 2px solid var(--cls);
   background: var(--bg);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
 }
 
 .cls-badge .ico {
-  --ico-radius: 50%;
+  --ico-radius: 4px;
 }
 
 .char-info {
@@ -560,27 +585,20 @@ kbd {
 }
 
 .xp {
-  position: relative;
-  height: 4px;
-  border-radius: 4px;
-  background: var(--surface-2);
-  overflow: hidden;
-  max-width: 360px;
   cursor: help;
 }
 
 .xp-rest {
   position: absolute;
   inset: 0 auto 0 0;
+  border-radius: 5px;
   background: rgba(135, 136, 238, 0.35);
+  transform-origin: left;
+  animation: grow 1s 0.1s var(--out) both;
 }
 
 .xp-fill {
-  position: absolute;
-  inset: 0 auto 0 0;
-  border-radius: 4px;
   background: linear-gradient(90deg, #7a5cff, #a98bff);
-  box-shadow: 0 0 10px rgba(169, 139, 255, 0.6);
 }
 
 @keyframes grow {
@@ -2088,15 +2106,24 @@ li > .way {
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  border-radius: 9px;
+  border-radius: 5px;
   display: grid;
   place-items: center;
   font-size: 10.5px;
   font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
   background: var(--accent-strong);
   color: #fff;
   box-shadow: 0 0 0 2px var(--bg);
   animation: bump 0.5s var(--spring);
+}
+
+/* El número, recortado a la altura de las cifras para que quede centrado de verdad (la fuente lo deja un poco alto) */
+.count > span,
+.h-newbadge > span {
+  display: block;
+  text-box: trim-both cap alphabetic;
 }
 
 .count.warn {
@@ -2592,7 +2619,7 @@ li > .way {
 .stop-n {
   width: 24px;
   height: 24px;
-  border-radius: 50%;
+  border-radius: 6px;
   display: grid;
   place-items: center;
   font-size: 11px;
@@ -2877,7 +2904,12 @@ li > .way {
   color: var(--muted);
 }
 
-.pbar {
+/* Barras de progreso (profesiones, experiencia y el Diario): el mismo hueco, el relleno que crece al
+   aparecer y un brillo que lo recorre de vez en cuando. El brillo va recortado al relleno: si no, al
+   acabar cada pasada se quedaba quieto sobre la parte vacía de la barra (la mancha blanca). */
+.pbar,
+.xp,
+.h-bar {
   position: relative;
   height: 7px;
   border-radius: 5px;
@@ -2885,18 +2917,26 @@ li > .way {
   overflow: hidden;
 }
 
-.pbar i {
+.pbar i,
+.xp-fill,
+.h-bar-fill {
   position: absolute;
   inset: 0 auto 0 0;
-  width: var(--p);
   border-radius: 5px;
-  background: linear-gradient(90deg, #4c7bf0, #7ea6ff);
+  overflow: hidden;
   transform-origin: left;
   animation: grow 1s var(--out) both;
+}
+
+.pbar i {
+  width: var(--p);
+  background: linear-gradient(90deg, #4c7bf0, #7ea6ff);
   animation-delay: calc(150ms + var(--d) * 80ms);
 }
 
-.pbar i::after {
+.pbar i::after,
+.xp-fill::after,
+.h-bar-fill::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -3362,6 +3402,32 @@ li > .way {
 .wtt .moneycopper::after,
 .coin.copper {
   background: radial-gradient(circle at 35% 30%, #ffd3b0, #c0703a 60%, #6a3410);
+}
+
+/* Con las texturas del juego en este PC (ver electron/game-textures.cjs), las monedas son las del juego en
+   todos los temas; sin ellas se quedan las dibujadas de arriba. */
+[data-gametex] .coin,
+[data-gametex] .wtt .moneygold::after,
+[data-gametex] .wtt .moneysilver::after,
+[data-gametex] .wtt .moneycopper::after {
+  border-radius: 0;
+  box-shadow: none;
+  background: center / contain no-repeat;
+}
+
+[data-gametex] .coin.gold,
+[data-gametex] .wtt .moneygold::after {
+  background-image: url('arkytex://t/coin-gold.png');
+}
+
+[data-gametex] .coin.silver,
+[data-gametex] .wtt .moneysilver::after {
+  background-image: url('arkytex://t/coin-silver.png');
+}
+
+[data-gametex] .coin.copper,
+[data-gametex] .wtt .moneycopper::after {
+  background-image: url('arkytex://t/coin-copper.png');
 }
 
 /* ---------- Cajón de chats ---------- */

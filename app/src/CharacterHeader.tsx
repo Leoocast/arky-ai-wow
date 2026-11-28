@@ -143,26 +143,6 @@ export default function CharacterHeader({ ctx, onOpenSettings, onRefresh }: Prop
           </div>
         ) : null}
 
-        {xpMax ? (
-          <div
-            className="xp"
-            role="progressbar"
-            aria-label={t('header.xp', { cur: num(xp), max: num(xpMax), pct })}
-            aria-valuenow={pct}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            data-tip={[
-              t('header.xp', { cur: num(xp), max: num(xpMax), pct }),
-              rested ? t('header.xpRested', { rested: num(rested) }) : '',
-            ]
-              .filter(Boolean)
-              .join('\n')}
-          >
-            {rested ? <div className="xp-rest" style={{ width: `${restPct}%` }} /> : null}
-            <div className="xp-fill" style={{ width: `${pct}%` }} />
-          </div>
-        ) : null}
-
         {ctx?.useGameContext && !game ? (
           <div className="badges">
             <button type="button" className="b warn as-btn" onClick={onOpenSettings}>
@@ -171,6 +151,27 @@ export default function CharacterHeader({ ctx, onOpenSettings, onRefresh }: Prop
           </div>
         ) : null}
       </div>
+
+      {/* Experiencia: debajo de todo, desde el nombre hasta el borde derecho (también bajo «hace X min») */}
+      {xpMax ? (
+        <div
+          className="xp"
+          role="progressbar"
+          aria-label={t('header.xp', { cur: num(xp), max: num(xpMax), pct })}
+          aria-valuenow={pct}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          data-tip={[
+            t('header.xp', { cur: num(xp), max: num(xpMax), pct }),
+            rested ? t('header.xpRested', { rested: num(rested) }) : '',
+          ]
+            .filter(Boolean)
+            .join('\n')}
+        >
+          {rested ? <div className="xp-rest" style={{ width: `${restPct}%` }} /> : null}
+          <div className="xp-fill" style={{ width: `${pct}%` }} />
+        </div>
+      ) : null}
 
       {game ? (
         <button

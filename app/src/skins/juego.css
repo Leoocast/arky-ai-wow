@@ -227,11 +227,17 @@
 
 /* Retrato de 50 px; en la textura, el hueco del retrato mide 64 px: escala 0,78125.
    Se recorta la zona del aro (x 36–108, y 8–84 de los 232×100 del marco). */
+/* Aquí el retrato sí es redondo: va dentro del aro del marco del jugador (la textura del juego) */
 [data-skin='juego'] .portrait {
+  border-radius: 50%;
   border-color: transparent;
   background: #000;
   box-shadow: none;
   overflow: visible;
+}
+
+[data-skin='juego'] .portrait > .ico {
+  --ico-radius: 50%;
 }
 
 [data-skin='juego'] .portrait:hover {
@@ -741,25 +747,7 @@
   background-blend-mode: multiply;
 }
 
-/* ---------- Monedas, casillas, deslizador ---------- */
-
-[data-skin='juego'] .coin {
-  border-radius: 0;
-  box-shadow: none;
-  background: center / contain no-repeat;
-}
-
-[data-skin='juego'] .coin.gold {
-  background-image: url('arkytex://t/coin-gold.png');
-}
-
-[data-skin='juego'] .coin.silver {
-  background-image: url('arkytex://t/coin-silver.png');
-}
-
-[data-skin='juego'] .coin.copper {
-  background-image: url('arkytex://t/coin-copper.png');
-}
+/* ---------- Casillas, deslizador (las monedas del juego van en todos los temas: styles.css) ---------- */
 
 /* Los interruptores de Ajustes, como la casilla del juego (mismo hueco) */
 [data-skin='juego'] .switch {

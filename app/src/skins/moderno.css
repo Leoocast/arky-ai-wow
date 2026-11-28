@@ -26,7 +26,8 @@
   --field-ring: #6b5a34;
   --x-ring: #b48b3a;
   --frame-band: #2a241d;
-  --sep: #8a6d2f;
+  /* La línea entre columnas (y bajo la barra superior): gris tenue, que no compita con el filo dorado */
+  --sep: #38352f;
   --chip-ring: #3a3226;
   --card-hi: #1a1712;
   --card-lo: #0d0c0a;
