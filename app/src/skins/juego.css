@@ -742,6 +742,12 @@
   background-blend-mode: multiply;
 }
 
+[data-skin='juego'] .h-bar i {
+  background-image: url('arkytex://t/statusbar.png');
+  background-size: 100% 100%;
+  background-blend-mode: multiply;
+}
+
 [data-skin='juego'] .bm-bar i {
   background: url('arkytex://t/statusbar.png') 0 0 / 100% 100%, linear-gradient(90deg, #00ff00, #ffd100);
   background-blend-mode: multiply;

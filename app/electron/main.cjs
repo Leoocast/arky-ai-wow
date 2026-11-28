@@ -30,6 +30,7 @@ const { createVideoMini } = require('./video-mini.cjs');
 const { createItemIconCache } = require('./item-icons.cjs');
 const { createIconStore, iconProtocolHandler } = require('./icon-store.cjs');
 const { createGameTextures } = require('./game-textures.cjs');
+const { createOpenMap } = require('./openmap.cjs');
 const { createImageStore } = require('./images.cjs');
 const { createMemoryStore } = require('./memory.cjs');
 const { createLinkOpener, createDialogHost, cleanSites } = require('./external-links.cjs');
@@ -41,6 +42,8 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'arky-icon', privileges: { standard: true, secure: true, supportFetchAPI: true } },
   // Texturas y fuentes del juego para el tema «Juego» (ver game-textures.cjs); las fuentes van con CORS.
   { scheme: 'arkytex', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
+  // El mapa del mundo de OpenMap para el Diario, si el jugador lo tiene instalado (ver openmap.cjs).
+  { scheme: 'arkymap', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
 ]);
 
 const focusKeeper = createFocusKeeper();
@@ -57,6 +60,14 @@ const gameTextures = createGameTextures({
     path.join(app.getPath('userData'), 'wow-textures'),
     ...(isDev ? [path.join(__dirname, '..', '..', 'dev', 'mocks', 'wow-assets')] : []),
   ],
+});
+
+// El mapa de OpenMap: se lee de su carpeta en AddOns (no va en el instalador).
+const openMap = createOpenMap({
+  getWowPath: () => settings.wowPath,
+  // Dónde caen continentes y capitales (addon 1.0.4), para el minimapa del juego y los mapas de las capitales.
+  getMapFrame: () => (contextWatcher ? contextWatcher.summary().mapFrame || null : null),
+  cacheDir: path.join(app.getPath('userData'), 'game-files'),
 });
 
 const PLAN_BASE_URL = 'https://api.openai.com/v1';
@@ -78,7 +89,7 @@ const GROQ_IDS = GROQ_MODELS.map((m) => m.id);
 const MIN_WIDTH = 400;
 const RIGHT_PANEL_WIDTH = 344;
 const PUSH_MIN_WIDTH = 860;
-const RIGHT_PANELS = ['quests', 'items', 'equipment', 'professions'];
+const RIGHT_PANELS = ['huellas', 'quests', 'items', 'equipment', 'professions'];
 const MIN_HEIGHT = 420;
 // Ancho que añadía la antigua barra lateral de chats (para corregir ventanas guardadas con ella abierta).
 const OLD_SIDEBAR_WIDTH = 230;
@@ -100,8 +111,9 @@ const DEFAULT_SETTINGS = {
   hotkey: 'Alt+Q',
   hideOnBlur: false,
   sidebarOpen: false,
-  // Panel derecho abierto: '' (cerrado), 'quests', 'items', 'equipment' o 'professions'.
-  rightPanel: '',
+  // Panel derecho abierto: '' (cerrado), 'huellas' (el Diario: el que sale abierto la primera vez), 'quests',
+  // 'items', 'equipment' o 'professions'.
+  rightPanel: 'huellas',
   rightShift: 0,
   // Dejar que el modelo busque en internet lo que no sabe (contenido nuevo de WoW Forever).
   webSearch: true,
@@ -1141,6 +1153,7 @@ function registerIpc() {
   });
   ipcMain.handle('wow:running', () => wow.isWowRunning());
   ipcMain.handle('addons:check', () => wow.recommendedAddons(settings.wowPath));
+  ipcMain.handle('openmap:info', () => openMap.info());
 
   const imageResult = async (fn) => {
     try {
@@ -1261,6 +1274,7 @@ if (!app.requestSingleInstanceLock()) {
       iconProtocolHandler(createIconStore({ dir: path.join(app.getPath('userData'), 'icons') })),
     );
     protocol.handle('arkytex', gameTextures.handler);
+    protocol.handle('arkymap', openMap.handler);
     memory = createMemoryStore({ file: path.join(app.getPath('userData'), 'memory.json') });
     images = createImageStore({ dir: path.join(app.getPath('userData'), 'images') });
     images.prune(30);

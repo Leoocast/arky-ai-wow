@@ -158,7 +158,178 @@ function readContext(file) {
   // /reload), se trata como Auctionator sin precios.
   const saved = realm && db.auction && typeof db.auction === 'object' ? db.auction[realm] : null;
   const auction = realm ? auctionData.normalizeAuction(saved && typeof saved === 'object' ? saved : { items: [] }, realm) : null;
-  return { key, snap, auction };
+  // Huellas (addon 1.0.4): lo que hace cada día, por personaje.
+  const huellas = db.huellas && typeof db.huellas === 'object' ? db.huellas[key] || null : null;
+  // Dónde caen continentes y capitales en el mapa del mundo (addon 1.0.4): igual para todos los personajes.
+  const mapa = db.mapa && typeof db.mapa === 'object' ? db.mapa : null;
+  // Las peleas de Spy de este personaje, si lo tiene.
+  const who = snap.character && typeof snap.character.name === 'string' ? snap.character.name : '';
+  const spy = readSpyEncounters(spyFileFor(file, who));
+  return { key, snap, auction, huellas, mapa, spy };
+}
+
+/**
+ * ArkyDB.mapa (addon 1.0.4) listo para el mapa del Diario (electron/openmap.cjs y src/TrailMap.tsx):
+ * { world: [ancho, alto], continents: [{ cont, mapID, x0, y0, x1, y1, rect: [l, r, t, b] }],
+ *   cities: [{ mapID, rect, art: [ancho, alto], tile: [ancho, alto], files }],
+ *   zones: { [mapID]: [l, r, t, b] } (addon 1.0.4) } o null.
+ */
+function parseMapFrame(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const nums = (v, n) => {
+    const a = asList(v).slice(0, n).map(Number);
+    return a.length === n && a.every(Number.isFinite) ? a : null;
+  };
+  const world = nums(raw.mundo, 2);
+  if (!world || world[0] <= 0 || world[1] <= 0) return null;
+  const continents = [];
+  for (const v of asList(raw.continentes)) {
+    const a = nums(v, 10);
+    if (a && a[7] > a[6] && a[9] > a[8] && a[4] !== a[2] && a[5] !== a[3]) {
+      continents.push({ cont: a[0], mapID: a[1], x0: a[2], y0: a[3], x1: a[4], y1: a[5], rect: a.slice(6, 10) });
+    }
+  }
+  const cities = [];
+  for (const v of asList(raw.ciudades)) {
+    const list = asList(v);
+    const a = nums(list.slice(0, 9), 9);
+    const files = asList(list[9]).map(Number).filter((n) => Number.isInteger(n) && n >= 0);
+    if (a && a[2] > a[1] && a[4] > a[3] && a[5] > 0 && a[6] > 0 && a[7] > 0 && a[8] > 0 && files.length) {
+      cities.push({ mapID: a[0], rect: a.slice(1, 5), art: [a[5], a[6]], tile: [a[7], a[8]], files });
+    }
+  }
+  const zones = {};
+  for (const v of asList(raw.zonas)) {
+    const a = nums(v, 5);
+    if (a && a[2] > a[1] && a[4] > a[3]) zones[a[0]] = a.slice(1, 5);
+  }
+  return { world, continents, cities, zones };
+}
+
+// ---------- Peleas de Spy (si está instalado): el PvP de cada día con su sitio ----------
+// Spy (la versión para Forever) guarda cada pelea contra un jugador en SpyPerCharDB.Encounters, en el archivo del
+// personaje (WTF\Account\<cuenta>\<reino>\<personaje>\SavedVariables\Spy.lua): { t (hora, segundos), n (nombre),
+// r ("W" ganó, "L" perdió, "P" probablemente ganó), k (cómo), c (clase), l (nivel), g (hermandad), m (mapa), x, y
+// (de 0 a 1 en ese mapa) }. Aquí se lee y, con dónde cae cada zona (ArkyDB.mapa), se pone en el mapa del mundo.
+const spyCache = new Map(); // archivo -> { mtimeMs, list }
+
+/** El Spy.lua del personaje (el más reciente si hay varios con ese nombre), o ''. */
+function spyFileFor(svFile, name) {
+  if (!svFile || !name) return '';
+  const account = path.dirname(path.dirname(svFile));
+  let best = '';
+  let bestTime = 0;
+  let realms = [];
+  try {
+    realms = fs.readdirSync(account, { withFileTypes: true }).filter((d) => d.isDirectory() && d.name !== 'SavedVariables');
+  } catch {
+    return '';
+  }
+  for (const realm of realms) {
+    let chars = [];
+    try {
+      chars = fs.readdirSync(path.join(account, realm.name), { withFileTypes: true }).filter((d) => d.isDirectory());
+    } catch {
+      continue;
+    }
+    for (const c of chars) {
+      if (c.name !== name && !c.name.startsWith(`${name}-`)) continue;
+      const file = path.join(account, realm.name, c.name, 'SavedVariables', 'Spy.lua');
+      try {
+        const m = fs.statSync(file).mtimeMs;
+        if (m > bestTime) {
+          best = file;
+          bestTime = m;
+        }
+      } catch {
+        /* este personaje no tiene Spy */
+      }
+    }
+  }
+  return best;
+}
+
+const SPY_RESULTS = new Set(['W', 'L', 'P']);
+
+function readSpyEncounters(file) {
+  if (!file) return [];
+  let st;
+  try {
+    st = fs.statSync(file);
+  } catch {
+    return [];
+  }
+  const hit = spyCache.get(file);
+  if (hit && hit.mtimeMs === st.mtimeMs) return hit.list;
+  let list = [];
+  try {
+    const db = parseSavedVariables(fs.readFileSync(file, 'utf8')).SpyPerCharDB;
+    list = asList(db && db.Encounters)
+      .filter((e) => e && typeof e === 'object')
+      .map((e) => ({
+        t: finite(e.t),
+        name: typeof e.n === 'string' ? e.n : '',
+        result: SPY_RESULTS.has(e.r) ? e.r : '',
+        how: typeof e.k === 'string' ? e.k : '',
+        cls: typeof e.c === 'string' ? e.c : '',
+        level: finite(e.l),
+        guild: typeof e.g === 'string' ? e.g : '',
+        mapID: finite(e.m),
+        x: Number(e.x),
+        y: Number(e.y),
+      }))
+      .filter((e) => e.t > 0 && e.name && e.result);
+    list = withoutRepeats(list);
+  } catch {
+    list = [];
+  }
+  spyCache.set(file, { mtimeMs: st.mtimeMs, list });
+  return list;
+}
+
+const SPY_SAME_FIGHT = 10; // segundos: lo que Spy apunta dos veces de una misma pelea
+
+/**
+ * Sin las peleas repetidas: cuando te matan, Spy apunta la misma muerte dos veces (por el resumen de muerte, «recap»,
+ * y por quién te tenía de objetivo, «targeting»), en el mismo segundo o casi. Mismo jugador y mismo resultado en
+ * SPY_SAME_FIGHT segundos es una sola pelea (la primera).
+ */
+function withoutRepeats(list) {
+  const out = [];
+  for (const e of [...list].sort((a, b) => a.t - b.t)) {
+    let repeated = false;
+    for (let i = out.length - 1; i >= 0 && e.t - out[i].t <= SPY_SAME_FIGHT; i--) {
+      if (out[i].name === e.name && out[i].result === e.result) repeated = true;
+    }
+    if (!repeated) out.push(e);
+  }
+  return out;
+}
+
+/**
+ * Las peleas de cada día (fecha del PC): { 'AAAA-MM-DD': [{ t (segundo del día), name, result, how, cls, level,
+ * guild, x, y (unidades del mundo; null si no se sabe dónde cae su zona) }] }.
+ */
+function pvpByDay(encounters, frame) {
+  const out = {};
+  for (const e of encounters) {
+    const when = new Date(e.t * 1000);
+    const key = isoOf(when);
+    const rect = frame && frame.zones ? frame.zones[e.mapID] : null;
+    const placed = rect && Number.isFinite(e.x) && Number.isFinite(e.y);
+    (out[key] ||= []).push({
+      t: when.getHours() * 3600 + when.getMinutes() * 60 + when.getSeconds(),
+      name: e.name,
+      result: e.result,
+      how: e.how,
+      cls: e.cls,
+      level: e.level,
+      guild: e.guild,
+      x: placed ? (rect[0] + e.x * (rect[1] - rect[0])) * frame.world[0] : null,
+      y: placed ? (rect[2] + e.y * (rect[3] - rect[2])) * frame.world[1] : null,
+    });
+  }
+  return out;
 }
 
 // Las listas de Lua llegan como array; si llegan como objeto (o faltan), se tratan con cuidado.
@@ -227,6 +398,208 @@ function playerStats(st) {
     mana: num(st.mana),
     labels,
   };
+}
+
+// ---------- Huellas (addon 1.0.4): lo que hace cada día ----------
+
+const MODES = ['pie', 'montura', 'vuelo', 'nado', 'fantasma'];
+const finite = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+const VIAS = new Set(['v', 'm']);
+// Una línea de la traza: cómo ibas (s, v, f) y puntos de 6 caracteres de base 64.
+const TRAIL_LINE = /^[svf](?:[A-Za-z0-9+/]{6})+$/;
+// Los mobs matados: 11 caracteres de base 64 cada uno (sitio, segundo y nombre).
+const KILLS = /^(?:[A-Za-z0-9+/]{11})*$/;
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+/** Cuántos de cada mob (los que tienen nombre), de más a menos: [[nombre, cuántos], ...]. */
+function killCounts(kills, names) {
+  const out = new Map();
+  for (let i = 0; i + 11 <= (kills || '').length; i += 11) {
+    const name = names?.[B64.indexOf(kills[i + 9]) * 64 + B64.indexOf(kills[i + 10]) - 1];
+    if (name) out.set(name, (out.get(name) || 0) + 1);
+  }
+  return [...out].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+}
+
+/**
+ * Los días de Huellas en orden (del más antiguo al de hoy), listos para la interfaz y para la IA.
+ * Un sitio es «primera vez» el día que el addon lo apuntó por primera vez (lo explorado antes de
+ * instalarlo sale como "antes" y nunca es primera vez). null si el addon es anterior a Huellas.
+ */
+function summarizeHuellas(book) {
+  if (!book || typeof book !== 'object') return null;
+  const sitios = book.sitios && typeof book.sitios === 'object' && !Array.isArray(book.sitios) ? book.sitios : {};
+  const dias = book.dias && typeof book.dias === 'object' && !Array.isArray(book.dias) ? book.dias : {};
+  const days = Object.keys(dias)
+    .filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k))
+    .sort()
+    .map((date) => {
+      const d = dias[date] && typeof dias[date] === 'object' ? dias[date] : {};
+      const m = Object.fromEntries(MODES.map((k) => [k, Math.round(finite(d.m && d.m[k]))]));
+      const seen = new Set();
+      const route = [];
+      for (const r of asList(d.ruta)) {
+        const s = asList(r);
+        const place = typeof s[1] === 'string' ? s[1] : '';
+        if (!place) continue;
+        route.push({
+          t: Math.round(finite(s[0])),
+          place,
+          zone: typeof s[2] === 'string' ? s[2] : '',
+          via: VIAS.has(s[3]) ? s[3] : '',
+          died: s[4] === 1 || s[4] === true,
+          first: sitios[place] === date && !seen.has(place),
+        });
+        seen.add(place);
+      }
+      const gold = asList(d.oro);
+      const lv = asList(d.nv);
+      const mz = d.mz && typeof d.mz === 'object' && !Array.isArray(d.mz) ? d.mz : {};
+      return {
+        date,
+        sessions: asList(d.ses)
+          .map(asList)
+          .filter((s) => s.length >= 2)
+          .map((s) => [Math.round(finite(s[0])), Math.round(finite(s[1]))]),
+        played: Math.round(finite(d.t)),
+        m,
+        total: MODES.reduce((a, k) => a + m[k], 0),
+        jumps: finite(d.saltos),
+        falls: finite(d.caidas),
+        still: Math.round(finite(d.quieto)),
+        afk: Math.round(finite(d.afk)),
+        levels: [finite(lv[0]), finite(lv[1] ?? lv[0])],
+        xp: finite(d.xp),
+        quests: finite(d.misiones),
+        mobs: finite(d.mobs),
+        deaths: finite(d.muertes),
+        goldIn: finite(gold[0]),
+        goldOut: finite(gold[1]),
+        items: finite(d.objetos),
+        fish: finite(d.peces),
+        route,
+        firsts: route.filter((r) => r.first).map((r) => r.place),
+        flights: asList(d.vuelos)
+          .map(asList)
+          .filter((v) => typeof v[0] === 'string' && typeof v[1] === 'string')
+          .map((v) => [v[0], v[1]]),
+        dungeons: Object.entries(mz).map(([name, v]) => {
+          const x = asList(v);
+          return { name, secs: Math.round(finite(x[0])), meters: Math.round(finite(x[1])) };
+        }),
+        slept: typeof d.durmio === 'string' && d.durmio ? d.durmio : null,
+        // La traza (addon 1.0.4): las líneas tal cual, para dibujarlas en el mapa (src/trail.ts las lee).
+        trail: asList(d.traza).filter((s) => typeof s === 'string' && TRAIL_LINE.test(s)),
+        // Dónde moriste y qué mataste (addon 1.0.4): las muertes con su sitio, y los mobs tal cual (src/trail.ts).
+        deathsAt: asList(d.lapidas)
+          .map(asList)
+          .map(([t, x, y]) => ({ t: finite(t), x: finite(x), y: finite(y) }))
+          .filter((g) => g.x > 0 && g.y > 0),
+        kills: typeof d.presas === 'string' && KILLS.test(d.presas) ? d.presas : '',
+        killNames: asList(d.presasN).map((n) => (typeof n === 'string' ? n : '')),
+      };
+    })
+    // Días sin nada (solo se abrió el juego un momento) no cuentan.
+    .filter((d) => d.played > 0 || d.total > 0 || d.route.length > 0);
+  const values = Object.values(sitios);
+  return {
+    since: finite(book.since) || null,
+    days,
+    // Sitios ya explorados al instalar y sitios pisados por primera vez desde entonces.
+    knownBefore: values.filter((v) => v === 'antes').length,
+    discovered: values.filter((v) => typeof v === 'string' && v !== 'antes').length,
+  };
+}
+
+/** Cada día del Diario con sus peleas de Spy (pvp: lista; vacía si no hubo o no hay Spy). */
+function withPvp(h, encounters, frame) {
+  if (!h) return h;
+  const byDay = pvpByDay(encounters || [], frame);
+  return { ...h, days: h.days.map((d) => ({ ...d, pvp: byDay[d.date] || [] })) };
+}
+
+const DOW_ES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MON_ES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const dayDate = (iso) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+const longDate = (date) => `${DOW_ES[date.getDay()]} ${date.getDate()} de ${MON_ES[date.getMonth()]}`;
+const isoOf = (date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const clock = (s) => `${String(Math.floor(s / 3600) % 24).padStart(2, '0')}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}`;
+const km = (m) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace('.', ',').replace(/,0$/, '')} km` : `${Math.round(m)} m`);
+const duration = (s) => {
+  const min = Math.round(s / 60);
+  const h = Math.floor(min / 60);
+  return h ? `${h} h${min % 60 ? ` ${min % 60} min` : ''}` : `${Math.max(1, min)} min`;
+};
+const MODE_TEXT = { pie: 'a pie', montura: 'en montura', vuelo: 'en ruta de vuelo', nado: 'nadando', fantasma: 'como fantasma' };
+// Preguntas sobre lo que ha hecho: entonces van hasta 31 días en vez de 7.
+const HUELLAS_TOPIC =
+  /huella|ayer|anteayer|semana|mes\b|d[ií]as?\b|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|and(uv|ad)|camin|recorr|\bkm\b|kil[oó]metr|salt|nad[eéa]|vol[eéa]|dorm|posada|visit|sitio|lugar|muer|racha|r[eé]cord|jug(u[eé]|ado)|afk|hice|hicimos/i;
+
+/** Lo que ha hecho cada día, para la IA (solo si el addon tiene Huellas). */
+function huellasText(h, question = '', now = new Date()) {
+  if (!h || !h.days.length) return '';
+  const recent = h.days.slice(HUELLAS_TOPIC.test(question) ? -31 : -7);
+  const lines = recent.map((d) => {
+    const date = dayDate(d.date);
+    const parts = [];
+    const ses = d.sessions.map(([a, b]) => `${clock(a)}-${clock(b)}`).join(', ');
+    parts.push(`${duration(d.played)} jugados${ses ? ` (${ses})` : ''}`);
+    const modes = MODES.filter((k) => d.m[k] > 0).map((k) => `${km(d.m[k])} ${MODE_TEXT[k]}`);
+    parts.push(`recorrió ${km(d.total)}${modes.length ? ` (${modes.join(', ')})` : ''}`);
+    if (d.route.length) {
+      const stops = d.route.slice(0, 30).map((r) => {
+        const marks = [r.first ? 'primera vez' : '', r.via === 'v' ? 'llegó volando' : '', r.via === 'm' ? 'mazmorra' : '', r.died ? 'murió aquí' : ''].filter(Boolean);
+        return `${clock(r.t)} ${r.place}${r.zone && r.zone !== r.place ? ` (${r.zone})` : ''}${marks.length ? ` [${marks.join(', ')}]` : ''}`;
+      });
+      parts.push(`sitios: ${stops.join('; ')}${d.route.length > 30 ? '; …' : ''}`);
+    }
+    if (d.flights.length) parts.push(`vuelos: ${d.flights.map(([a, b]) => `${a} → ${b}`).join(', ')}`);
+    if (d.dungeons.length) parts.push(`mazmorras: ${d.dungeons.map((z) => `${z.name} (${duration(z.secs)}, unos ${km(z.meters)} estimados)`).join(', ')}`);
+    const counts = [
+      `${d.jumps} saltos`,
+      d.falls ? `${d.falls} ${d.falls === 1 ? 'caída' : 'caídas'}` : '',
+      d.still >= 60 ? `${duration(d.still)} quieto` : '',
+      d.afk >= 60 ? `${duration(d.afk)} AFK` : '',
+      `${d.quests} ${d.quests === 1 ? 'misión entregada' : 'misiones entregadas'}`,
+      `${d.mobs} ${d.mobs === 1 ? 'mob matado' : 'mobs matados'}`,
+      `${d.deaths} ${d.deaths === 1 ? 'muerte' : 'muertes'}`,
+      d.goldIn || d.goldOut ? `oro: ganó ${money(d.goldIn)} y gastó ${money(d.goldOut)}` : '',
+      d.items ? `${d.items} objetos conseguidos` : '',
+      d.fish ? `${d.fish} peces` : '',
+      d.levels[1] > d.levels[0] ? `subió del nivel ${d.levels[0]} al ${d.levels[1]}` : `nivel ${d.levels[1]}`,
+      d.xp ? `${d.xp} de experiencia` : '',
+    ].filter(Boolean);
+    parts.push(counts.join(', '));
+    const kills = killCounts(d.kills, d.killNames);
+    if (kills.length) parts.push(`mobs que mató: ${kills.slice(0, 8).map(([n, k]) => `${n} ×${k}`).join(', ')}${kills.length > 8 ? ', …' : ''}`);
+    const pvpNames = (won) => {
+      const c = new Map();
+      for (const p of d.pvp || []) if ((p.result !== 'L') === won) c.set(p.name, (c.get(p.name) || 0) + 1);
+      return [...c].map(([n, k]) => (k > 1 ? `${n} ×${k}` : n)).join(', ');
+    };
+    if (d.pvp && d.pvp.length) {
+      const won = pvpNames(true);
+      const lost = pvpNames(false);
+      parts.push(`PvP (de Spy): ${[won ? `ganó a ${won}` : '', lost ? `perdió contra ${lost}` : ''].filter(Boolean).join('; ')}`);
+    }
+    if (d.slept) parts.push(`cerró sesión descansando en ${d.slept}`);
+    return `- ${longDate(date)} (${d.date}): ${parts.join('; ')}.`;
+  });
+  const all = h.days;
+  const total = all.reduce((a, d) => a + d.total, 0);
+  const best = all.reduce((b, d) => (d.total > b.total ? d : b));
+  const longest = all.reduce((b, d) => (d.played > b.played ? d : b));
+  const firsts = all.reduce((a, d) => a + d.firsts.length, 0);
+  const since = h.since ? new Date(h.since * 1000) : dayDate(all[0].date);
+  return [
+    `Diario: lo que ha hecho el jugador cada día, apuntado por el addon. Hoy es ${longDate(now)} (${isoOf(now)}, fecha del PC). Las fechas y horas son las del PC. En mazmorras la posición no se puede leer y la distancia es una estimación. Si le preguntan qué hizo un día, contesta con estos datos (sitios en orden, con la hora; distancias; lo que consiguió) de forma breve y con gracia.`,
+    `Desde el ${longDate(since)} (cuando empezó a contar): ${all.length} días jugados, ${km(total)} recorridos y ${firsts} sitios pisados por primera vez. Día que más recorrió: ${longDate(dayDate(best.date))}, ${km(best.total)}. Día que más jugó: ${longDate(dayDate(longest.date))}, ${duration(longest.played)}.`,
+    `${recent.length < all.length ? `Últimos ${recent.length} días:` : 'Días:'}\n${lines.join('\n')}`,
+  ].join('\n');
 }
 
 function summarize(ctx, file, mtimeMs) {
@@ -335,6 +708,8 @@ function summarize(ctx, file, mtimeMs) {
     questieDB: Boolean(snap.quests && snap.quests.questieDB),
     // Precios de la subasta (Auctionator): cuántos hay y de cuándo es el último escaneo.
     auction: auction ? { addon: auction.addon, realm: auction.realm, count: auction.items.length, newestAt: auction.newestAt } : null,
+    huellas: withPvp(summarizeHuellas(ctx.huellas), ctx.spy, parseMapFrame(ctx.mapa)),
+    mapFrame: parseMapFrame(ctx.mapa),
     errors: asList(snap.errors),
   };
 }
@@ -400,7 +775,7 @@ function isUnloadedSnapshot(snap) {
   return Boolean(snap && snap.bags && Number(snap.bags.slots) === 0);
 }
 
-function buildContextText(snapshot, question = '', { updatedAt, auction = null } = {}) {
+function buildContextText(snapshot, question = '', { updatedAt, auction = null, huellas = null } = {}) {
   const snap = snapshot || {};
   const c = snap.character || {};
   const loc = snap.location || {};
@@ -552,6 +927,10 @@ function buildContextText(snapshot, question = '', { updatedAt, auction = null }
       : '';
   if (auctionText) out.push(auctionText);
 
+  // Diario (Huellas en el addon): lo que ha hecho cada día (para «¿qué hice ayer?»).
+  const huellasPart = huellasText(huellas, question);
+  if (huellasPart) out.push(huellasPart);
+
   return out.join('\n\n');
 }
 
@@ -599,7 +978,11 @@ function createContextWatcher({ getWowPath, onChange, intervalMs = 2500 }) {
     summary: () => current.summary,
     contextFor: (question) =>
       current.ctx
-        ? buildContextText(current.ctx.snap, question, { updatedAt: current.mtimeMs, auction: current.ctx.auction })
+        ? buildContextText(current.ctx.snap, question, {
+            updatedAt: current.mtimeMs,
+            auction: current.ctx.auction,
+            huellas: current.summary.huellas || null,
+          })
         : '',
   };
 }
@@ -723,6 +1106,8 @@ module.exports = {
   findSavedVariables,
   readContext,
   summarize,
+  summarizeHuellas,
+  huellasText,
   buildContextText,
   createContextWatcher,
   addonStatus,

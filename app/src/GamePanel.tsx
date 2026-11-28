@@ -8,7 +8,8 @@ import { CopyButton } from './WayButton';
 import { equipmentAttachment, itemAttachment, professionAttachment, questAttachment } from './attachments';
 import { qualityColor } from './wow';
 import { FALLBACK_ICON, fold, groupItems, ringColor } from './gear';
-import { useT, type T, type TKey } from './i18n';
+import { useLang, useT, type T, type TKey } from './i18n';
+import { HuellasDayNav, HuellasFreshBadge, HuellasPanel, huellasRailTip, useHuellasFresh } from './Huellas';
 import { Coins } from './prices';
 import { toast } from './toast';
 import type { Attachment, ContextSummary, ItemDetail, QuestDetail, RightPanel } from './types';
@@ -31,7 +32,9 @@ interface Props {
 
 type PanelId = Exclude<RightPanel, ''>;
 
+// El Diario, el primero (y el que sale abierto por defecto: DEFAULT_SETTINGS.rightPanel en electron/main.cjs).
 const PANELS: { id: PanelId; icon: string }[] = [
+  { id: 'huellas', icon: 'ability_tracking' },
   { id: 'quests', icon: 'inv_misc_note_01' },
   { id: 'items', icon: 'inv_misc_bag_08' },
   { id: 'equipment', icon: 'inv_chest_chain_05' },
@@ -105,6 +108,7 @@ interface MenuState {
 /** Barra derecha (Diario, Misiones, Objetos, Equipo, Profesiones) y el panel que se desliza con su lista. */
 export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewChat, attachedKeys, onResizeStart, onResizeReset, noAddon }: Props) {
   const t = useT();
+  const lang = useLang();
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [icons, setIcons] = useState<Record<string, string | null>>({});
   const [search, setSearch] = useState('');
@@ -168,12 +172,35 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
     };
   }, [details, open, icons]);
 
+  // Huellas: el día elegido (por defecto, el último) y lo nuevo de la última sincronización.
+  const huellas = game?.huellas ?? null;
+  const hDays = huellas?.days ?? [];
+  const [hDate, setHDate] = useState<string | null>(null);
+  const hDay = hDays.find((d) => d.date === hDate) ?? hDays[hDays.length - 1] ?? null;
+  const huellasOpen = open === 'huellas';
+  const { fresh: hFresh, unseen: hUnseen } = useHuellasFresh(
+    `${character?.name ?? '?'}-${character?.realm ?? ''}`,
+    huellas,
+    game?.updatedAt ?? 0,
+    huellasOpen,
+  );
+  // Al llegar un día nuevo se enseña ese (si estabas en el último).
+  const lastDate = hDays[hDays.length - 1]?.date ?? null;
+  const prevLast = useRef(lastDate);
+  useEffect(() => {
+    if (lastDate && prevLast.current !== lastDate) {
+      if (!hDate || hDate === prevLast.current) setHDate(lastDate);
+      prevLast.current = lastDate;
+    }
+  }, [lastDate, hDate]);
+
   const bagUsed = counts ? counts.bagSlots - counts.bagFree : 0;
   const railCount: Record<PanelId, string> = {
     quests: counts ? String(counts.quests) : '',
     items: counts ? String(bagUsed) : '',
     equipment: counts ? String(counts.equipment) : '',
     professions: game?.professions?.length ? String(game.professions.length) : '',
+    huellas: '',
   };
   const bagsAlmostFull = counts ? counts.bagSlots > 0 && counts.bagFree / counts.bagSlots < 0.2 : false;
   const railTip: Record<PanelId, string> = {
@@ -185,6 +212,7 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
     professions: game?.professions?.length
       ? t('panel.railProfessions', { list: game.professions.map((p) => `${p.name} ${p.rank}`).join(', ') })
       : t('panel.professions'),
+    huellas: huellasRailTip(t, huellas, lang, hFresh),
   };
 
   const attach = (a: Attachment, el: Element | null) => {
@@ -378,7 +406,17 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
   let bagChips: { id: BagFilter; label: string; n: number }[] = [];
   let activeBagFilter: BagFilter = 'all';
 
-  if (shown && shown !== 'professions' && !details) {
+  if (shown === 'huellas') {
+    body = (
+      <HuellasPanel
+        h={huellas}
+        day={hDay}
+        fresh={hFresh}
+        noAddon={noAddon}
+        faction={character?.faction}
+      />
+    );
+  } else if (shown && shown !== 'professions' && !details) {
     body = <div className="no-res">{t(noAddon ? 'panel.noAddon' : 'panel.noData')}</div>;
   } else if (shown === 'quests' && details) {
     headCount = String(details.quests.length);
@@ -598,15 +636,18 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
               <Ico name={PANELS.find((p) => p.id === shown)?.icon ?? 'inv_misc_note_01'} px={56} />
             </span>
             <div className="p-head">
+              {/* Diario: primero la fecha, luego el título y el badge de lo nuevo desde el último /reload */}
+              {shown === 'huellas' && hDay ? <HuellasDayNav days={hDays} day={hDay} onDay={setHDate} /> : null}
               <h2>
                 {t(`panel.${shown}` as TKey)}
                 {headCount ? <span className="pc">{headCount}</span> : null}
               </h2>
+              {shown === 'huellas' ? <HuellasFreshBadge fresh={hFresh} onDay={setHDate} /> : null}
               <button type="button" className="ib close-btn" onClick={() => onToggle('')} aria-label={t('panel.close')} data-tip={t('common.close')}>
                 <Icon name="x" />
               </button>
             </div>
-            {details || shown === 'professions' ? (
+            {(details || shown === 'professions') && SEARCH_PLACEHOLDER[shown] ? (
               <div className="p-tools">
                 <label className="search">
                   <Icon name="search" />
@@ -668,7 +709,7 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
               </div>
             ) : null}
             <div
-              className="p-body"
+              className={`p-body ${shown === 'huellas' ? 'fill' : ''}`}
               key={`${shown}-${questRoutes}`}
               onScroll={() => setHover(null)}
             >
@@ -694,7 +735,7 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
             key={p.id}
             type="button"
             data-id={p.id}
-            className="rbtn"
+            className={`rbtn ${p.id === 'huellas' && hUnseen ? 'fresh' : ''}`}
             aria-pressed={open === p.id}
             data-tip={`${railTip[p.id]}\n${open === p.id ? t('panel.railClose') : t('panel.railOpen')}`}
             onClick={() => onToggle(open === p.id ? '' : p.id)}

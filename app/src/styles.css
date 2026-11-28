@@ -5755,3 +5755,778 @@ html.rm *::after {
 .portrait-lvl {
   display: none;
 }
+
+/* =====================================================================
+   Huellas: lo que haces cada día (panel, calendario y diario de viaje)
+   ===================================================================== */
+
+.hi {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Punto del riel: hay novedades desde el último /reload y aún no las has visto. */
+.rbtn.fresh::after {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warn);
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+/* El panel del Diario no se desplaza: ocupa el alto del panel y la bitácora se lleva lo que sobra, con su
+   propio desplazamiento. (Si la ventana es muy baja, la bitácora se queda en unas tres paradas y el panel sí baja.) */
+.p-body.fill {
+  display: flex;
+  flex-direction: column;
+}
+
+.huellas {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 4px;
+}
+
+.huellas > * {
+  flex: none;
+}
+
+.h-daynav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  align-self: flex-start;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.p-head .h-daynav {
+  align-self: center;
+}
+
+.h-daynav .ib {
+  width: 26px;
+  height: 26px;
+  margin: 0;
+}
+
+.h-daynav .ib .hi {
+  width: 14px;
+  height: 14px;
+}
+
+.h-date {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 104px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.h-date:hover {
+  background: var(--surface-2);
+}
+
+.h-date .hi {
+  width: 12px;
+  height: 12px;
+  color: var(--muted);
+}
+
+/* Badge de la cabecera: novedades desde el último /reload (el detalle va en el tooltip). */
+.h-newbadge {
+  flex: none;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  background: var(--warn);
+  color: #2a1d00;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 0 0 3px rgba(242, 184, 75, 0.18);
+  animation: bump 0.5s var(--spring);
+}
+
+.h-newbadge:hover {
+  filter: brightness(1.08);
+}
+
+.h-trip {
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.h-trip-top {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+
+.h-trip-top b {
+  font-size: 28px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.h-bar {
+  margin: 10px 0 8px;
+}
+
+.h-bar-fill {
+  right: 0;
+  display: flex;
+}
+
+.h-bar i {
+  height: 100%;
+  transition: width 0.8s var(--out);
+}
+
+.h-bar i + i {
+  box-shadow: -1.5px 0 0 var(--surface-3);
+}
+
+/* Leyenda de la barra: dos columnas con aire. Cada forma de moverse con su icono, su nombre y los km
+   a la derecha, en el color de su tramo (así se sabe cuál es cuál sin más marcas). */
+.h-legend {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.h-leg {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.h-leg .ico {
+  --ico-radius: 3px;
+  box-shadow: 0 0 0 1px #000;
+}
+
+.h-leg-l {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.h-leg b {
+  margin-left: auto;
+  color: var(--c);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.huellas .grp.static {
+  padding: 8px 2px 0;
+}
+
+.huellas > .h-route {
+  flex: 1 1 0;
+  min-height: 78px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-content: start;
+  margin: 0 -4px;
+  padding: 0 4px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-2) transparent;
+}
+
+.h-route {
+  display: grid;
+  gap: 1px;
+}
+
+.h-route[hidden] {
+  display: none;
+}
+
+/* «Dónde estuviste»: el título, las sesiones (se recortan si no caben) y Mapa o Lista. */
+.h-where .gc {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.h-where .h-where-t {
+  flex: none;
+}
+
+.h-where .seg {
+  flex: none;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.h-where .seg.view button {
+  padding: 3px 8px;
+}
+
+.h-where .seg.view .i {
+  width: 14px;
+  height: 14px;
+}
+
+/* El mapa del Diario (TrailMap.tsx): se lleva el alto que sobra, como la bitácora. */
+.huellas > .h-map {
+  flex: 1 1 0;
+  min-height: 200px;
+}
+
+.h-map {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: #3b4a4a;
+  user-select: none;
+}
+
+.h-map canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.h-map canvas.drag {
+  cursor: grabbing;
+}
+
+.h-map-msg {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 18px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12.5px;
+  text-align: center;
+}
+
+.h-map-msg p {
+  margin: 0;
+  max-width: 260px;
+  line-height: 1.45;
+}
+
+.h-map-msg > .i {
+  width: 26px;
+  height: 26px;
+  color: var(--faint);
+}
+
+.h-map-tools {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9px;
+  background: rgba(16, 14, 10, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(4px);
+}
+
+.h-map-tools .ib {
+  width: 26px;
+  height: 26px;
+  color: #e9e2cf;
+}
+
+.h-map-tools .ib:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.h-map-tools .ib .i {
+  width: 15px;
+  height: 15px;
+}
+
+.h-map-note,
+.h-map-legend,
+.h-map-credit {
+  position: absolute;
+  border-radius: 7px;
+  background: rgba(16, 14, 10, 0.72);
+  color: #e9e2cf;
+  font-size: 11.5px;
+  pointer-events: none;
+}
+
+.h-map-note {
+  top: 8px;
+  left: 8px;
+  right: 50px;
+  padding: 6px 9px;
+  line-height: 1.4;
+}
+
+/* El aviso de /reload, abajo (arriba puede estar la leyenda). */
+.h-map-note.low {
+  top: auto;
+  bottom: 34px;
+}
+
+.h-map-legend {
+  top: 8px;
+  left: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 9px;
+  max-width: calc(100% - 58px);
+  padding: 3px 7px;
+  font-size: 10.5px;
+}
+
+.h-map-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.h-map-legend i {
+  width: 14px;
+  height: 0;
+  border-top: 2.5px solid var(--c);
+}
+
+.h-map-legend .m-v i {
+  border-top-style: dashed;
+}
+
+.h-map-legend .m-f i {
+  border-top-style: dotted;
+}
+
+.h-map-legend .m-kill i,
+.h-map-legend .m-pvpW i,
+.h-map-legend .m-pvpL i,
+.h-map-legend .m-death i {
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid #1c1006;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.h-map-legend .m-pvpW i,
+.h-map-legend .m-pvpL i {
+  border-radius: 50% 50% 35% 35%;
+}
+
+.h-map-legend .m-death i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50% 50% 35% 35%;
+  background: #f4efe2;
+}
+
+.h-map-credit {
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 6px;
+  font-size: 10.5px;
+  opacity: 0.8;
+  pointer-events: auto;
+  cursor: default;
+}
+
+/* Tooltip de un punto o una línea del mapa: como el de la app (.tip), pero junto a lo que señala. */
+.h-map-tip {
+  position: absolute;
+  z-index: 2;
+  max-width: 230px;
+  padding: 6px 9px;
+  display: grid;
+  gap: 2px;
+  font: 500 12px/1.35 'Inter Variable', Inter, 'Segoe UI', sans-serif;
+  color: #eef1f6;
+  background: #0c0f14;
+  border: 1px solid #343a47;
+  border-radius: 7px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+.h-map-tip b {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.h-map-tip span {
+  color: #b8c0cf;
+  white-space: pre-line;
+}
+
+.h-map-tip::after {
+  content: '';
+  position: absolute;
+  left: var(--ax, 50%);
+  bottom: -5px;
+  width: 8px;
+  height: 8px;
+  margin-left: -4px;
+  background: inherit;
+  border: inherit;
+  border-top: 0;
+  border-left: 0;
+  transform: rotate(45deg);
+}
+
+.h-map-tip.below::after {
+  bottom: auto;
+  top: -5px;
+  transform: rotate(225deg);
+}
+
+/* El mapa en grande: encima de toda la app, con el día arriba. Se cierra con Esc, su botón o fuera. */
+.h-map-big {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  padding: 18px;
+  background: rgba(4, 6, 10, 0.62);
+  animation: fadeIn 0.18s ease-out;
+}
+
+.h-map-big-box {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+.h-map-big-h {
+  padding: 2px 4px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.h-map-big-box > .h-map {
+  flex: 1;
+  min-height: 0;
+}
+
+.h-stop {
+  display: grid;
+  grid-template-columns: 38px 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 6px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.h-stop:hover {
+  background: var(--surface);
+}
+
+.h-stop.nw {
+  background: rgba(242, 184, 75, 0.08);
+}
+
+.h-stop time {
+  color: var(--faint);
+  font-size: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.h-via {
+  display: grid;
+  place-items: center;
+}
+
+.h-via .ico {
+  --ico-radius: 3px;
+  box-shadow: 0 0 0 1px #000;
+}
+
+.h-place {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.h-place em {
+  font-style: normal;
+  color: var(--faint);
+  font-size: 11.5px;
+  margin-left: 5px;
+}
+
+.h-badge {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(255, 209, 102, 0.14);
+  color: #ffd166;
+  white-space: nowrap;
+}
+
+.h-badge.nw {
+  background: var(--warn);
+  color: #2a1d00;
+}
+
+
+
+.h-kv {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 14px;
+  font-size: 12.5px;
+}
+
+.h-kv div {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.h-kv b {
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ---------- Calendario para elegir el día ---------- */
+
+.h-pick {
+  position: fixed;
+  z-index: 60;
+  width: 296px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #1d222b;
+  border: 1px solid var(--border-2);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  color: var(--text);
+  font-size: 13px;
+  animation: hPickIn 0.2s var(--out);
+}
+
+@keyframes hPickIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+.h-pick-h {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.h-pick-h b {
+  flex: 1;
+  text-align: center;
+  font-size: 14px;
+}
+
+.h-pick-h .ib {
+  margin: 0;
+  width: 28px;
+  height: 28px;
+}
+
+.h-pick-h .hi {
+  width: 14px;
+  height: 14px;
+}
+
+.h-cal {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.h-cal > b {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--faint);
+  text-align: center;
+}
+
+.h-cd {
+  position: relative;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--faint);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-style: normal;
+  line-height: 1;
+}
+
+.h-cd.pre {
+  background: repeating-linear-gradient(135deg, #151a21 0 4px, var(--surface) 4px 8px);
+  color: #4b5563;
+}
+
+.h-cd.fut {
+  background: #12161c;
+  color: #3f4855;
+}
+
+.h-cd.l1 {
+  background: #4a3418;
+  color: #f3d9b0;
+}
+
+.h-cd.l2 {
+  background: #8a5520;
+  color: #fff1dc;
+}
+
+.h-cd.l3 {
+  background: #c97a32;
+  color: #2a1000;
+}
+
+.h-cd.l4 {
+  background: #f2a64e;
+  color: #2a1000;
+}
+
+.h-cd.sel {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 12px rgba(255, 255, 255, 0.3);
+  z-index: 1;
+}
+
+.h-cd.hoy::after {
+  content: '';
+  position: absolute;
+  bottom: 3px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+button.h-cd:hover {
+  filter: brightness(1.2);
+}
+
+.h-pick-f {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.h-pick-f span {
+  flex: 1;
+}
+
+.h-pick-f button {
+  flex: none;
+  border: 0;
+  border-radius: 7px;
+  padding: 5px 9px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.h-pick-f button:hover {
+  background: var(--surface-3);
+}
+
+/* Lo que ha crecido desde el último /reload, junto a cada cifra. */
+.h-dl {
+  margin-left: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  font-style: normal;
+  color: var(--warn);
+}
+
+.h-trip-sub {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+

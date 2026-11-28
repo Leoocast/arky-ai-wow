@@ -28,9 +28,14 @@ function CreateFrame()
   frames[#frames + 1] = f
   return f
 end
-function FireEvent(ev)
+function FireEvent(ev, ...)
   for _, f in ipairs(frames) do
-    if f.events[ev] and f.scripts.OnEvent then f.scripts.OnEvent(f, ev) end
+    if f.events[ev] and f.scripts.OnEvent then f.scripts.OnEvent(f, ev, ...) end
+  end
+end
+function RunOnUpdate(elapsed)
+  for _, f in ipairs(frames) do
+    if f.scripts.OnUpdate then f.scripts.OnUpdate(f, elapsed) end
   end
 end
 timers = {}
@@ -332,6 +337,277 @@ C_Container.GetContainerItemInfo = function(bag, slot)
 end
 `;
 
+// Huellas simulado: reloj, posición, formas de moverse, saltos, exploración del mapa y botín.
+const HUELLAS_MOCK = String.raw`
+NOW = os.time({ year = 2026, month = 11, day = 27, hour = 20, min = 0, sec = 0 })
+function time() return NOW end
+function date(fmt, t) return os.date(fmt, t or NOW) end
+gameTime = 1000
+function GetTime() return gameTime end
+tickers = {}
+C_Timer.NewTicker = function(_, fn) tickers[#tickers + 1] = fn; return {} end
+function Tick(sec, n)
+  for _ = 1, n or 1 do
+    gameTime = gameTime + sec; NOW = NOW + sec
+    for _, fn in ipairs(tickers) do fn() end
+  end
+end
+function RunAllTimers() local guard = 0; while #timers > 0 and guard < 500 do RunTimers(); guard = guard + 1 end end
+posX, posY, world = 100, 100, 1
+function UnitPosition() if posX then return posY, posX, 0, world end end
+mounted, swimming, taxi, ghost, afk, falling = false, false, false, false, false, false
+function IsMounted() return mounted end
+function IsSwimming() return swimming end
+function UnitOnTaxi() return taxi end
+function UnitIsGhost() return ghost end
+function UnitIsAFK() return afk end
+function IsFalling() return falling end
+function UnitAffectingCombat() return false end
+function GetUnitSpeed() return 7 end
+hooks = {}
+function hooksecurefunc(name, fn) hooks[name] = fn end
+sub, zone = "El Cruce", "Los Baldíos"
+function GetSubZoneText() return sub end
+function GetRealZoneText() return zone end
+inInstance = false
+function IsInInstance() if inInstance then return true, "party" end return false, "none" end
+function GetInstanceInfo() return "Cuevas de los Lamentos", "party" end
+resting = false
+function IsResting() return resting end
+money = 1000
+function GetMoney() return money end
+xpNow = 1234
+function UnitXP() return xpNow end
+LOOT_ITEM_SELF = "Recibes botín: %s."
+LOOT_ITEM_SELF_MULTIPLE = "Recibes botín: %sx%d."
+targetGUID = nil
+function UnitGUID(u) if u == "player" then return "Player-1-ABC" elseif u == "target" then return targetGUID end end
+function UnitIsTapDenied() return false end
+fishing = false
+function IsFishingLoot() return fishing end
+function GetNumLootItems() return 1 end
+function GetLootSlotInfo() return "icon", "Pargo de lodo", 1, nil, 1, false, false, nil, true, false end
+-- Explorado antes de instalar: Cerrotajo, en Durotar. El Cruce no.
+C_Map.GetMapChildrenInfo = function(cont) if cont == 1414 then return { { mapID = 1411, name = "Durotar" } } end return {} end
+C_MapExplorationInfo = { GetExploredAreaIDsAtPosition = function(mapID) if mapID == 1411 then return { 362 } end end }
+C_Map.GetAreaInfo = function(id) if id == 362 then return "Cerrotajo" end end
+function CreateVector2D(x, y) return { x = x, y = y } end
+-- Traza: Los Baldíos (1413) ocupa de 0,1 a 0,3 a lo ancho y de 0,4 a 0,7 a lo alto del mapa de Azeroth
+-- (1002 x 668); en el suyo estás en (posX, posY) / 1000.
+C_Map.GetMapArtLayers = function(id)
+  if id == 947 or id == 1454 then return { { layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256 } } end
+end
+local rects = { [1411] = { 0.28, 0.32, 0.4, 0.5 }, [1413] = { 0.1, 0.3, 0.4, 0.7 }, [1414] = { 0.05, 0.45, 0.1, 0.9 }, [1454] = { 0.28, 0.3, 0.42, 0.45 } }
+C_Map.GetMapRectOnMap = function(id, top) local r = top == 947 and rects[id]; if r then return r[1], r[2], r[3], r[4] end end
+-- Mapa en la app: las esquinas de Kalimdor en yardas (el de los Reinos del Este no lo da) y las piezas de Orgrimmar.
+C_Map.GetWorldPosFromMapPos = function(id, v)
+  if id == 1414 then return 1, { GetXY = function() return 12800 - v.y * 24533, 17066 - v.x * 36800 end } end
+end
+C_Map.GetMapArtLayerTextures = function(id) if id == 1454 then return { 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112 } end end
+C_Map.GetPlayerMapPosition = function()
+  if posX then return { GetXY = function() return posX / 1000, posY / 1000 end } end
+end
+ArkyDB = {}
+`;
+
+function testHuellas() {
+  const H = lauxlib.luaL_newstate();
+  lualib.luaL_openlibs(H);
+  runLua(H, MOCK_API, 'mock');
+  runLua(H, SERIALIZER, 'serializer');
+  runLua(H, HUELLAS_MOCK, 'huellas-mock');
+  runLua(H, fs.readFileSync(path.join(ADDON_DIR, 'ArkyAI.lua'), 'utf8'), 'ArkyAI.lua');
+  const get = (expr) => runLua(H, `return tostring(${expr})`, 'h-get');
+  const day = 'ArkyDB.huellas["Arky-Shadowheart"].dias["2026-11-27"]';
+
+  runLua(H, 'FireEvent("PLAYER_LOGIN"); RunAllTimers()', 'h-login');
+  const sitios = 'ArkyDB.huellas["Arky-Shadowheart"].sitios';
+  assert.equal(get(`${sitios}["Cerrotajo"]`), 'antes', 'lo explorado al instalar no es primera vez');
+  assert.equal(get(`${sitios}["Durotar"]`), 'antes', 'y su zona tampoco');
+  assert.equal(get(`${sitios}["El Cruce"]`), '2026-11-27', 'lo pisado mientras se miraba el mapa es de hoy');
+  assert.equal(get(`${day}.ruta[1][2]`), 'El Cruce');
+  // El mapa en la app: Kalimdor (continente 1) con sus esquinas y su sitio, y Orgrimmar con sus 12 piezas.
+  assert.equal(get('#ArkyDB.mapa.continentes'), '1', 'solo los continentes que el juego da');
+  assert.equal(['1', '2', '3', '4', '5', '6', '7'].map((i) => get(`ArkyDB.mapa.continentes[1][${i}]`)).join(' '), '1 1414 12800 17066 -11733 -19734 0.05');
+  assert.equal(get('ArkyDB.mapa.ciudades[1][1]') + ' ' + get('#ArkyDB.mapa.ciudades[1][10]'), '1454 12');
+  assert.equal(get('ArkyDB.mapa.zonas[1][1]') + ' ' + get('#ArkyDB.mapa.zonas'), '1411 1', 'las zonas con su sitio (Durotar)');
+
+  // A pie: 7 yardas por segundo durante 20 s (10 lecturas de 2 s).
+  runLua(H, 'for _ = 1, 10 do posX = posX + 14; Tick(2) end', 'h-walk');
+  assert.equal(Math.round(Number(get(`${day}.m.pie`))), 128, '140 yardas son 128 m');
+  const traza = `${day}.traza`;
+  assert.equal(get(`#${traza}`), '1', 'la traza: una línea mientras caminas');
+  assert.equal(get(`#${traza}[1]`), '13', 'y recta: su letra y dos puntos');
+  // Montura y un teletransporte (piedra de hogar), que no cuenta.
+  runLua(H, 'mounted = true; for _ = 1, 5 do posX = posX + 28; Tick(2) end; posX = posX + 5000; Tick(2); mounted = false', 'h-mount');
+  assert.equal(Math.round(Number(get(`${day}.m.montura`))), 128);
+  assert.equal(get(`#${traza}[1]`), '13', 'a caballo por la misma recta sigue con dos puntos');
+  assert.equal(get(`#${traza}`), '2', 'la piedra de hogar corta la línea');
+  // Nadando.
+  runLua(H, 'swimming = true; for _ = 1, 3 do posY = posY + 6; Tick(2) end; swimming = false', 'h-swim');
+  assert.equal(Math.round(Number(get(`${day}.m.nado`))), 16);
+  // Ruta de vuelo: lo sobrevolado no cuenta y se apunta de dónde a dónde.
+  runLua(H, 'taxi = true; Tick(2); sub = "Durotar"; FireEvent("ZONE_CHANGED"); for _ = 1, 4 do posX = posX + 50; Tick(2) end', 'h-taxi');
+  runLua(H, 'taxi = false; sub, zone = "Orgrimmar", "Orgrimmar"; Tick(2)', 'h-land');
+  assert.equal(Math.round(Number(get(`${day}.m.vuelo`))), 183, '200 yardas en vuelo');
+  assert.equal(get(`${day}.vuelos[1][1]`) + ' > ' + get(`${day}.vuelos[1][2]`), 'El Cruce > Orgrimmar');
+  assert.equal(get(`${day}.ruta[2][2]`), 'Orgrimmar', 'Durotar se sobrevoló y no está en la ruta');
+  assert.equal(get(`${day}.ruta[2][4]`), 'v', 'llegó volando');
+  assert.equal(get(`${sitios}["Orgrimmar"]`), '2026-11-27');
+  assert.equal(get(`#${traza}`), '4', 'despegar y aterrizar empiezan línea');
+  assert.equal(get(`string.sub(${traza}[3], 1, 1)`) + get(`string.sub(${traza}[4], 1, 1)`), 'vs', 'en vuelo y otra vez por tierra');
+  assert.equal(get(`string.sub(${traza}[3], 2, 7)`), get(`string.sub(${traza}[2], -6)`), 'sin hueco entre una y otra');
+  // Saltos: en el aire no cuentan.
+  runLua(H, 'hooks.JumpOrAscendStart(); hooks.JumpOrAscendStart(); falling = true; hooks.JumpOrAscendStart(); falling = false', 'h-jump');
+  assert.equal(get(`${day}.saltos`), '2');
+  // Caídas: más de 1,2 s en el aire.
+  runLua(H, 'falling = true; RunOnUpdate(0.2); gameTime = gameTime + 2; RunOnUpdate(0.2); falling = false; RunOnUpdate(0.2)', 'h-fall');
+  runLua(H, 'falling = true; RunOnUpdate(0.2); gameTime = gameTime + 0.5; RunOnUpdate(0.2); falling = false; RunOnUpdate(0.2); Tick(2)', 'h-hop');
+  assert.equal(get(`${day}.caidas`), '1', 'un salto corto no es una caída');
+  // Mazmorra: sin posición, la distancia sale de la velocidad; y una muerte dentro.
+  runLua(H, 'inInstance = true; posX = nil; FireEvent("ZONE_CHANGED_NEW_AREA"); Tick(2, 5); FireEvent("PLAYER_DEAD")', 'h-dungeon');
+  assert.equal(get(`${day}.ruta[3][2]`), 'Cuevas de los Lamentos');
+  assert.equal(get(`${day}.ruta[3][4]`), 'm', 'mazmorra');
+  assert.equal(get(`${day}.ruta[3][5]`), '1', 'y murió dentro');
+  assert.equal(get(`${day}.muertes`), '1');
+  assert.equal(Math.round(Number(get(`${day}.mz["Cuevas de los Lamentos"][2]`))), 64, '7 yd/s durante 10 s');
+  assert.equal(get(`#${traza}`), '4', 'en la mazmorra no hay traza');
+  runLua(H, 'inInstance = false; posX = 200; sub, zone = "El Cruce", "Los Baldíos"; FireEvent("ZONE_CHANGED_NEW_AREA")', 'h-out');
+  // Mobs: PARTY_KILL nuestro (una vez aunque llegue dos veces), UNIT_DIED del objetivo y uno ajeno.
+  runLua(H, [
+    'FireEvent("PARTY_KILL", "Player-1-ABC", "Creature-0-1-2-3-3415-0001")',
+    'FireEvent("PARTY_KILL", "Player-1-ABC", "Creature-0-1-2-3-3415-0001")',
+    'targetGUID = "Creature-0-1-2-3-3416-0002"; FireEvent("UNIT_DIED", targetGUID)',
+    'FireEvent("PARTY_KILL", "Player-9-XYZ", "Creature-0-1-2-3-3417-0003")',
+  ].join('\n'), 'h-kills');
+  assert.equal(get(`${day}.mobs`), '2');
+  // Cada mob con su sitio, su segundo y su nombre (el primero no era el objetivo: sin nombre).
+  assert.equal(get(`#${day}.presas`), '22', 'dos mobs con sitio');
+  assert.equal(get(`${day}.presasN[1]`), 'Jabaespín');
+  assert.equal(get(`string.sub(${day}.presas, 10, 11)`) + ' ' + get(`string.sub(${day}.presas, 21, 22)`), 'AA AB');
+  assert.equal(get(`#${day}.lapidas`), '0', 'la muerte en la mazmorra no tiene sitio');
+  // Oro, botín, peces, misiones y experiencia.
+  runLua(H, [
+    'money = 1500; FireEvent("PLAYER_MONEY"); money = 1200; FireEvent("PLAYER_MONEY")',
+    'FireEvent("CHAT_MSG_LOOT", "Recibes botín: |cffffffff|Hitem:2589::::::::|h[Tela de lino]|h|rx3.")',
+    'FireEvent("CHAT_MSG_LOOT", "Compi recibe botín: [Tela de lino].")',
+    'fishing = true; FireEvent("LOOT_OPENED"); fishing = false; FireEvent("LOOT_OPENED")',
+    'FireEvent("QUEST_TURNED_IN", 845, 500, 120)',
+    'xpNow = 1534; FireEvent("PLAYER_XP_UPDATE", "player")',
+  ].join('\n'), 'h-misc');
+  assert.equal(get(`${day}.oro[1]`) + '/' + get(`${day}.oro[2]`), '500/300');
+  assert.equal(get(`${day}.objetos`), '3', 'solo lo que recibes tú');
+  assert.equal(get(`${day}.peces`), '1');
+  assert.equal(get(`${day}.misiones`), '1');
+  assert.equal(get(`${day}.xp`), '300');
+  // AFK y quieto (más de un minuto sin moverse).
+  runLua(H, 'afk = true; Tick(2, 10); afk = false; Tick(2, 40)', 'h-still');
+  assert.equal(Math.round(Number(get(`${day}.afk`))), 20);
+  assert.ok(Number(get(`${day}.quieto`)) >= 60, 'quieto más de un minuto');
+  runLua(H, 'chat = {}; SlashCmdList.ARKY("estado")', 'h-status');
+  assert.match(runLua(H, 'return table.concat(chat, "\\n")', 'h-chat'), /Diario de hoy: [\d.]+ m recorridos \([\d.]+ m a pie\), 3 sitios, 2 saltos\./);
+
+  // Medianoche: lo que sigue va al día nuevo, con su sesión.
+  runLua(H, 'NOW = os.time({ year = 2026, month = 11, day = 28, hour = 0, min = 0, sec = 10 }) - 2; Tick(2); posX = posX + 14; Tick(2)', 'h-midnight');
+  const next = 'ArkyDB.huellas["Arky-Shadowheart"].dias["2026-11-28"]';
+  assert.equal(get(`${next}.ses[1][1]`), '10');
+  assert.ok(Number(get(`${next}.m.pie`)) > 10);
+  assert.equal(get(`${next}.ruta[1][2]`), 'El Cruce');
+  runLua(H, 'FireEvent("PLAYER_DEAD")', 'h-dead-outside');
+  assert.equal(get(`#${next}.lapidas`), '1', 'fuera de la mazmorra, la muerte con su sitio');
+  assert.equal(get(`#${traza}`), '5', 'al salir de la mazmorra, línea nueva');
+  assert.equal(get(`#${next}.traza`), '1', 'el día nuevo tiene su propia traza');
+  // Al cerrar sesión descansando: dónde dormiste, y los metros sin decimales.
+  runLua(H, 'resting = true; FireEvent("PLAYER_LOGOUT")', 'h-logout');
+  assert.equal(get(`${next}.durmio`), 'El Cruce');
+  assert.equal(Number(get(`${next}.m.pie`)) % 1, 0, 'los metros se guardan sin decimales');
+
+  // ---- La app lo lee ----
+  const sv = runLua(H, 'return SerializeSavedVariables()', 'h-serialize');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arky-huellas-'));
+  fs.mkdirSync(path.join(dir, 'SavedVariables'));
+  const file = path.join(dir, 'SavedVariables', 'ArkyAI.lua');
+  fs.writeFileSync(file, sv);
+  // Spy, del personaje (Arky): dos peleas en Durotar el 27 (una ganada, una perdida) y una en una zona sin sitio.
+  const spyDir = path.join(dir, '91', 'Arky-Shadowheart', 'SavedVariables');
+  fs.mkdirSync(spyDir, { recursive: true });
+  const at = (h, m) => Math.round(new Date(2026, 10, 27, h, m).getTime() / 1000);
+  fs.writeFileSync(
+    path.join(spyDir, 'Spy.lua'),
+    [
+      'SpyPerCharDB = {',
+      '["Encounters"] = {',
+      // (Spy apunta cada muerte dos veces: por el resumen de muerte y por quién te tenía de objetivo)
+      `{ ["t"] = ${at(20, 30)}, ["n"] = "Morrigan-Noir", ["r"] = "L", ["k"] = "recap", ["c"] = "DRUID", ["l"] = 21, ["m"] = 1411, ["x"] = 0.5, ["y"] = 0.5 },`,
+      `{ ["t"] = ${at(20, 30) + 1}, ["n"] = "Morrigan-Noir", ["r"] = "L", ["k"] = "targeting", ["c"] = "DRUID", ["l"] = 21, ["m"] = 1411, ["x"] = 0.5, ["y"] = 0.5 },`,
+      `{ ["t"] = ${at(20, 40)}, ["n"] = "Seal-Bow", ["r"] = "W", ["k"] = "kill", ["c"] = "HUNTER", ["l"] = 26, ["m"] = 1411, ["x"] = 0.25, ["y"] = 0.5 },`,
+      `{ ["t"] = ${at(21, 0)}, ["n"] = "Karacha-Gb", ["r"] = "W", ["k"] = "pet", ["m"] = 9999, ["x"] = 0.1, ["y"] = 0.1 },`,
+      '},',
+      '}',
+    ].join('\n'),
+  );
+  const ctx = wow.readContext(file);
+  const summary = wow.summarize(ctx, file, Date.now());
+  const h = summary.huellas;
+  assert.equal(h.days.length, 2);
+  const d27 = h.days[0];
+  assert.equal(d27.date, '2026-11-27');
+  assert.deepEqual(d27.route.map((r) => r.place), ['El Cruce', 'Orgrimmar', 'Cuevas de los Lamentos', 'El Cruce']);
+  assert.deepEqual(d27.firsts, ['El Cruce', 'Orgrimmar', 'Cuevas de los Lamentos'], 'El Cruce solo cuenta la primera vez del día');
+  assert.equal(d27.route[1].via, 'v');
+  assert.equal(d27.route[2].via, 'm');
+  assert.equal(d27.route[2].died, true);
+  assert.deepEqual(d27.flights, [['El Cruce', 'Orgrimmar']]);
+  assert.equal(d27.m.pie, 128 + 64, 'a pie, también lo estimado en la mazmorra');
+  assert.equal(d27.dungeons[0].name, 'Cuevas de los Lamentos');
+  assert.equal(d27.mobs, 2);
+  assert.equal(d27.goldIn, 500);
+  assert.equal(d27.goldOut, 300);
+  // La traza llega tal cual; el primer punto: Los Baldíos en (0,1, 0,1) de su mapa, en píxeles del de Azeroth.
+  assert.equal(d27.trail.length, 5);
+  const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const n18 = (s) => [...s].reduce((a, ch) => a * 64 + B64.indexOf(ch), 0) / 10;
+  assert.deepEqual([d27.trail[0][0], n18(d27.trail[0].slice(1, 4)), n18(d27.trail[0].slice(4, 7))], ['s', 120.2, 287.2]);
+  assert.equal(d27.trail[2][0], 'v');
+  // Mobs y muertes, tal cual para el mapa.
+  assert.equal(d27.kills.length, 22);
+  assert.deepEqual(d27.killNames, ['Jabaespín']);
+  assert.deepEqual(d27.deathsAt, []);
+  // Las peleas de Spy de ese día: con su sitio en el mapa si se sabe dónde cae su zona.
+  assert.deepEqual(
+    d27.pvp.map((p) => [p.name, p.result, p.x === null ? null : Math.round(p.x * 10) / 10, p.y === null ? null : Math.round(p.y * 10) / 10]),
+    [
+      ['Morrigan-Noir', 'L', 300.6, 300.6],
+      ['Seal-Bow', 'W', 290.6, 300.6],
+      ['Karacha-Gb', 'W', null, null],
+    ],
+  );
+  assert.deepEqual(h.days[1].pvp, []);
+  const grave = h.days[1].deathsAt[0];
+  assert.ok(grave && grave.t > 0 && grave.x > 100 && grave.y > 100, 'la muerte del día siguiente, con su sitio');
+  // Y dónde caen continentes y capitales.
+  assert.deepEqual(summary.mapFrame.world, [1002, 668]);
+  assert.deepEqual(summary.mapFrame.continents, [{ cont: 1, mapID: 1414, x0: 12800, y0: 17066, x1: -11733, y1: -19734, rect: [0.05, 0.45, 0.1, 0.9] }]);
+  assert.deepEqual(summary.mapFrame.cities.map((c) => [c.mapID, c.art, c.tile, c.files.length]), [[1454, [1002, 668], [256, 256], 12]]);
+  assert.equal(h.days[1].slept, 'El Cruce');
+  assert.equal(h.knownBefore, 2);
+  assert.equal(h.discovered, 3);
+
+  const text = wow.buildContextText(ctx.snap, '¿qué hice ayer?', { huellas: h });
+  assert.match(text, /Diario: lo que ha hecho el jugador cada día/);
+  assert.match(text, /- viernes 27 de noviembre \(2026-11-27\): /);
+  assert.match(text, /20:00 El Cruce \(Los Baldíos\) \[primera vez\]; \d\d:\d\d Orgrimmar \[primera vez, llegó volando\]; \d\d:\d\d Cuevas de los Lamentos \[primera vez, mazmorra, murió aquí\]/);
+  assert.match(text, /vuelos: El Cruce → Orgrimmar/);
+  assert.match(text, /mobs que mató: Jabaespín ×1;/, 'la IA sabe qué mobs mató');
+  assert.match(text, /PvP \(de Spy\): ganó a Seal-Bow, Karacha-Gb; perdió contra Morrigan-Noir/, 'y sus peleas');
+  assert.match(text, /mazmorras: Cuevas de los Lamentos \(\d+ min, unos 64 m estimados\)/);
+  assert.match(text, /1 misión entregada, 2 mobs matados, 1 muerte, oro: ganó 5p y gastó 3p/);
+  assert.match(text, /cerró sesión descansando en El Cruce/);
+  // Sin Huellas (addon anterior) no se manda nada.
+  assert.doesNotMatch(wow.buildContextText(ctx.snap, '¿qué hice ayer?'), /Diario:/);
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
 async function testAuction() {
   const A = lauxlib.luaL_newstate();
   lualib.luaL_openlibs(A);
@@ -491,7 +767,7 @@ try {
   runLua(L, 'SlashCmdList.ARKY("")', 'help');
   const help = runLua(L, 'return table.concat(chat, "\\n")', 'chat2');
   assert.match(help, /^\|cff7ea6ffArky AI\|r: /m, 'los mensajes llevan el nombre nuevo');
-  assert.match(help, /v1.0.3 — comandos:/);
+  assert.match(help, /v1.0.4 — comandos:/);
   assert.match(help, /\/arky sync/);
   assert.match(help, /\/arky estado/);
   assert.match(help, /Ctrl-Mayús-S — lo mismo que \/arky sync/, 'la ayuda dice qué tecla tiene asignada');
@@ -675,16 +951,16 @@ try {
   fs.mkdirSync(svDir, { recursive: true });
 
   assert.deepEqual(wow.addonStatus(fakeWow, ADDON_DIR), {
-    wowFound: true, installedVersion: '', bundledVersion: '1.0.3',
+    wowFound: true, installedVersion: '', bundledVersion: '1.0.4',
   });
   const installed = wow.installAddon(fakeWow, ADDON_DIR);
-  assert.deepEqual(installed, { version: '1.0.3' });
+  assert.deepEqual(installed, { version: '1.0.4' });
   assert.equal(installed.version, wow.addonStatus(fakeWow, ADDON_DIR).bundledVersion);
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.lua')));
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc')));
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'Bindings.xml')));
   assert.deepEqual(wow.addonStatus(fakeWow, ADDON_DIR), {
-    wowFound: true, installedVersion: '1.0.3', bundledVersion: '1.0.3',
+    wowFound: true, installedVersion: '1.0.4', bundledVersion: '1.0.4',
   });
   assert.throws(() => wow.installAddon(path.join(fakeWow, 'no-existe'), ADDON_DIR), /No encuentro la carpeta/);
 
@@ -703,7 +979,7 @@ try {
   fs.mkdirSync(bare);
   fs.writeFileSync(path.join(bare, 'Wow.exe'), '');
   assert.equal(wow.isWowFolder(bare), true);
-  assert.equal(wow.installAddon(bare, ADDON_DIR).version, '1.0.3');
+  assert.equal(wow.installAddon(bare, ADDON_DIR).version, '1.0.4');
   assert.ok(fs.existsSync(path.join(bare, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc')));
   fs.rmSync(wowRoot, { recursive: true, force: true });
 
@@ -914,6 +1190,9 @@ try {
 
   // ---- Precios de la subasta con Auctionator ----
   await testAuction();
+
+  // ---- Huellas: lo que haces cada día ----
+  testHuellas();
 
   console.log('OK: todas las pruebas del addon pasaron');
 } catch (err) {

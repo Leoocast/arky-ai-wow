@@ -74,6 +74,14 @@ const PATHS = {
     </>
   ),
   list: <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />,
+  map: <path d="M9 4.5 3.5 6.5v13L9 17.5l6 2 5.5-2v-13l-5.5 2-6-2ZM9 4.5v13M15 6.5v13" />,
+  minus: <path d="M5 12h14" />,
+  fit: (
+    <>
+      <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+      <circle cx="12" cy="12" r="2.5" />
+    </>
+  ),
   route: (
     <>
       <circle cx="6" cy="18" r="2.5" />

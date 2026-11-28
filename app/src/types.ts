@@ -198,7 +198,142 @@ export interface ChatMessage extends ApiMessage {
   memory?: MemoryChange;
 }
 
-export type RightPanel = '' | 'quests' | 'items' | 'equipment' | 'professions';
+export type RightPanel = '' | 'quests' | 'items' | 'equipment' | 'professions' | 'huellas';
+
+/** Huellas (addon 1.0.4): cómo te moviste un día, en metros. */
+export interface HuellasMeters {
+  pie: number;
+  montura: number;
+  vuelo: number;
+  nado: number;
+  fantasma: number;
+}
+
+/** Un sitio del día, en el orden en que lo pisaste. */
+export interface HuellasStop {
+  /** Segundos desde las 0:00. */
+  t: number;
+  place: string;
+  zone: string;
+  /** 'v' llegaste volando, 'm' mazmorra. */
+  via: '' | 'v' | 'm';
+  died: boolean;
+  /** Primera vez que lo pisas (desde que tienes el addon y sin contar lo explorado antes). */
+  first: boolean;
+}
+
+export interface HuellasDay {
+  /** AAAA-MM-DD (fecha del PC). */
+  date: string;
+  /** Sesiones: [inicio, fin] en segundos desde las 0:00. */
+  sessions: [number, number][];
+  /** Segundos jugados. */
+  played: number;
+  m: HuellasMeters;
+  total: number;
+  jumps: number;
+  falls: number;
+  /** Segundos quieto y AFK. */
+  still: number;
+  afk: number;
+  levels: [number, number];
+  xp: number;
+  quests: number;
+  mobs: number;
+  deaths: number;
+  /** Cobre. */
+  goldIn: number;
+  goldOut: number;
+  items: number;
+  fish: number;
+  route: HuellasStop[];
+  firsts: string[];
+  flights: [string, string][];
+  /** Mazmorras: segundos dentro y metros (estimados). */
+  dungeons: { name: string; secs: number; meters: number }[];
+  /** Dónde cerraste sesión descansando (posada o capital). */
+  slept: string | null;
+  /** La traza (addon 1.0.4): por donde fuiste, tal como la guarda el addon (src/trail.ts la lee). Vacía antes. */
+  trail?: string[];
+  /** Dónde moriste (addon 1.0.4): el segundo del día y el sitio en unidades del mundo (en mazmorras no hay). */
+  deathsAt?: { t: number; x: number; y: number }[];
+  /** Los mobs que mataste (addon 1.0.4), tal como los guarda el addon (src/trail.ts, decodeKills), y sus nombres. */
+  kills?: string;
+  killNames?: string[];
+  /** Las peleas contra jugadores de ese día, de Spy si está instalado (x, y: null si no se sabe dónde cae su zona). */
+  pvp?: PvpFight[];
+}
+
+/** Una pelea contra un jugador (de Spy): W ganaste, L perdiste, P probablemente ganaste. */
+export interface PvpFight {
+  t: number;
+  name: string;
+  result: 'W' | 'L' | 'P';
+  how: string;
+  cls: string;
+  level: number;
+  guild: string;
+  x: number | null;
+  y: number | null;
+}
+
+/** Cómo está cortado el mapa de OpenMap (electron/openmap.cjs). Coordenadas en píxeles del mapa de Azeroth. */
+export interface OpenMapInfo {
+  version: string;
+  /** Píxeles de tesela por unidad del mundo, lado de la tesela y lo que avanza cada una (en px de tesela). */
+  px: number;
+  size: number;
+  step: number;
+  /** Las teselas que hay (columna, fila). */
+  tiles: [number, number][];
+  /** El mapa de Azeroth de debajo: 4 x 3 teselas de 256 unidades (1002 x 668 de mapa). */
+  world: { cols: number; rows: number; tile: number; width: number; height: number } | null;
+  /** ¿Se pueden leer los archivos del juego? (para el minimapa y las capitales) */
+  game?: boolean;
+  /** Los cuadros del minimapa que hay en cada continente (x * 64 + y). */
+  minimap?: Record<string, number[]> | null;
+  /** Dónde caen continentes y capitales (addon 1.0.4); null si aún no se ha hecho /reload con él. */
+  frame?: MapFrame | null;
+  /** Las capitales que OpenMap recorta a su forma (las demás, en redondo). */
+  cityMasks?: number[];
+}
+
+/** Un continente: sus esquinas en yardas (arriba a la izquierda y abajo a la derecha) y su sitio en el mapa (0..1). */
+export interface MapContinent {
+  cont: number;
+  mapID: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  rect: [number, number, number, number];
+}
+
+/** Una capital: su sitio en el mapa (0..1), el tamaño de su arte y de sus piezas, y los archivos de las piezas. */
+export interface MapCity {
+  mapID: number;
+  rect: [number, number, number, number];
+  art: [number, number];
+  tile: [number, number];
+  files: number[];
+}
+
+export interface MapFrame {
+  world: [number, number];
+  continents: MapContinent[];
+  cities: MapCity[];
+  /** Dónde cae cada zona (addon 1.0.4): [l, r, t, b] de 0 a 1. */
+  zones?: Record<string, [number, number, number, number]>;
+}
+
+export interface HuellasSummary {
+  /** Desde cuándo cuenta (segundos). */
+  since: number | null;
+  /** Del más antiguo al más reciente. */
+  days: HuellasDay[];
+  knownBefore: number;
+  discovered: number;
+}
 
 export interface QuestDetail {
   id: number | null;
@@ -343,6 +478,8 @@ export interface ContextSummary {
   questieDB?: boolean;
   /** Precios de la subasta que exportó el addon desde Auctionator (null si no hay). */
   auction?: { addon: string; realm: string; count: number; newestAt: number | null } | null;
+  /** Huellas (addon 1.0.4): lo que hace cada día; null si el addon es anterior. */
+  huellas?: HuellasSummary | null;
   errors?: string[];
 }
 
@@ -382,6 +519,8 @@ export interface ArkyBridge {
   isWowRunning(): Promise<boolean>;
   /** Qué addons recomendados (QuestieDB, Auctionator, waypoints) hay en AddOns; null si no se encuentra WoW. */
   checkAddons(): Promise<RecommendedAddon[] | null>;
+  /** El mapa del mundo de OpenMap, si está instalado (sus teselas se piden a arkymap://t/...). */
+  openMapInfo(): Promise<OpenMapInfo | null>;
   onContext(cb: (s: ContextState) => void): () => void;
   signIn(opts?: { forceConsent?: boolean }): Promise<AuthResult>;
   signOut(): Promise<AuthResult>;

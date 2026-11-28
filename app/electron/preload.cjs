@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('arky', {
   detectWow: () => ipcRenderer.invoke('wow:detect'),
   isWowRunning: () => ipcRenderer.invoke('wow:running'),
   checkAddons: () => ipcRenderer.invoke('addons:check'),
+  openMapInfo: () => ipcRenderer.invoke('openmap:info'),
   onContext: (cb) => subscribe('context:update', cb),
   signIn: (opts) => ipcRenderer.invoke('auth:signin', opts),
   signOut: () => ipcRenderer.invoke('auth:signout'),
