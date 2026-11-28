@@ -734,7 +734,7 @@ kbd {
   margin-top: 3px;
 }
 
-/* Mascota oculta (Ajustes → Ventana): sin el compañero en las respuestas ni en el chat nuevo. */
+/* Mascota oculta (Ajustes → Apariencia): sin el compañero en las respuestas ni en el chat nuevo. */
 :root[data-mascot='oculta'] .msg.ai {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -3641,6 +3641,9 @@ li > .way {
 .settings {
   flex: 1;
   min-height: 0;
+  /* En columna: la página ocupa el sitio que sobra y los botones de guardar quedan siempre abajo. */
+  display: flex;
+  flex-direction: column;
   overflow-y: auto;
   padding: 4px 20px 0;
   user-select: text;
@@ -3648,17 +3651,186 @@ li > .way {
   scrollbar-color: var(--border-2) transparent;
 }
 
-/* Secciones en tarjetas, en dos columnas cuando hay sitio (una sola en ventanas estrechas). */
-.settings-grid {
-  columns: 2 320px;
-  column-gap: 14px;
+/* Settings pinta su cabecera (volver, título y ✕) y debajo la página que se desplaza. */
+.s-root {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* «Volver al menú»: la flecha hacia la izquierda, antes del título. */
+.m-head .s-back {
+  margin: 0 8px 0 -6px;
+}
+
+.m-head .s-back .i {
+  transform: rotate(90deg);
+}
+
+.m-head .s-title {
+  animation: titleSwap 0.4s var(--out);
+}
+
+/* Cada página (el menú o una categoría): una columna centrada, que entra desde el lado hacia el que vas. */
+.s-page {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
   padding-top: 4px;
+  animation: sPageIn 0.32s var(--out) both;
+}
+
+.s-page[data-dir='back'] {
+  animation-name: sPageBack;
+}
+
+@keyframes sPageIn {
+  from {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+}
+
+@keyframes sPageBack {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+}
+
+/* El menú: una tarjeta por categoría, con su icono, lo que hay ahora y la flecha. */
+/* La página del menú en columna: las tarjetas crecen para llenar el alto que hay (sin pasarse de grandes). */
+.s-page:has(> .s-menu) {
+  display: flex;
+  flex-direction: column;
+}
+
+.s-menu {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-auto-rows: minmax(104px, 1fr);
+  gap: 12px;
+  max-height: 500px;
+  margin-bottom: 14px;
+}
+
+.s-cat {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  padding: 14px 16px 14px 18px;
+  border-radius: 14px;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  animation: msgIn 0.45s var(--out) both;
+  transition:
+    border-color 0.2s,
+    background 0.2s,
+    transform 0.25s var(--spring);
+}
+
+.s-cat:nth-child(2) {
+  animation-delay: 30ms;
+}
+.s-cat:nth-child(3) {
+  animation-delay: 60ms;
+}
+.s-cat:nth-child(4) {
+  animation-delay: 90ms;
+}
+.s-cat:nth-child(5) {
+  animation-delay: 120ms;
+}
+
+.s-cat:hover {
+  border-color: var(--border-2);
+  background: var(--surface-2);
+}
+
+.s-cat:hover .s-cat-go {
+  color: var(--accent);
+  transform: rotate(-90deg) translateY(2px);
+}
+
+.s-cat:active {
+  transform: scale(0.985);
+}
+
+/* El icono del juego de la categoría, en su hueco */
+.s-cat-ic {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  color: var(--accent);
+  background: rgba(var(--accent-rgb), 0.12);
+}
+
+.s-cat-ic .ico {
+  --ico-radius: 10px;
+}
+
+/* Falta algo en esa categoría: un punto de aviso en el icono (y el texto en ámbar). */
+.s-cat[data-warn] .s-cat-ic::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--warn);
+  box-shadow: 0 0 0 2px var(--bg-2);
+}
+
+.s-cat-t {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.s-cat-t b {
+  font-size: 17px;
+  font-weight: 650;
+}
+
+/* Lo que hay ahora, en hasta dos líneas */
+.s-cat-t small {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.s-cat-t small.warn-text {
+  color: var(--warn);
+}
+
+.s-cat-go {
+  flex: none;
+  color: var(--faint);
+  transform: rotate(-90deg);
+  transition:
+    transform 0.25s var(--spring),
+    color 0.2s;
 }
 
 .settings section {
-  display: inline-block;
-  width: 100%;
-  break-inside: avoid;
   margin: 0 0 14px;
   padding: 14px 16px 6px;
   border-radius: 14px;
@@ -3707,16 +3879,21 @@ li > .way {
   color: var(--faint);
 }
 
-/* Mascota (Ajustes → Ventana): una tarjeta por opción, con la mascota en vivo en el tema de ahora. */
-.mascot-opts {
+/* Tarjetas de opciones (OptionCards.tsx): el tema, la mascota y su estilo, y el botón flotante. Una por opción, con
+   su vista previa, su nombre y una línea. */
+.opt-cards {
   display: grid;
-  /* Dos por fila como mucho (las cuatro en 2 × 2); una sola en ventanas estrechas. */
-  grid-template-columns: repeat(auto-fill, minmax(max(210px, calc(50% - 4px)), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
   gap: 8px;
   margin-top: 2px;
 }
 
-.mascot-opt {
+/* La explicación de debajo, separada de las tarjetas (.hint sube un poco para ir pegada a los campos). */
+.opt-cards + .hint {
+  margin-top: 10px;
+}
+
+.opt-card {
   position: relative;
   display: flex;
   align-items: center;
@@ -3731,21 +3908,28 @@ li > .way {
   transition:
     border-color 0.2s,
     box-shadow 0.2s,
-    background 0.2s;
+    background 0.2s,
+    opacity 0.2s;
 }
 
-.mascot-opt:hover {
+.opt-card:hover:not(:disabled) {
   border-color: rgba(var(--accent-rgb), 0.55);
 }
 
-.mascot-opt[aria-checked='true'] {
+.opt-card[aria-checked='true'] {
   border-color: var(--accent);
   background: linear-gradient(180deg, rgba(var(--accent-rgb), 0.1), rgba(var(--accent-rgb), 0.03)), var(--surface);
   box-shadow: 0 0 0 1px var(--accent);
 }
 
+/* La opción no aplica ahora (el estilo, con la mascota original) */
+.opt-card:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 /* El radio, arriba a la derecha */
-.mascot-opt::after {
+.opt-card::after {
   content: '';
   position: absolute;
   top: 9px;
@@ -3757,13 +3941,13 @@ li > .way {
   border: 1.5px solid var(--border-2);
 }
 
-.mascot-opt[aria-checked='true']::after {
+.opt-card[aria-checked='true']::after {
   border-color: var(--accent);
   background: radial-gradient(circle, var(--accent) 0 3.4px, transparent 4px);
 }
 
-/* Hueco de la mascota: con sitio arriba para los cuernitos y la nube */
-.mascot-pv {
+/* Hueco de la vista previa: con sitio arriba para los cuernitos y la nube de la mascota */
+.opt-pv {
   flex: none;
   display: grid;
   place-items: center;
@@ -3774,32 +3958,180 @@ li > .way {
   background: var(--bg);
 }
 
-.mascot-none {
-  width: 26px;
-  height: 26px;
-  fill: none;
-  stroke: var(--faint);
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.mascot-t {
+.opt-t {
   min-width: 0;
 }
 
-.mascot-t b {
+.opt-t b {
   display: block;
   font-size: 13px;
   font-weight: 600;
 }
 
-.mascot-t small {
+.opt-t small {
   display: block;
   margin-top: 2px;
   font-size: 12px;
   line-height: 1.35;
   color: var(--muted);
+}
+
+/* Un grupo de tarjetas después de una fila de ajustes (el botón flotante en General): con aire arriba */
+.row + .field:has(> .opt-cards) {
+  margin-top: 12px;
+}
+
+/* Botón flotante: la mascota con un iconito del juego en la esquina (espada: sobre el juego; reloj: siempre) */
+.opt-badged {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.opt-badge {
+  position: absolute;
+  right: -9px;
+  bottom: -7px;
+  box-shadow:
+    0 0 0 1px #000,
+    0 0 0 2px rgba(255, 255, 255, 0.18);
+}
+
+/* Miniatura de cada tema: una ventanita con su marco, su título (::before), un botón (::after) y dos líneas de
+   texto (i), con los colores de ese tema aunque la interfaz lleve otro. */
+.skin-pv {
+  position: relative;
+  display: block;
+  width: 42px;
+  height: 32px;
+  margin-top: -4px;
+  border-radius: 6px;
+  color: #98a1b0;
+}
+
+.skin-pv::before,
+.skin-pv::after,
+.skin-pv i {
+  content: '';
+  position: absolute;
+}
+
+.skin-pv::before {
+  left: 7px;
+  right: 7px;
+  top: 5px;
+  height: 6px;
+  border-radius: 2px;
+}
+
+.skin-pv::after {
+  right: 6px;
+  bottom: 5px;
+  width: 15px;
+  height: 7px;
+  border-radius: 3px;
+}
+
+.skin-pv i {
+  left: 7px;
+  bottom: 6px;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  box-shadow: 0 -4px 0 currentColor;
+  opacity: 0.55;
+}
+
+.skin-pv[data-pv='default'] {
+  background: #14171d;
+  box-shadow: inset 0 0 0 1px #3a404c;
+}
+
+.skin-pv[data-pv='default']::before {
+  background: #252a33;
+}
+
+.skin-pv[data-pv='default']::after {
+  background: #5b86f0;
+}
+
+/* Moderno y Clásico: el marco como aro (border con degradado), con el filo dorado o el estandarte granate */
+.skin-pv:is([data-pv='moderno'], [data-pv='clasico'], [data-pv='juego']) {
+  border: 3px solid transparent;
+  border-radius: 4px;
+}
+
+.skin-pv[data-pv='moderno'] {
+  color: #b2a689;
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgba(120, 92, 40, 0.3), transparent 60%) padding-box,
+    linear-gradient(180deg, #10100e, #060607) padding-box,
+    linear-gradient(180deg, #5a4d3a, #2a241d 30%, #14110e 62%, #30291f) border-box;
+  box-shadow:
+    0 0 0 1px #000,
+    inset 0 0 0 1px rgba(214, 172, 82, 0.6);
+}
+
+.skin-pv[data-pv='moderno']::before {
+  left: 4px;
+  right: 4px;
+  top: 2px;
+  background: linear-gradient(180deg, #24201a, #0c0b09);
+  box-shadow: 0 0 0 1px #6b5a34;
+}
+
+.skin-pv[data-pv='moderno']::after {
+  right: 3px;
+  bottom: 3px;
+  background: radial-gradient(130% 110% at 50% 8%, #8e1208, #2a0100);
+  box-shadow: 0 0 0 1px #b48b3a;
+}
+
+.skin-pv[data-pv='clasico'] {
+  color: #b4b4bb;
+  background:
+    linear-gradient(180deg, #141417, #08080a) padding-box,
+    linear-gradient(150deg, #c9c9c9, #7a7a7a 18%, #3e3e3e 46%, #626262 72%, #262626) border-box;
+  box-shadow: 0 0 0 1px #000;
+}
+
+.skin-pv[data-pv='clasico']::before {
+  left: 4px;
+  right: 4px;
+  top: 2px;
+  background: linear-gradient(180deg, #6b1c12, #250604);
+  box-shadow: 0 0 0 1px #000;
+}
+
+.skin-pv[data-pv='clasico']::after {
+  right: 3px;
+  bottom: 3px;
+  background: radial-gradient(130% 110% at 50% 8%, #a8180c, #320200);
+  box-shadow: 0 0 0 1px #000;
+}
+
+/* Juego: el borde y el mármol de los diálogos del juego (solo se ofrece si están las texturas) */
+.skin-pv[data-pv='juego'] {
+  color: #d8d0c0;
+  background: url('arkytex://t/marble.png') center / 64px, #0b0b0c;
+  border-image: url('arkytex://t/dialog-border.png') 32 / 6px / 0 round;
+}
+
+.skin-pv[data-pv='juego']::before {
+  left: 5px;
+  right: 5px;
+  top: 0;
+  height: 7px;
+  background: linear-gradient(180deg, #8a6a2a, #3a2a10);
+  box-shadow: 0 0 0 1px #000;
+}
+
+.skin-pv[data-pv='juego']::after {
+  right: 3px;
+  bottom: 3px;
+  background: radial-gradient(130% 110% at 50% 8%, #a8180c, #320200);
+  box-shadow: 0 0 0 1px #000;
 }
 
 .row {
@@ -4059,6 +4391,11 @@ input[type='range'] {
   color: var(--warn);
 }
 
+.settings > .notice {
+  max-width: 760px;
+  margin: 4px auto 10px;
+}
+
 .settings-actions {
   position: sticky;
   bottom: 0;
@@ -4067,7 +4404,7 @@ input[type='range'] {
   gap: 8px;
   flex-wrap: wrap;
   margin: 0 -20px;
-  padding: 12px 20px 16px;
+  padding: 12px max(20px, calc(20px + (100% - 760px) / 2)) 16px;
   background: linear-gradient(transparent, var(--surface) 30%);
 }
 
@@ -4136,6 +4473,18 @@ input[type='range'] {
   margin: 0;
   font-size: 13px;
   font-weight: 650;
+}
+
+.settings section > .addon-check:first-child {
+  margin-top: 0;
+}
+
+.settings section .addon-check h3 {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--faint);
 }
 
 .addon-item .account-row {

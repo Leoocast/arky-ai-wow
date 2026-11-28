@@ -98,6 +98,29 @@ const PATHS = {
       <rect x="12" y="12" width="6" height="4" rx="1" fill="currentColor" />
     </>
   ),
+  // Categorías de Ajustes
+  sparkle: (
+    <>
+      <path d="M10.5 3.5c.6 4.4 2.4 6.2 6.8 6.8-4.4.6-6.2 2.4-6.8 6.8-.6-4.4-2.4-6.2-6.8-6.8 4.4-.6 6.2-2.4 6.8-6.8Z" />
+      <path d="M18.5 15v5M16 17.5h5" />
+    </>
+  ),
+  sword: <path d="M14.5 17.5 3.5 6.5v-3h3l11 11M13 19l6-6M16 16l4 4M19 21l2-2" />,
+  palette: (
+    <>
+      <path d="M12 3a9 9 0 0 0 0 18c1 0 1.7-.7 1.7-1.6 0-.5-.2-.9-.5-1.2a1.6 1.6 0 0 1 1.2-2.7H16a5 5 0 0 0 5-5C21 6.6 17 3 12 3Z" />
+      <circle cx="7.5" cy="11.5" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="10" cy="7.5" r="1.1" fill="currentColor" stroke="none" />
+      <circle cx="14.7" cy="7.5" r="1.1" fill="currentColor" stroke="none" />
+    </>
+  ),
+  sliders: (
+    <>
+      <path d="M4 7h8M17 7h3M4 17h3M12 17h8" />
+      <circle cx="14.5" cy="7" r="2.5" />
+      <circle cx="9.5" cy="17" r="2.5" />
+    </>
+  ),
 } as const;
 
 export type IconName = keyof typeof PATHS;

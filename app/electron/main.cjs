@@ -108,19 +108,22 @@ const DEFAULT_SETTINGS = {
   // Idioma de la interfaz: 'auto' (el del cliente de WoW), 'es' o 'en'. La IA responde en el idioma en que se le escriba.
   language: 'auto',
   // Vista de inventario expandida (se recuerda: al abrir Objetos o Equipo vuelve así).
-  wideView: false,
   // Botón flotante sobre el juego para abrir Arky AI con un clic (y su posición, si se movió).
   bubble: true,
+  // Con el botón activado: verlo siempre (true) o solo con WoW delante (false).
+  bubbleAlways: false,
   bubblePos: null,
   // Mini reproductor de vídeos: dónde se dejó (null: junto al compañero) y ancho del vídeo en px.
   videoMiniPos: null,
   videoMiniWidth: 320,
   // Sin animaciones ni transiciones (interfaz y botón flotante).
   reduceMotion: false,
-  // Tema de la interfaz: 'default' (el de siempre), 'moderno' o 'clasico' (menús de WoW). Solo cambia el aspecto.
-  skin: 'default',
+  // Tema de la interfaz: 'default' (el azul de antes), 'moderno' o 'clasico' (menús de WoW) o 'juego'. Solo cambia
+  // el aspecto. Por defecto, Moderno.
+  skin: 'moderno',
   // Cómo se ve la mascota, aparte del tema: 'original', 'tema' (vestida con el tema), 'boton' (sin cara) u 'oculta' (sin mascota en el chat).
-  mascot: 'original',
+  // Por defecto, solo el botón (con el estilo del tema).
+  mascot: 'boton',
   // Estilo de la mascota vestida o del botón: 'auto' (el del tema) o uno de los temas, aunque la interfaz lleve otro.
   mascotStyle: 'auto',
   // Sitios cuyos enlaces se abren sin preguntar ("No volver a preguntar para este sitio").
@@ -1037,8 +1040,8 @@ function registerIpc() {
       settings.webSearch = patch.webSearch;
       webSearchUnsupported = false;
     }
-    if (typeof patch.wideView === 'boolean') settings.wideView = patch.wideView;
     if (typeof patch.bubble === 'boolean') settings.bubble = patch.bubble;
+    if (typeof patch.bubbleAlways === 'boolean') settings.bubbleAlways = patch.bubbleAlways;
     if (typeof patch.reduceMotion === 'boolean') settings.reduceMotion = patch.reduceMotion;
     if (SKINS.includes(patch.skin)) settings.skin = patch.skin;
     if (MASCOTS.includes(patch.mascot)) settings.mascot = patch.mascot;

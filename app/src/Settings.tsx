@@ -1,24 +1,55 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import MemorySection from './MemorySection';
 import AddonCheck from './AddonCheck';
 import Icon from './Icon';
 import Companion from './Companion';
+import OptionCards, { SkinSwatch } from './OptionCards';
+import { Ico } from './WowIcon';
 import Seg from './Seg';
 import { GAME_VERSIONS } from './wow';
 import { addonInstallNotice, addonNeedsInstall } from './addon-notice';
 import { LANGS, timeAgo, useT, type LangSetting, type TKey } from './i18n';
-import { applyMascot, applySkin, cachedSkin } from './skin';
+import { applyMascot, applySkin, cachedSkin, DEFAULT_MASCOT } from './skin';
 import { MASCOTS, SKINS, type AuthMode, type ContextState, type Mascot, type MascotStyle, type ModelOption, type Profile, type PublicSettings, type Skin } from './types';
 
 const SKIN_LABEL: Record<Skin, TKey> = { default: 'settings.skinDefault', moderno: 'settings.skinModerno', clasico: 'settings.skinClasico', juego: 'settings.skinJuego' };
+// En las tarjetas: el nombre corto y una línea con cómo es.
+const SKIN_CARD: Record<Skin, TKey> = { default: 'settings.skinCardDefault', moderno: 'settings.skinCardModerno', clasico: 'settings.skinCardClasico', juego: 'settings.skinCardJuego' };
+const SKIN_CARD_HINT: Record<Skin, TKey> = { default: 'settings.skinCardDefaultHint', moderno: 'settings.skinCardModernoHint', clasico: 'settings.skinCardClasicoHint', juego: 'settings.skinCardJuegoHint' };
 
-// Opciones de mascota: nombre y, según el estilo, cómo se ve (diseño: dev/mocks/mascota.html).
+// Botón flotante: sobre el juego (solo con WoW delante), siempre (aunque el juego no esté) u oculto.
+type BubbleMode = 'juego' | 'siempre' | 'oculto';
+
+// Opciones de mascota: nombre y, según el tema, cómo se ve (diseño: dev/mocks/mascota.html).
 const MASCOT_LABEL: Record<Mascot, TKey> = { original: 'settings.mascotOriginal', tema: 'settings.mascotTema', boton: 'settings.mascotBoton', oculta: 'settings.mascotOculta' };
 const MASCOT_HINT: Record<Mascot, Record<Skin, TKey>> = {
   original: { default: 'settings.mascotOriginalHint', moderno: 'settings.mascotOriginalHint', clasico: 'settings.mascotOriginalHint', juego: 'settings.mascotOriginalHint' },
   tema: { default: 'settings.mascotTemaDefault', moderno: 'settings.mascotTemaModerno', clasico: 'settings.mascotTemaClasico', juego: 'settings.mascotTemaJuego' },
   boton: { default: 'settings.mascotBotonDefault', moderno: 'settings.mascotBotonModerno', clasico: 'settings.mascotBotonClasico', juego: 'settings.mascotBotonJuego' },
   oculta: { default: 'settings.mascotOcultaHint', moderno: 'settings.mascotOcultaHint', clasico: 'settings.mascotOcultaHint', juego: 'settings.mascotOcultaHint' },
+};
+
+// Ajustes se abre en un menú de categorías; cada una es una página con «volver» arriba.
+export type SettingsPage = 'ia' | 'memoria' | 'juego' | 'apariencia' | 'general';
+const PAGES: SettingsPage[] = ['ia', 'memoria', 'juego', 'apariencia', 'general'];
+const PAGE_LABEL: Record<SettingsPage, TKey> = {
+  ia: 'settings.aiTitle',
+  memoria: 'memory.title',
+  juego: 'settings.pageGame',
+  apariencia: 'settings.pageLook',
+  general: 'settings.pageGeneral',
+};
+// En el menú, el icono del juego de cada categoría (los de objetos y hechizos del CDN, como en el resto de la app).
+const PAGE_WOW_ICON: Record<SettingsPage, string> = { ia: 'spell_holy_magicalsentry', memoria: 'inv_misc_book_09', juego: 'inv_sword_04', apariencia: 'trade_tailoring', general: 'trade_engineering' };
+/** La página en la que está cada sitio al que se puede saltar al abrir Ajustes (`focus`). */
+const FOCUS_PAGE: Record<string, SettingsPage> = {
+  ia: 'ia',
+  avanzado: 'ia',
+  memoria: 'memoria',
+  juego: 'juego',
+  apariencia: 'apariencia',
+  general: 'general',
+  ventana: 'general',
 };
 
 interface Props {
@@ -28,10 +59,14 @@ interface Props {
   onCtx(c: ContextState): void;
   onSaved(s: PublicSettings): void;
   onDone(): void;
+  /** Cerrar Ajustes (sin él no hay ✕: falta conectar la IA). */
+  onClose?(): void;
   /** Volver a mostrar la bienvenida del primer arranque. */
   onWelcome(): void;
-  /** Sección a la que desplazarse al abrir (por ejemplo, 'memoria'). */
+  /** Página (o sitio dentro de una, como 'avanzado') con que se abre; sin él, el menú. */
   focus?: string;
+  /** Esc: App llama aquí primero; si estás en una página, vuelve al menú y devuelve true. */
+  backRef?: React.MutableRefObject<(() => boolean) | null>;
 }
 
 type Notice = { kind: 'ok' | 'warn'; text: string } | null;
@@ -57,11 +92,58 @@ function baseUrlHost(raw: string): string {
   }
 }
 
-export default function Settings({ settings, models, ctx, onCtx, onSaved, onDone, onWelcome, focus }: Props) {
+export default function Settings({ settings, models, ctx, onCtx, onSaved, onDone, onClose, onWelcome, focus, backRef }: Props) {
   const t = useT();
+  const [notice, setNotice] = useState<Notice>(null);
+  const [page, setPage] = useState<SettingsPage | null>(focus ? (FOCUS_PAGE[focus] ?? null) : null);
+  // Hacia dónde se mueve la página al cambiar (entrar a una categoría o volver al menú).
+  const [dir, setDir] = useState<'in' | 'back'>('in');
+  const bodyRef = useRef<HTMLFormElement>(null);
+  const backBtnRef = useRef<HTMLButtonElement>(null);
+  // La categoría de la que vienes, para devolverle el foco al volver al menú.
+  const cameFrom = useRef<SettingsPage | null>(null);
+
+  const go = (next: SettingsPage | null) => {
+    setNotice(null);
+    setDir(next ? 'in' : 'back');
+    if (!next) cameFrom.current = page;
+    setPage(next);
+  };
+
+  // Al cambiar de página se empieza por arriba, y el foco va a «volver» (o a la categoría de la que vienes).
   useEffect(() => {
-    if (focus) document.getElementById(focus)?.scrollIntoView({ block: 'start' });
+    bodyRef.current?.scrollTo({ top: 0 });
+    if (page) backBtnRef.current?.focus({ preventScroll: true });
+    else if (cameFrom.current) bodyRef.current?.querySelector<HTMLElement>(`[data-page="${cameFrom.current}"]`)?.focus({ preventScroll: true });
+  }, [page]);
+
+  useEffect(() => {
+    if (focus && !FOCUS_PAGE[focus]) return;
+    setPage(focus ? FOCUS_PAGE[focus] : null);
+    // Un sitio dentro de la página (como 'avanzado'): se baja hasta él.
+    if (focus && focus !== FOCUS_PAGE[focus]) requestAnimationFrame(() => document.getElementById(focus)?.scrollIntoView({ block: 'start' }));
   }, [focus]);
+
+  useEffect(() => {
+    if (!backRef) return;
+    backRef.current = page
+      ? () => {
+          go(null);
+          return true;
+        }
+      : null;
+    return () => {
+      backRef.current = null;
+    };
+  });
+
+  // Cuántos recuerdos hay, para el menú.
+  const [memoryCount, setMemoryCount] = useState<number | null>(null);
+  useEffect(() => {
+    window.arky.memoryList().then((l) => setMemoryCount(l.length));
+    return window.arky.onMemory((l) => setMemoryCount(l.length));
+  }, []);
+
   const [wowPath, setWowPath] = useState(ctx?.wowPath ?? '');
   const [useGameContext, setUseGameContext] = useState(ctx?.useGameContext ?? true);
   const [installing, setInstalling] = useState(false);
@@ -75,9 +157,10 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onDone
   const [hotkey, setHotkey] = useState(settings.hotkey);
   const [hideOnBlur, setHideOnBlur] = useState(settings.hideOnBlur);
   const [bubble, setBubble] = useState(settings.bubble);
+  const [bubbleMode, setBubbleMode] = useState<BubbleMode>(!settings.bubble ? 'oculto' : settings.bubbleAlways ? 'siempre' : 'juego');
   const [reduceMotion, setReduceMotion] = useState(settings.reduceMotion);
   const [skin, setSkin] = useState<Skin>(settings.skin ?? cachedSkin());
-  const [mascot, setMascot] = useState<Mascot>(settings.mascot ?? 'original');
+  const [mascot, setMascot] = useState<Mascot>(settings.mascot ?? DEFAULT_MASCOT);
   const [mascotStyle, setMascotStyle] = useState<MascotStyle>(settings.mascotStyle ?? 'auto');
   // El estilo con que se ve la mascota: el elegido o, con «El del tema», el tema de arriba.
   const lookStyle: Skin = mascotStyle === 'auto' ? skin : mascotStyle;
@@ -88,7 +171,6 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onDone
   const [openAtLogin, setOpenAtLogin] = useState(settings.openAtLogin);
   const [showAdvanced, setShowAdvanced] = useState(settings.authMode === 'apikey' || focus === 'avanzado');
   const [busy, setBusy] = useState<'' | 'save' | 'signin' | 'signout'>('');
-  const [notice, setNotice] = useState<Notice>(null);
 
   const account = settings.account;
   // Lo que se muestra en el selector de modelo cuando la lista aún no llegó.
@@ -108,6 +190,19 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onDone
     applyMascot(v, mascotStyle);
     const { settings: next } = await window.arky.saveSettings({ mascot: v });
     onSaved(next);
+  };
+  // Tema: se ve al momento; se guarda con los ajustes (y en local, para el próximo arranque).
+  const pickSkin = async (v: Skin) => {
+    setSkin(v);
+    applySkin(v);
+    const { settings: next } = await window.arky.saveSettings({ skin: v });
+    onSaved(next);
+  };
+  // Botón flotante: se aplica al momento (sin esperar a Guardar).
+  const pickBubble = (v: BubbleMode) => {
+    setBubbleMode(v);
+    setBubble(v !== 'oculto');
+    void window.arky.saveSettings(v === 'oculto' ? { bubble: false } : { bubble: true, bubbleAlways: v === 'siempre' });
   };
   const pickMascotStyle = async (v: MascotStyle) => {
     setMascotStyle(v);
@@ -246,450 +341,563 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onDone
     setNotice({ kind: 'ok', text: t('settings.keyCleared') });
   };
 
+  // Lo que se ve de cada categoría en el menú, con aviso si falta algo.
+  const summary = (p: SettingsPage): { text: string; warn?: boolean } => {
+    switch (p) {
+      case 'ia':
+        if (settings.authMode === 'groq')
+          return settings.hasGroqKey
+            ? { text: t('settings.sumAiGroq', { hint: settings.groqKeyHint }) }
+            : { text: t('settings.sumAiGroqNoKey'), warn: true };
+        if (settings.authMode === 'apikey')
+          return settings.hasKey
+            ? { text: t('settings.sumAiApiKey', { hint: settings.keyHint }) }
+            : { text: t('settings.sumAiApiKeyMissing'), warn: true };
+        if (!account.signedIn) return { text: t('settings.sumAiOff'), warn: true };
+        if (!account.planUsage) return { text: t('settings.sumAiNoPlan'), warn: true };
+        return { text: t('settings.sumAiChatgpt', { who: account.name || account.email || t('settings.yourAccount') }) };
+      case 'memoria':
+        // Mientras llega la lista, un hueco del mismo alto (sin texto).
+        if (memoryCount == null) return { text: '\u00a0' };
+        if (memoryCount === 0) return { text: t('settings.sumMemoryNone') };
+        return { text: memoryCount === 1 ? t('settings.sumMemoryOne') : t('settings.sumMemoryMany', { n: memoryCount }) };
+      case 'juego':
+        if (!addon?.installedVersion) return { text: t('settings.sumGameNoAddon'), warn: true };
+        if (needsUpdate) return { text: t('settings.sumGameUpdate', { version: addon.bundledVersion ?? '' }), warn: true };
+        if (!ctx?.useGameContext) return { text: t('settings.sumGameOff') };
+        if (gameChar) return { text: t('settings.receivingFrom', { name: gameChar.name }) };
+        return { text: t('settings.sumGameInstalled', { version: addon.installedVersion }) };
+      case 'apariencia':
+        return { text: t('settings.sumLook', { skin: t(SKIN_LABEL[skin]), mascot: t(MASCOT_LABEL[mascot]) }) };
+      case 'general': {
+        if (!settings.hotkeyActive) return { text: t('settings.sumHotkeyBusy', { key: settings.hotkey }), warn: true };
+        const lang =
+          settings.language === 'auto'
+            ? t('settings.languageAutoShort')
+            : (LANGS.find((l) => l.id === settings.language)?.label ?? settings.language);
+        return { text: t('settings.sumGeneral', { key: settings.hotkey, lang }) };
+      }
+    }
+  };
+
   return (
-    <form
-      className="settings"
-      onSubmit={(e) => {
-        e.preventDefault();
-        save(true);
+    <div
+      className="s-root"
+      onMouseUp={(e) => {
+        // El botón «atrás» del ratón también vuelve al menú.
+        if (e.button === 3 && page) go(null);
       }}
     >
-      <div className="settings-grid">
-      <section>
-        <h2>{t('settings.aiTitle')}</h2>
-        <Seg<'chatgpt' | 'groq'>
-          className="provider"
-          ariaLabel={t('settings.aiTitle')}
-          value={provider}
-          onChange={(p) => {
-            setNotice(null);
-            setAuthMode(p);
-          }}
-          options={[
-            { value: 'chatgpt', label: 'ChatGPT' },
-            { value: 'groq', label: t('settings.groqTab') },
-          ]}
-        />
-        {provider === 'groq' ? (
-          <>
-            {settings.hasGroqKey ? (
-              <div className="account">
-                <div className="account-row">
-                  <span className="account-dot" data-ok />
-                  <span className="account-text">
-                    <strong>{t('settings.groqKeySaved', { hint: settings.groqKeyHint })}</strong>
-                    <span className="muted block">{t('settings.groqKeySavedHint')}</span>
-                  </span>
-                </div>
-                <div className="account-actions">
-                  <button type="button" className="btn-secondary" onClick={clearGroqKey} disabled={!!busy}>
-                    {t('settings.clearKey')}
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <ol className="key-steps">
-                <li>{t('settings.groqStep1')}</li>
-                <li>{t('settings.groqStep2')}</li>
-                <li>{t('settings.groqStep3')}</li>
-              </ol>
-            )}
-            <a className="btn-secondary btn-link" href={GROQ_KEY_URL} target="_blank" rel="noreferrer" onClick={openGroqKeys}>
-              {t(settings.hasGroqKey ? 'settings.groqManageKeys' : 'settings.groqGetKey')}
-            </a>
-            <label className="field">
-              <span>{t('settings.groqKey')}</span>
-              <input
-                type="password"
-                autoComplete="off"
-                spellCheck={false}
-                value={groqKey}
-                onChange={(e) => setGroqKey(e.target.value)}
-                placeholder={settings.hasGroqKey ? t('settings.apiKeySaved', { hint: settings.groqKeyHint }) : 'gsk_…'}
-              />
-            </label>
-            {groqKey.trim() && !groqKey.trim().startsWith('gsk_') ? (
-              <p className="hint warn-text">{t('settings.groqKeyFormat')}</p>
-            ) : null}
-            <SwitchRow title={t('settings.webSearch')} hint={t('settings.groqWebSearchHint')} checked={webSearch} onChange={setWebSearch} />
-            {settings.authMode === 'groq' && settings.hasGroqKey && webSearch ? (
-              <label className="field">
-                <span>{t('settings.model')}</span>
-                <select value={groqModel} onChange={(e) => setGroqModel(e.target.value)} disabled={groqModels.length === 0}>
-                  {groqModels.some((m) => m.id === groqModel) ? null : <option value={groqModel}>{groqModel}</option>}
-                  {groqModels.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-            <p className="hint">{t('settings.groqHint')}</p>
-          </>
-        ) : account.signedIn ? (
-          <div className="account">
-            <div className="account-row">
-              <span className="acct-av" aria-hidden>
-                {(account.name || account.email || 'C').slice(0, 1).toUpperCase()}
-              </span>
-              <span className="account-text">
-                <strong>{account.name || account.email || t('settings.accountFallback')}</strong>
-                {account.name && account.email ? <span className="muted block">{account.email}</span> : null}
-                <span className="muted block">
-                  {account.planUsage ? t('settings.usingPlan') : t('settings.missingPlan')}
-                </span>
-              </span>
-            </div>
-            <div className="account-actions">
-              {!account.planUsage ? (
-                <button type="button" className="btn-primary" onClick={() => signIn(true)} disabled={!!busy}>
-                  {t('settings.enablePlan')}
-                </button>
-              ) : null}
-              <button type="button" className="btn-secondary" onClick={signOut} disabled={!!busy}>
-                {busy === 'signout' ? t('settings.signingOut') : t('settings.signOut')}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <>
-            <button type="button" className="btn-chatgpt" onClick={() => signIn(false)} disabled={!!busy}>
-              {busy === 'signin' ? t('settings.waitingBrowser') : t('settings.signIn')}
-            </button>
-            <p className="hint">{t('settings.signInHint')}</p>
-          </>
-        )}
-
-        {authMode === 'chatgpt' && account.planUsage ? (
-          <>
-            <label className="field">
-              <span>{t('settings.model')}</span>
-              <select
-                value={planModelValue}
-                onChange={(e) => setPlanModel(e.target.value)}
-                disabled={!account.planUsage || models.length === 0}
-              >
-                {models.length === 0 ? <option value={planModelValue}>{planModelValue || '—'}</option> : null}
-                {models.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {account.planUsage && models.length === 0 ? <p className="hint">{t('settings.loadingModels')}</p> : null}
-            <SwitchRow title={t('settings.webSearch')} hint={t('settings.webSearchHint')} checked={webSearch} onChange={setWebSearch} />
-          </>
-        ) : null}
-      </section>
-
-      <MemorySection />
-
-      <section>
-        <h2>{t('settings.addon')}</h2>
-        <div className="account">
-          <div className="account-row">
-            <span className="account-dot" data-ok={Boolean(gameChar)} />
-            <span className="account-text">
-              {gameChar ? (
-                <>
-                  <strong>{t('settings.receivingFrom', { name: gameChar.name })}</strong>
-                  <span className="badge badge-level inline-badge">{t('header.levelShort', { level: gameChar.level })}</span>
-                  <span className="muted block">{t('settings.lastSync', { ago: timeAgo(t, game?.updatedAt) })}</span>
-                </>
-              ) : addon?.installedVersion ? (
-                <>
-                  <strong>{t('settings.installedVersion', { version: addon.installedVersion })}</strong>
-                  <span className="muted block">{t('settings.installedHint')}</span>
-                </>
-              ) : (
-                <>
-                  <strong>{t('settings.notInstalled')}</strong>
-                  <span className="muted block">{t('settings.notInstalledHint')}</span>
-                </>
-              )}
-            </span>
-          </div>
-          <div className="account-actions">
-            {!addon?.installedVersion || needsUpdate ? (
-              <button type="button" className="btn-primary" onClick={installAddon} disabled={installing}>
-                {installing
-                  ? t('settings.installing')
-                  : needsUpdate
-                    ? t('settings.updateTo', { version: addon?.bundledVersion ?? '' })
-                    : t('settings.install')}
-              </button>
-            ) : (
-              <button type="button" className="btn-secondary" onClick={installAddon} disabled={installing}>
-                {t('settings.reinstall')}
-              </button>
-            )}
-          </div>
-        </div>
-        {game?.error ? <p className="hint warn-text">{game.error}</p> : null}
-        {game?.available && game.collapsedHeaders && game.collapsedHeaders.length ? (
-          <p className="hint warn-text">{t('settings.collapsed', { list: game.collapsedHeaders.join(', ') })}</p>
-        ) : null}
-        <p className="hint">{withCode(t('settings.addonCommands'), { sync: '/arky sync', status: t('settings.statusCommand') })}</p>
-        <SwitchRow title={t('settings.useGameData')} checked={useGameContext} onChange={setUseGameContext} />
-        <label className="field">
-          <span>{t('settings.wowFolder')}</span>
-          <span className="field-with-btn">
-            <input value={wowPath} onChange={(e) => setWowPath(e.target.value)} spellCheck={false} placeholder="C:\Program Files (x86)\World of Warcraft\_forever_" />
-            <button type="button" className="btn-secondary btn-small" onClick={pickFolder}>
-              {t('settings.pickFolder')}
-            </button>
-          </span>
-        </label>
-        {addon && !addon.wowFound ? <p className="hint warn-text">{t('settings.wowNotFound')}</p> : null}
-        <AddonCheck game={game} wowPath={ctx?.wowPath ?? ''} />
-        {/* El personaje sale siempre del addon; aquí solo se elige la versión del juego. */}
-        <label className="field">
-          <span>{t('settings.gameVersion')}</span>
-          <select value={profile.gameVersion} onChange={setField('gameVersion')}>
-            {GAME_VERSIONS.map((v) => (
-              <option key={v}>{v}</option>
-            ))}
-          </select>
-        </label>
-      </section>
-
-      <section id="ventana">
-        <h2>{t('settings.window')}</h2>
-        <label className="field">
-          <span>{t('settings.languageLabel')}</span>
-          <select value={language} onChange={(e) => setLanguage(e.target.value as LangSetting)}>
-            <option value="auto">{t('settings.languageAuto')}</option>
-            {LANGS.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <p className="hint">{t('settings.languageHint')}</p>
-        <label className="field">
-          <span>{t('settings.skin')}</span>
-          <select
-            value={skin}
-            onChange={async (e) => {
-              const v = e.target.value as Skin;
-              setSkin(v);
-              applySkin(v);
-              // Se ve al momento; se guarda con los ajustes (y en local, para el próximo arranque).
-              const { settings: next } = await window.arky.saveSettings({ skin: v });
-              onSaved(next);
-            }}
-          >
-            {SKINS.filter((s) => s !== 'juego' || settings.gameTextures || skin === 'juego').map((s) => (
-              <option key={s} value={s}>
-                {t(SKIN_LABEL[s])}
-              </option>
-            ))}
-          </select>
-        </label>
-        <p className="hint">{t('settings.skinHint')}</p>
-        <div className="field">
-          <span id="mascot-label">{t('settings.mascot')}</span>
-          <div
-            className="mascot-opts"
-            role="radiogroup"
-            aria-labelledby="mascot-label"
-            onKeyDown={(e) => {
-              // Flechas: la opción de al lado (como un grupo de radios)
-              const step = ({ ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 } as Record<string, number>)[e.key];
-              if (!step) return;
-              e.preventDefault();
-              const next = MASCOTS[(MASCOTS.indexOf(mascot) + step + MASCOTS.length) % MASCOTS.length];
-              void pickMascot(next);
-              e.currentTarget.querySelector<HTMLElement>(`[data-mascot="${next}"]`)?.focus();
-            }}
-          >
-            {MASCOTS.map((m) => (
-              <button
-                key={m}
-                type="button"
-                role="radio"
-                className="mascot-opt"
-                data-mascot={m}
-                aria-checked={mascot === m}
-                tabIndex={mascot === m ? 0 : -1}
-                onClick={() => void pickMascot(m)}
-              >
-                <span className="mascot-pv">
-                  {m === 'oculta' ? (
-                    <svg className="mascot-none" viewBox="0 0 24 24" aria-hidden>
-                      <path d="M3 3l18 18" />
-                      <path d="M10.6 5.1A10.6 10.6 0 0 1 12 5c5 0 9 4.5 10 7a13 13 0 0 1-2.9 3.9M6.3 6.4C4.2 7.8 2.7 9.9 2 12c1 2.5 5 7 10 7a10 10 0 0 0 4.8-1.2" />
-                      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
-                    </svg>
-                  ) : (
-                    <Companion size={34} variant={m} still={reduceMotion} />
-                  )}
-                </span>
-                <span className="mascot-t">
-                  <b>{t(MASCOT_LABEL[m])}</b>
-                  <small>{t(MASCOT_HINT[m][lookStyle])}</small>
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-        <p className="hint">{t('settings.mascotHint')}</p>
-        <label className="field">
-          <span>{t('settings.mascotStyle')}</span>
-          <select value={mascotStyle} disabled={mascot === 'original'} onChange={(e) => void pickMascotStyle(e.target.value as MascotStyle)}>
-            <option value="auto">{t('settings.mascotStyleAuto')}</option>
-            {SKINS.filter((s) => s !== 'juego' || settings.gameTextures || mascotStyle === 'juego').map((s) => (
-              <option key={s} value={s}>
-                {t(SKIN_LABEL[s])}
-              </option>
-            ))}
-          </select>
-        </label>
-        <p className="hint">{t('settings.mascotStyleHint')}</p>
-        <label className="field">
-          <span>{t('settings.hotkey')}</span>
-          <input value={hotkey} onChange={(e) => setHotkey(e.target.value)} spellCheck={false} />
-        </label>
-        <p className="hint">{t('settings.hotkeyHint')}</p>
-        {settings.canOpenAtLogin ? (
-          <SwitchRow
-            title={t('settings.openAtLogin')}
-            hint={t('settings.openAtLoginHint', { key: settings.hotkey })}
-            checked={openAtLogin}
-            onChange={async (v) => {
-              setOpenAtLogin(v);
-              // Se aplica al momento (sin esperar a Guardar).
-              const { settings: next } = await window.arky.saveSettings({ openAtLogin: v });
-              setOpenAtLogin(next.openAtLogin);
-            }}
-          />
-        ) : null}
-        <SwitchRow title={t('settings.hideOnBlur')} checked={hideOnBlur} onChange={setHideOnBlur} />
-        <SwitchRow
-          title={t('settings.bubble')}
-          hint={t('settings.bubbleHint')}
-          checked={bubble}
-          onChange={(v) => {
-            setBubble(v);
-            // Se aplica al momento (sin esperar a Guardar).
-            window.arky.saveSettings({ bubble: v });
-          }}
-        />
-        <SwitchRow
-          title={t('settings.reduceMotion')}
-          hint={t('settings.reduceMotionHint')}
-          checked={reduceMotion}
-          onChange={async (v) => {
-            setReduceMotion(v);
-            // Se ve al momento: la interfaz lee la opción de los ajustes guardados.
-            const { settings: next } = await window.arky.saveSettings({ reduceMotion: v });
-            onSaved(next);
-          }}
-        />
-        <div className="row">
-          <div className="rt">
-            <b>{t('settings.opacity')}</b>
-            <span>{t('settings.opacityHint')}</span>
-          </div>
-          <input
-            type="range"
-            min={60}
-            max={100}
-            value={opacity}
-            aria-label={t('settings.opacity')}
-            onChange={(e) => {
-              const v = Number(e.target.value);
-              setOpacity(v);
-              // Se ve al momento; se guarda con el resto al pulsar Guardar (o aquí mismo, que es inocuo).
-              window.arky.saveSettings({ opacity: v });
-            }}
-          />
-          <span className="range-val">{opacity} %</span>
-        </div>
-        {settings.trustedSites.length ? (
-          <p className="hint">
-            {t('settings.trustedSites', { list: settings.trustedSites.join(', ') })}{' '}
-            <button type="button" className="link-btn" onClick={forgetTrustedSites}>
-              {t('settings.forgetTrustedSites')}
-            </button>
-          </p>
-        ) : null}
-        <p className="hint w-again">
-          <button type="button" className="link-btn" onClick={onWelcome}>
-            {t('settings.welcomeAgain')}
+      <div className="m-head">
+        {page ? (
+          <button ref={backBtnRef} type="button" className="ib s-back" aria-label={t('settings.back')} data-tip={t('settings.back')} onClick={() => go(null)}>
+            <Icon name="chev" />
           </button>
-        </p>
-      </section>
-
-      <section id="avanzado">
-        <button type="button" className="adv-toggle" aria-expanded={showAdvanced} onClick={() => setShowAdvanced((v) => !v)}>
-          <Icon name="chev" />
-          {t('settings.advanced')}
-        </button>
-        {showAdvanced ? (
-          <div className="advanced">
-            <SwitchRow
-              title={t('settings.useApiKey')}
-              checked={authMode === 'apikey'}
-              onChange={(on) => setAuthMode(on ? 'apikey' : 'chatgpt')}
-            />
-            {authMode === 'apikey' ? (
-              <>
-                <label className="field">
-                  <span>{t('settings.apiKey')}</span>
-                  <input
-                    type="password"
-                    autoComplete="off"
-                    spellCheck={false}
-                    value={apiKey}
-                    onChange={(e) => setApiKey(e.target.value)}
-                    placeholder={settings.hasKey ? t('settings.apiKeySaved', { hint: settings.keyHint }) : 'sk-…'}
-                  />
-                </label>
-                <p className="hint">
-                  {t('settings.apiKeyStored')}
-                  {settings.hasKey ? (
-                    <>
-                      {' '}
-                      <button type="button" className="link-btn" onClick={clearKey}>
-                        {t('settings.clearKey')}
-                      </button>
-                    </>
-                  ) : null}
-                </p>
-                <label className="field">
-                  <span>{t('settings.model')}</span>
-                  <input list="arky-models" value={model} onChange={(e) => setModel(e.target.value)} spellCheck={false} />
-                  <datalist id="arky-models">
-                    {settings.authMode === 'apikey' ? models.map((m) => <option key={m.id} value={m.id} />) : null}
-                  </datalist>
-                </label>
-                <label className="field">
-                  <span>{t('settings.baseUrl')}</span>
-                  <input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} spellCheck={false} />
-                </label>
-                {baseUrlHost(baseUrl) ? <p className="hint">{t('settings.baseUrlHint', { host: baseUrlHost(baseUrl) })}</p> : null}
-              </>
-            ) : null}
-          </div>
         ) : null}
-      </section>
+        <h2 key={page ?? 'menu'} className="s-title">
+          {page ? t(PAGE_LABEL[page]) : t('settings.title')}
+        </h2>
+        {onClose ? (
+          <button type="button" className="ib close-btn" aria-label={t('settings.close')} data-tip={t('common.close')} onClick={onClose}>
+            <Icon name="x" />
+          </button>
+        ) : null}
       </div>
 
-      {notice ? <div className={`notice notice-${notice.kind}`}>{notice.text}</div> : null}
+      <form
+        ref={bodyRef}
+        className="settings"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save(true);
+        }}
+      >
+        <div key={page ?? 'menu'} className="s-page" data-dir={dir}>
+          {page === null ? (
+            <nav className="s-menu" aria-label={t('settings.title')}>
+              {PAGES.map((p) => {
+                const s = summary(p);
+                return (
+                  <button key={p} type="button" className="s-cat" data-page={p} data-warn={s.warn || undefined} onClick={() => go(p)}>
+                    <span className="s-cat-ic">
+                      <Ico name={PAGE_WOW_ICON[p]} px={56} />
+                    </span>
+                    <span className="s-cat-t">
+                      <b>{t(PAGE_LABEL[p])}</b>
+                      <small className={s.warn ? 'warn-text' : undefined}>{s.text}</small>
+                    </span>
+                    <Icon name="chev" className="s-cat-go" />
+                  </button>
+                );
+              })}
+            </nav>
+          ) : null}
 
-      <div className="settings-actions">
-        <button type="button" className="btn-secondary" onClick={() => save(false)} disabled={!!busy}>
-          {t('common.save')}
-        </button>
-        <button type="submit" className="btn-primary" disabled={!!busy}>
-          {busy === 'save' ? t('common.saving') : t('settings.saveAndChat')}
-        </button>
-      </div>
-    </form>
+          {page === 'ia' ? (
+            <>
+              <section>
+                <h2>{t('settings.aiConnection')}</h2>
+                <Seg<'chatgpt' | 'groq'>
+                  className="provider"
+                  ariaLabel={t('settings.aiTitle')}
+                  value={provider}
+                  onChange={(p) => {
+                    setNotice(null);
+                    setAuthMode(p);
+                  }}
+                  options={[
+                    { value: 'chatgpt', label: 'ChatGPT' },
+                    { value: 'groq', label: t('settings.groqTab') },
+                  ]}
+                />
+                {provider === 'groq' ? (
+                  <>
+                    {settings.hasGroqKey ? (
+                      <div className="account">
+                        <div className="account-row">
+                          <span className="account-dot" data-ok />
+                          <span className="account-text">
+                            <strong>{t('settings.groqKeySaved', { hint: settings.groqKeyHint })}</strong>
+                            <span className="muted block">{t('settings.groqKeySavedHint')}</span>
+                          </span>
+                        </div>
+                        <div className="account-actions">
+                          <button type="button" className="btn-secondary" onClick={clearGroqKey} disabled={!!busy}>
+                            {t('settings.clearKey')}
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <ol className="key-steps">
+                        <li>{t('settings.groqStep1')}</li>
+                        <li>{t('settings.groqStep2')}</li>
+                        <li>{t('settings.groqStep3')}</li>
+                      </ol>
+                    )}
+                    <a className="btn-secondary btn-link" href={GROQ_KEY_URL} target="_blank" rel="noreferrer" onClick={openGroqKeys}>
+                      {t(settings.hasGroqKey ? 'settings.groqManageKeys' : 'settings.groqGetKey')}
+                    </a>
+                    <label className="field">
+                      <span>{t('settings.groqKey')}</span>
+                      <input
+                        type="password"
+                        autoComplete="off"
+                        spellCheck={false}
+                        value={groqKey}
+                        onChange={(e) => setGroqKey(e.target.value)}
+                        placeholder={settings.hasGroqKey ? t('settings.apiKeySaved', { hint: settings.groqKeyHint }) : 'gsk_…'}
+                      />
+                    </label>
+                    {groqKey.trim() && !groqKey.trim().startsWith('gsk_') ? (
+                      <p className="hint warn-text">{t('settings.groqKeyFormat')}</p>
+                    ) : null}
+                    <SwitchRow title={t('settings.webSearch')} hint={t('settings.groqWebSearchHint')} checked={webSearch} onChange={setWebSearch} />
+                    {settings.authMode === 'groq' && settings.hasGroqKey && webSearch ? (
+                      <label className="field">
+                        <span>{t('settings.model')}</span>
+                        <select value={groqModel} onChange={(e) => setGroqModel(e.target.value)} disabled={groqModels.length === 0}>
+                          {groqModels.some((m) => m.id === groqModel) ? null : <option value={groqModel}>{groqModel}</option>}
+                          {groqModels.map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ) : null}
+                    <p className="hint">{t('settings.groqHint')}</p>
+                  </>
+                ) : account.signedIn ? (
+                  <div className="account">
+                    <div className="account-row">
+                      <span className="acct-av" aria-hidden>
+                        {(account.name || account.email || 'C').slice(0, 1).toUpperCase()}
+                      </span>
+                      <span className="account-text">
+                        <strong>{account.name || account.email || t('settings.accountFallback')}</strong>
+                        {account.name && account.email ? <span className="muted block">{account.email}</span> : null}
+                        <span className="muted block">{account.planUsage ? t('settings.usingPlan') : t('settings.missingPlan')}</span>
+                      </span>
+                    </div>
+                    <div className="account-actions">
+                      {!account.planUsage ? (
+                        <button type="button" className="btn-primary" onClick={() => signIn(true)} disabled={!!busy}>
+                          {t('settings.enablePlan')}
+                        </button>
+                      ) : null}
+                      <button type="button" className="btn-secondary" onClick={signOut} disabled={!!busy}>
+                        {busy === 'signout' ? t('settings.signingOut') : t('settings.signOut')}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <button type="button" className="btn-chatgpt" onClick={() => signIn(false)} disabled={!!busy}>
+                      {busy === 'signin' ? t('settings.waitingBrowser') : t('settings.signIn')}
+                    </button>
+                    <p className="hint">{t('settings.signInHint')}</p>
+                  </>
+                )}
+
+                {authMode === 'chatgpt' && account.planUsage ? (
+                  <>
+                    <label className="field">
+                      <span>{t('settings.model')}</span>
+                      <select
+                        value={planModelValue}
+                        onChange={(e) => setPlanModel(e.target.value)}
+                        disabled={!account.planUsage || models.length === 0}
+                      >
+                        {models.length === 0 ? <option value={planModelValue}>{planModelValue || '—'}</option> : null}
+                        {models.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {account.planUsage && models.length === 0 ? <p className="hint">{t('settings.loadingModels')}</p> : null}
+                    <SwitchRow title={t('settings.webSearch')} hint={t('settings.webSearchHint')} checked={webSearch} onChange={setWebSearch} />
+                  </>
+                ) : null}
+              </section>
+
+              <section id="avanzado">
+                <button type="button" className="adv-toggle" aria-expanded={showAdvanced} onClick={() => setShowAdvanced((v) => !v)}>
+                  <Icon name="chev" />
+                  {t('settings.advanced')}
+                </button>
+                {showAdvanced ? (
+                  <div className="advanced">
+                    <SwitchRow
+                      title={t('settings.useApiKey')}
+                      checked={authMode === 'apikey'}
+                      onChange={(on) => setAuthMode(on ? 'apikey' : 'chatgpt')}
+                    />
+                    {authMode === 'apikey' ? (
+                      <>
+                        <label className="field">
+                          <span>{t('settings.apiKey')}</span>
+                          <input
+                            type="password"
+                            autoComplete="off"
+                            spellCheck={false}
+                            value={apiKey}
+                            onChange={(e) => setApiKey(e.target.value)}
+                            placeholder={settings.hasKey ? t('settings.apiKeySaved', { hint: settings.keyHint }) : 'sk-…'}
+                          />
+                        </label>
+                        <p className="hint">
+                          {t('settings.apiKeyStored')}
+                          {settings.hasKey ? (
+                            <>
+                              {' '}
+                              <button type="button" className="link-btn" onClick={clearKey}>
+                                {t('settings.clearKey')}
+                              </button>
+                            </>
+                          ) : null}
+                        </p>
+                        <label className="field">
+                          <span>{t('settings.model')}</span>
+                          <input list="arky-models" value={model} onChange={(e) => setModel(e.target.value)} spellCheck={false} />
+                          <datalist id="arky-models">
+                            {settings.authMode === 'apikey' ? models.map((m) => <option key={m.id} value={m.id} />) : null}
+                          </datalist>
+                        </label>
+                        <label className="field">
+                          <span>{t('settings.baseUrl')}</span>
+                          <input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} spellCheck={false} />
+                        </label>
+                        {baseUrlHost(baseUrl) ? <p className="hint">{t('settings.baseUrlHint', { host: baseUrlHost(baseUrl) })}</p> : null}
+                      </>
+                    ) : null}
+                  </div>
+                ) : null}
+              </section>
+            </>
+          ) : null}
+
+          {page === 'memoria' ? <MemorySection /> : null}
+
+          {page === 'juego' ? (
+            <>
+              <section>
+                <h2>{t('settings.addon')}</h2>
+                <div className="account">
+                  <div className="account-row">
+                    <span className="account-dot" data-ok={Boolean(gameChar)} />
+                    <span className="account-text">
+                      {gameChar ? (
+                        <>
+                          <strong>{t('settings.receivingFrom', { name: gameChar.name })}</strong>
+                          <span className="badge badge-level inline-badge">{t('header.levelShort', { level: gameChar.level })}</span>
+                          <span className="muted block">{t('settings.lastSync', { ago: timeAgo(t, game?.updatedAt) })}</span>
+                        </>
+                      ) : addon?.installedVersion ? (
+                        <>
+                          <strong>{t('settings.installedVersion', { version: addon.installedVersion })}</strong>
+                          <span className="muted block">{t('settings.installedHint')}</span>
+                        </>
+                      ) : (
+                        <>
+                          <strong>{t('settings.notInstalled')}</strong>
+                          <span className="muted block">{t('settings.notInstalledHint')}</span>
+                        </>
+                      )}
+                    </span>
+                  </div>
+                  <div className="account-actions">
+                    {!addon?.installedVersion || needsUpdate ? (
+                      <button type="button" className="btn-primary" onClick={installAddon} disabled={installing}>
+                        {installing
+                          ? t('settings.installing')
+                          : needsUpdate
+                            ? t('settings.updateTo', { version: addon?.bundledVersion ?? '' })
+                            : t('settings.install')}
+                      </button>
+                    ) : (
+                      <button type="button" className="btn-secondary" onClick={installAddon} disabled={installing}>
+                        {t('settings.reinstall')}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                {game?.error ? <p className="hint warn-text">{game.error}</p> : null}
+                {game?.available && game.collapsedHeaders && game.collapsedHeaders.length ? (
+                  <p className="hint warn-text">{t('settings.collapsed', { list: game.collapsedHeaders.join(', ') })}</p>
+                ) : null}
+                <p className="hint">{withCode(t('settings.addonCommands'), { sync: '/arky sync', status: t('settings.statusCommand') })}</p>
+              </section>
+
+              <section>
+                <h2>{t('settings.gameData')}</h2>
+                <SwitchRow title={t('settings.useGameData')} checked={useGameContext} onChange={setUseGameContext} />
+                <label className="field">
+                  <span>{t('settings.wowFolder')}</span>
+                  <span className="field-with-btn">
+                    <input
+                      value={wowPath}
+                      onChange={(e) => setWowPath(e.target.value)}
+                      spellCheck={false}
+                      placeholder="C:\Program Files (x86)\World of Warcraft\_forever_"
+                    />
+                    <button type="button" className="btn-secondary btn-small" onClick={pickFolder}>
+                      {t('settings.pickFolder')}
+                    </button>
+                  </span>
+                </label>
+                {addon && !addon.wowFound ? <p className="hint warn-text">{t('settings.wowNotFound')}</p> : null}
+                {/* El personaje sale siempre del addon; aquí solo se elige la versión del juego. */}
+                <label className="field">
+                  <span>{t('settings.gameVersion')}</span>
+                  <select value={profile.gameVersion} onChange={setField('gameVersion')}>
+                    {GAME_VERSIONS.map((v) => (
+                      <option key={v}>{v}</option>
+                    ))}
+                  </select>
+                </label>
+              </section>
+
+              <section>
+                <AddonCheck game={game} wowPath={ctx?.wowPath ?? ''} />
+              </section>
+            </>
+          ) : null}
+
+          {page === 'apariencia' ? (
+            <>
+              <section>
+                <h2>{t('settings.lookUi')}</h2>
+                <div className="row">
+                  <div className="rt">
+                    <b>{t('settings.opacity')}</b>
+                    <span>{t('settings.opacityHint')}</span>
+                  </div>
+                  <input
+                    type="range"
+                    min={60}
+                    max={100}
+                    value={opacity}
+                    aria-label={t('settings.opacity')}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      setOpacity(v);
+                      // Se ve al momento; se guarda con el resto al pulsar Guardar (o aquí mismo, que es inocuo).
+                      window.arky.saveSettings({ opacity: v });
+                    }}
+                  />
+                  <span className="range-val">{opacity} %</span>
+                </div>
+                <SwitchRow
+                  title={t('settings.reduceMotion')}
+                  hint={t('settings.reduceMotionHint')}
+                  checked={reduceMotion}
+                  onChange={async (v) => {
+                    setReduceMotion(v);
+                    // Se ve al momento: la interfaz lee la opción de los ajustes guardados.
+                    const { settings: next } = await window.arky.saveSettings({ reduceMotion: v });
+                    onSaved(next);
+                  }}
+                />
+              </section>
+
+              <section>
+                <h2>{t('settings.skin')}</h2>
+                <OptionCards
+                  label={t('settings.skin')}
+                  value={skin}
+                  onPick={(v) => void pickSkin(v)}
+                  options={SKINS.filter((v) => v !== 'juego' || settings.gameTextures || skin === 'juego').map((v) => ({
+                    id: v,
+                    title: t(SKIN_CARD[v]),
+                    hint: t(SKIN_CARD_HINT[v]),
+                    preview: <SkinSwatch skin={v} />,
+                  }))}
+                />
+                <p className="hint">{t('settings.skinHint')}</p>
+              </section>
+
+              <section>
+                <h2>{t('settings.mascot')}</h2>
+                <OptionCards
+                  label={t('settings.mascot')}
+                  value={mascot}
+                  onPick={(v) => void pickMascot(v)}
+                  options={MASCOTS.map((m) => ({
+                    id: m,
+                    title: t(MASCOT_LABEL[m]),
+                    hint: t(MASCOT_HINT[m][lookStyle]),
+                    preview: m === 'oculta' ? <Ico name="ability_stealth" px={36} /> : <Companion size={34} variant={m} still={reduceMotion} />,
+                  }))}
+                />
+                <p className="hint">{t('settings.mascotHint')}</p>
+                <div className="field">
+                  <span>{t('settings.mascotStyle')}</span>
+                  <OptionCards
+                    label={t('settings.mascotStyle')}
+                    value={mascotStyle}
+                    disabled={mascot === 'original'}
+                    onPick={(v) => void pickMascotStyle(v)}
+                    options={(['auto', ...SKINS] as MascotStyle[])
+                      .filter((v) => v !== 'juego' || settings.gameTextures || mascotStyle === 'juego')
+                      .map((v) => {
+                        // Se ve vestida o como botón (con «Oculta», el botón flotante), en cada estilo
+                        const shown = v === 'auto' ? skin : v;
+                        const as = mascot === 'boton' || mascot === 'oculta' ? 'boton' : 'tema';
+                        return {
+                          id: v,
+                          title: v === 'auto' ? t('settings.mascotStyleAuto') : t(SKIN_CARD[v]),
+                          hint: v === 'auto' ? t('settings.mascotStyleAutoHint', { skin: t(SKIN_CARD[skin]) }) : t(MASCOT_HINT[as][v]),
+                          preview: <Companion size={34} variant={as} skinStyle={shown} still={reduceMotion} />,
+                        };
+                      })}
+                  />
+                </div>
+                <p className="hint">{t('settings.mascotStyleHint')}</p>
+              </section>
+            </>
+          ) : null}
+
+          {page === 'general' ? (
+            <>
+              <section id="ventana">
+                <h2>{t('settings.window')}</h2>
+                <label className="field">
+                  <span>{t('settings.hotkey')}</span>
+                  <input value={hotkey} onChange={(e) => setHotkey(e.target.value)} spellCheck={false} />
+                </label>
+                {!settings.hotkeyActive && hotkey === settings.hotkey ? (
+                  <p className="hint warn-text">{t('settings.sumHotkeyBusy', { key: settings.hotkey })}</p>
+                ) : null}
+                <p className="hint">{t('settings.hotkeyHint')}</p>
+                {settings.canOpenAtLogin ? (
+                  <SwitchRow
+                    title={t('settings.openAtLogin')}
+                    hint={t('settings.openAtLoginHint', { key: settings.hotkey })}
+                    checked={openAtLogin}
+                    onChange={async (v) => {
+                      setOpenAtLogin(v);
+                      // Se aplica al momento (sin esperar a Guardar).
+                      const { settings: next } = await window.arky.saveSettings({ openAtLogin: v });
+                      setOpenAtLogin(next.openAtLogin);
+                    }}
+                  />
+                ) : null}
+                <SwitchRow title={t('settings.hideOnBlur')} checked={hideOnBlur} onChange={setHideOnBlur} />
+                <div className="field">
+                  <span>{t('settings.bubbleShow')}</span>
+                  <OptionCards
+                    label={t('settings.bubbleShow')}
+                    value={bubbleMode}
+                    onPick={pickBubble}
+                    options={(['juego', 'siempre', 'oculto'] as BubbleMode[]).map((v) => ({
+                      id: v,
+                      title: t(v === 'juego' ? 'settings.bubbleGame' : v === 'siempre' ? 'settings.bubbleAlways' : 'settings.bubbleOff'),
+                      hint: t(v === 'juego' ? 'settings.bubbleGameHint' : v === 'siempre' ? 'settings.bubbleAlwaysHint' : 'settings.bubbleOffHint'),
+                      preview:
+                        v === 'oculto' ? (
+                          <Ico name="ability_stealth" px={36} />
+                        ) : (
+                          <span className="opt-badged">
+                            <Companion size={30} still={reduceMotion} />
+                            <Ico name={v === 'juego' ? 'inv_sword_04' : 'inv_misc_pocketwatch_01'} px={18} className="opt-badge" />
+                          </span>
+                        ),
+                    }))}
+                  />
+                </div>
+                <p className="hint">{t('settings.bubbleShowHint')}</p>
+              </section>
+
+              <section>
+                <h2>{t('settings.language')}</h2>
+                <label className="field">
+                  <span>{t('settings.languageLabel')}</span>
+                  <select value={language} onChange={(e) => setLanguage(e.target.value as LangSetting)}>
+                    <option value="auto">{t('settings.languageAuto')}</option>
+                    {LANGS.map((l) => (
+                      <option key={l.id} value={l.id}>
+                        {l.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p className="hint">{t('settings.languageHint')}</p>
+              </section>
+
+              <section>
+                <h2>{t('settings.other')}</h2>
+                {settings.trustedSites.length ? (
+                  <p className="hint">
+                    {t('settings.trustedSites', { list: settings.trustedSites.join(', ') })}{' '}
+                    <button type="button" className="link-btn" onClick={forgetTrustedSites}>
+                      {t('settings.forgetTrustedSites')}
+                    </button>
+                  </p>
+                ) : null}
+                <p className="hint w-again">
+                  <button type="button" className="link-btn" onClick={onWelcome}>
+                    {t('settings.welcomeAgain')}
+                  </button>
+                </p>
+              </section>
+            </>
+          ) : null}
+        </div>
+
+        {notice ? <div className={`notice notice-${notice.kind}`}>{notice.text}</div> : null}
+
+        <div className="settings-actions">
+          <button type="button" className="btn-secondary" onClick={() => save(false)} disabled={!!busy}>
+            {t('common.save')}
+          </button>
+          <button type="submit" className="btn-primary" disabled={!!busy}>
+            {busy === 'save' ? t('common.saving') : t('settings.saveAndChat')}
+          </button>
+        </div>
+      </form>
+    </div>
   );
 }
 

@@ -200,7 +200,9 @@
 
 /* Botones de herramienta: el hueco vacío de la barra de acción */
 [data-skin='juego'] .titlebar .ib:not(.win-btn):not(.close-btn),
-[data-skin='juego'] .p-head .ib:not(.close-btn) {
+[data-skin='juego'] .p-head .ib:not(.close-btn),
+[data-skin='juego'] .m-head .ib.s-back,
+[data-skin='juego'] .s-cat-ic {
   border-radius: 2px;
   background: #000 url('arkytex://t/slot-empty.png') center / 150% no-repeat;
   box-shadow:
@@ -209,7 +211,9 @@
 }
 
 [data-skin='juego'] .titlebar .ib:not(.win-btn):not(.close-btn):hover:not(:disabled),
-[data-skin='juego'] .p-head .ib:not(.close-btn):hover:not(:disabled) {
+[data-skin='juego'] .p-head .ib:not(.close-btn):hover:not(:disabled),
+[data-skin='juego'] .m-head .ib.s-back:hover,
+[data-skin='juego'] .s-cat:hover .s-cat-ic {
   background:
     url('arkytex://t/slot-highlight.png') center / 100% 100% no-repeat,
     #000 url('arkytex://t/slot-empty.png') center / 150% no-repeat;
@@ -505,7 +509,7 @@
 
 /* ---------- Huecos y campos: el borde de los tooltips del juego ---------- */
 
-[data-skin='juego'] :is(.scroller, .scroller.shadow-top, .composer, .bubble, .way, .md pre, .chip, .sugg-card, .status, .settings section, .search input, .field input, .field select, .memory-edit, .chat-rename input) {
+[data-skin='juego'] :is(.composer, .bubble, .way, .md pre, .chip, .sugg-card, .status, .settings section, .s-cat, .search input, .field input, .field select, .memory-edit, .chat-rename input) {
   border: 1px solid transparent;
   border-radius: 5px;
   border-image: url('arkytex://t/tooltip-border.png') 16 / 12px / 0 round;

@@ -37,8 +37,8 @@ export default function MemorySection() {
   const sorted = [...items].sort((a, b) => (b.updatedAt ?? b.createdAt) - (a.updatedAt ?? a.createdAt));
 
   return (
+    // Sin título propio: va sola en la página «Memoria» de Ajustes, que ya lo lleva arriba.
     <section id="memoria">
-      <h2>{t('memory.title')}</h2>
       <p className="hint">{t('memory.hint')}</p>
 
       <div className="memory-add">

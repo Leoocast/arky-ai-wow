@@ -50,10 +50,10 @@ export interface PublicSettings {
   language: LangSetting;
   /** Opacidad de la ventana con el foco (60–100). */
   opacity: number;
-  /** Vista de inventario expandida (Objetos y Equipo a lo grande); se recuerda. */
-  wideView: boolean;
   /** Botón flotante sobre el juego para abrir Arky AI con un clic. */
   bubble: boolean;
+  /** El botón flotante se ve siempre (con Arky AI oculto), aunque el juego no esté abierto. */
+  bubbleAlways: boolean;
   /** Sin animaciones ni transiciones. */
   reduceMotion: boolean;
   /** Tema de la interfaz (solo cambia el aspecto, no dónde está cada cosa). */
@@ -103,8 +103,8 @@ export interface SettingsPatch {
   webSearch?: boolean;
   language?: LangSetting;
   opacity?: number;
-  wideView?: boolean;
   bubble?: boolean;
+  bubbleAlways?: boolean;
   reduceMotion?: boolean;
   skin?: Skin;
   mascot?: Mascot;

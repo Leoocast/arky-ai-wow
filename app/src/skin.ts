@@ -6,12 +6,16 @@ import { SKINS, type Mascot, type MascotStyle, type Skin } from './types';
 
 const KEY = 'arky.skin';
 
+// Lo que se ve por defecto (lo mismo que DEFAULT_SETTINGS en electron/main.cjs): Moderno y solo el botón.
+export const DEFAULT_SKIN: Skin = 'moderno';
+export const DEFAULT_MASCOT: Mascot = 'boton';
+
 export function cachedSkin(): Skin {
   try {
     const v = localStorage.getItem(KEY);
-    return SKINS.includes(v as Skin) ? (v as Skin) : 'default';
+    return SKINS.includes(v as Skin) ? (v as Skin) : DEFAULT_SKIN;
   } catch {
-    return 'default';
+    return DEFAULT_SKIN;
   }
 }
 
@@ -31,7 +35,7 @@ export function applySkin(skin: Skin): void {
   updateLook();
 }
 
-// Opción y estilo de la mascota (Ajustes → Ventana), para Companion.tsx (se entera con subscribeMascot).
+// Opción y estilo de la mascota (Ajustes → Apariencia), para Companion.tsx (se entera con subscribeMascot).
 // El estilo 'auto' es el del tema de la interfaz (el último que se puso con applySkin). Además,
 // <html data-mascot="…"> sirve a styles.css para quitarla del chat con «oculta».
 export interface MascotLook {
@@ -39,9 +43,9 @@ export interface MascotLook {
   style: Skin;
 }
 
-let shownSkin: Skin = 'default';
-let chosen: { mascot: Mascot; style: MascotStyle } = { mascot: 'original', style: 'auto' };
-let look: MascotLook = { mascot: 'original', style: 'default' };
+let shownSkin: Skin = DEFAULT_SKIN;
+let chosen: { mascot: Mascot; style: MascotStyle } = { mascot: DEFAULT_MASCOT, style: 'auto' };
+let look: MascotLook = { mascot: DEFAULT_MASCOT, style: DEFAULT_SKIN };
 const lookListeners = new Set<() => void>();
 
 function updateLook(): void {

@@ -112,7 +112,7 @@ function createBubble({ getSettings, save, isOverlayVisible, onClick, tr, hotkey
       thinking,
       tip: tr('main.bubbleTip', { hotkey: hotkey() }),
       reduceMotion: Boolean(getSettings().reduceMotion),
-      // Tema y opción de mascota (Ajustes → Ventana), para vestir al compañero como en la interfaz
+      // Tema y opción de mascota (Ajustes → Apariencia), para vestir al compañero como en la interfaz
       ...getLook(),
     });
   }
@@ -289,7 +289,8 @@ function createBubble({ getSettings, save, isOverlayVisible, onClick, tr, hotkey
     const s = getSettings();
     const front = isWowInFront();
     // Sin forma de saber si WoW está delante (fuera de Windows), se muestra siempre que Arky AI esté oculto.
-    const show = Boolean(s.bubble) && !isOverlayVisible() && front !== false;
+    // «Siempre» (Ajustes → General): aunque WoW no esté delante ni abierto.
+    const show = Boolean(s.bubble) && !isOverlayVisible() && (Boolean(s.bubbleAlways) || front !== false);
     if (show && !win) create();
     if (!win || win.isDestroyed()) return;
     if (show && !win.isVisible()) {

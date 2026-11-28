@@ -8,7 +8,7 @@ import '@fontsource/jetbrains-mono/500.css';
 import '@fontsource/jetbrains-mono/600.css';
 import '../electron/companion.css';
 import './styles.css';
-// Temas: solo se aplican con <html data-skin="…"> (Ajustes → Ventana → Tema)
+// Temas: solo se aplican con <html data-skin="…"> (Ajustes → Apariencia → Tema)
 import './skins/wow.css';
 import './skins/moderno.css';
 import './skins/clasico.css';

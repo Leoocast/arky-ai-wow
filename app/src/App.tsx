@@ -20,7 +20,7 @@ import { addonInstallNotice } from './addon-notice';
 import { flyToComposer, replayClass } from './motion';
 import { imageAttachment, toApiMessage } from './attachments';
 import { qualityColor } from './wow';
-import { applyMascot, applySkin } from './skin';
+import { applyMascot, applySkin, DEFAULT_MASCOT } from './skin';
 import { buildLexicon, remarkGameLinks, setGameLexicon } from './game-links';
 import { LangContext, resolveLang, translate, useT, type T, type TKey } from './i18n';
 import {
@@ -123,6 +123,13 @@ export default function App() {
   const [settings, setSettings] = useState<PublicSettings | null>(null);
   const [view, setView] = useState<'chat' | 'settings'>('chat');
   const [settingsFocus, setSettingsFocus] = useState<string | undefined>(undefined);
+  // Esc dentro de una categoría de Ajustes: vuelve a su menú (Settings lo rellena).
+  const settingsBack = useRef<(() => boolean) | null>(null);
+  /** Abre Ajustes en una categoría (o en el menú, sin nada). */
+  const openSettings = (focus?: string) => {
+    setSettingsFocus(focus);
+    setView('settings');
+  };
   // Lista de chats: fija a la izquierda (empuja el chat) y se abre o cierra con su botón; se recuerda.
   // En ventanas estrechas no cabe al lado, así que va encima del chat como un cajón (ver chatsOverlay).
   const [drawerOpen, setDrawerOpen] = useState(() => localStorage.getItem(CHATS_KEY) === '1');
@@ -159,24 +166,29 @@ export default function App() {
   useEffect(() => {
     document.documentElement.lang = lang;
   }, [lang]);
-  // Reducir movimiento (Ajustes → Ventana): sin animaciones ni transiciones.
+  // Reducir movimiento (Ajustes → Apariencia): sin animaciones ni transiciones.
   const reduceMotion = Boolean(settings?.reduceMotion);
   useEffect(() => {
     document.documentElement.classList.toggle('rm', reduceMotion);
   }, [reduceMotion]);
-  // Tema (Ajustes → Ventana): main.tsx ya puso el recordado; aquí manda el de los ajustes guardados.
+  // Tema (Ajustes → Apariencia): main.tsx ya puso el recordado; aquí manda el de los ajustes guardados.
   // Sin valor (un proceso principal anterior al ajuste) se queda el que haya.
   // «Juego» sin texturas en este PC (se borraron, o son los ajustes de otro PC): se ve el Moderno.
   const skin = settings?.skin === 'juego' && !settings.gameTextures ? 'moderno' : settings?.skin;
   useEffect(() => {
     if (skin) applySkin(skin);
   }, [skin]);
-  // Mascota (Ajustes → Ventana): cómo se ve el compañero y si se quita del chat (skin.ts, <html data-mascot>).
-  const mascot = settings?.mascot ?? 'original';
+  // Mascota (Ajustes → Apariencia): cómo se ve el compañero y si se quita del chat (skin.ts, <html data-mascot>).
+  const mascot = settings?.mascot ?? DEFAULT_MASCOT;
   const mascotStyle = settings?.mascotStyle ?? 'auto';
   useEffect(() => {
     applyMascot(mascot, mascotStyle);
   }, [mascot, mascotStyle]);
+  // Con las texturas del juego en este PC, las monedas de oro, plata y cobre son las del juego en todos los temas.
+  const gameTextures = Boolean(settings?.gameTextures);
+  useEffect(() => {
+    document.documentElement.toggleAttribute('data-gametex', gameTextures);
+  }, [gameTextures]);
 
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -214,7 +226,7 @@ export default function App() {
     window.arky.getSettings().then((s) => {
       setSettings(s);
       // La primera vez sale la bienvenida (encima del chat); después, si falta la cuenta, Ajustes.
-      if (!s.ready && s.onboarded) setView('settings');
+      if (!s.ready && s.onboarded) openSettings('ia');
       checkConnection(s);
     });
   }, [checkConnection]);
@@ -315,6 +327,7 @@ export default function App() {
       if (e.key !== 'Escape') return;
       e.preventDefault();
       if (drawerOpen && chatsOverlay()) setDrawerOpen(false);
+      else if (view === 'settings' && settingsBack.current?.()) return;
       else if (view === 'settings' && (settings?.ready || !settings?.onboarded)) setView('chat');
       else window.arky.hide();
     };
@@ -718,7 +731,7 @@ export default function App() {
             type="button"
             className={`status ${status.cls}`}
             data-tip={statusTip}
-            onClick={() => (connection === 'ok' ? undefined : setView('settings'))}
+            onClick={() => (connection === 'ok' ? undefined : openSettings('ia'))}
           >
             <span className="pulse" aria-hidden />
             <span className="status-text">{status.label}</span>
@@ -756,7 +769,7 @@ export default function App() {
           <main className="main">
             <CharacterHeader
               ctx={ctx}
-              onOpenSettings={() => setView('settings')}
+              onOpenSettings={() => openSettings('juego')}
               onRefresh={async () => setCtx(await window.arky.refreshContext())}
             />
 
@@ -872,8 +885,7 @@ export default function App() {
                                 type="button"
                                 className="link-btn"
                                 onClick={() => {
-                                  setSettingsFocus('memoria');
-                                  setView('settings');
+                                  openSettings('memoria');
                                 }}
                               >
                                 {t('memory.view')}
@@ -1053,14 +1065,6 @@ export default function App() {
         >
           {view === 'settings' ? (
             <div className="modal" role="dialog" aria-modal="true" aria-label={t('settings.title')}>
-              <div className="m-head">
-                <h2>{t('settings.title')}</h2>
-                {settings.ready || !settings.onboarded ? (
-                  <button type="button" className="ib close-btn" aria-label={t('settings.close')} data-tip={t('common.close')} onClick={() => setView('chat')}>
-                    <Icon name="x" />
-                  </button>
-                ) : null}
-              </div>
               <Settings
                 settings={settings}
                 models={models}
@@ -1071,12 +1075,14 @@ export default function App() {
                   checkConnection(s);
                 }}
                 onDone={() => setView('chat')}
+                onClose={settings.ready || !settings.onboarded ? () => setView('chat') : undefined}
                 onWelcome={async () => {
                   const { settings: next } = await window.arky.saveSettings({ onboarded: false });
                   setSettings(next);
                   setView('chat');
                 }}
                 focus={settingsFocus}
+                backRef={settingsBack}
               />
             </div>
           ) : null}
@@ -1091,10 +1097,7 @@ export default function App() {
               setSettings(s);
               checkConnection(s);
             }}
-            onOpenSettings={(focus) => {
-              setSettingsFocus(focus);
-              setView('settings');
-            }}
+            onOpenSettings={openSettings}
             onDone={(question) => (question ? askWith([], question) : setView('chat'))}
           />
         ) : null}

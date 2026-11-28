@@ -1,7 +1,7 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { reducedMotion } from './motion';
 import { currentMascot, subscribeMascot } from './skin';
-import type { Mascot } from './types';
+import type { Mascot, Skin } from './types';
 
 // El compañero de Arky AI (el mismo del botón flotante; estilos en electron/companion.css).
 // Por defecto los ojos siguen al ratón dentro de la ventana y parpadea de vez en cuando; al pasarle el
@@ -11,7 +11,7 @@ import type { Mascot } from './types';
 // (nubecita), buscando en internet (lupa), escribiendo (lápiz), guardando en memoria (estrellitas),
 // listo (saltito feliz al terminar) o error (carita triste). `still` lo deja quieto.
 //
-// Cómo se ve (Ajustes → Ventana → Mascota) sale de la opción guardada (skin.ts), o de `variant` si se le pasa: la de
+// Cómo se ve (Ajustes → Apariencia → Mascota) sale de la opción guardada (skin.ts), o de `variant` si se le pasa: la de
 // siempre, vestida o un botón sin cara; y con qué estilo (data-style: el del tema o el que se elija aparte). «Oculta» solo
 // la quita del chat (styles.css, con <html data-mascot>); donde se pinte igualmente, se ve la de siempre.
 
@@ -31,9 +31,11 @@ interface Props {
   still?: boolean;
   /** Cómo se ve; sin él, la opción de Ajustes. */
   variant?: Mascot;
+  /** Con qué estilo se viste; sin él, el de Ajustes (o el del tema). */
+  skinStyle?: Skin;
 }
 
-export default function Companion({ size = 44, className = '', mood = 'idle', still = false, variant }: Props) {
+export default function Companion({ size = 44, className = '', mood = 'idle', still = false, variant, skinStyle }: Props) {
   const current = useSyncExternalStore(subscribeMascot, currentMascot);
   const look = variant ?? current.mascot;
   const ref = useRef<HTMLDivElement>(null);
@@ -97,7 +99,7 @@ export default function Companion({ size = 44, className = '', mood = 'idle', st
     .filter(Boolean)
     .join(' ');
   return (
-    <div ref={ref} className={classes} data-style={current.style} style={{ zoom: size / 44 }} aria-hidden>
+    <div ref={ref} className={classes} data-style={skinStyle ?? current.style} style={{ zoom: size / 44 }} aria-hidden>
       <div className="pal-bob">
         <div className="pal-hop">
           {look === 'tema' || look === 'boton' ? <span className="pal-ring" /> : null}
