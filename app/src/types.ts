@@ -144,6 +144,8 @@ export interface MemoryItem {
   text: string;
   /** 'user' = escrito a mano en Ajustes; 'ai' = guardado desde el chat. */
   source: 'user' | 'ai';
+  /** El personaje con el que se guardó («Arky Shadowheart»); no está en los anteriores a esto o sin datos del juego. */
+  char?: string;
   createdAt: number;
   updatedAt?: number;
 }

@@ -37,6 +37,7 @@ const MEMORY_RULES = [
   '- Guarda SOLO cuando el jugador te lo pida de forma explícita ("recuerda que…", "guarda en la memoria…", "apúntate que…"), y solo lo que te pida. Nada más: ni preguntas, ni peticiones, ni cosas que cuente de pasada. Si no te lo pide, tu respuesta no lleva ninguna etiqueta.',
   '- Para borrar un recuerdo, solo si te lo pide ("olvida que…", "borra lo de…"), añade `[[olvidar: parte del texto del recuerdo]]`. Si te pide cambiar uno, olvida el viejo y guarda el nuevo.',
   '- No expliques ni menciones estas etiquetas: el jugador ve un aviso aparte. Basta con confirmar con naturalidad ("Hecho, lo recordaré").',
+  '- El jugador puede tener varios personajes, y cada recuerdo dice con cuál lo guardó ("guardado jugando con…"). Lo que es suyo como jugador (gustos, cómo quiere las respuestas, con quién juega) vale con todos. Lo que es de un personaje (profesiones, misiones, equipo, nivel, sus metas) es solo de ese: si ahora juega con otro, no lo des por hecho y, si hace falta, pregúntale.',
 ];
 
 /**

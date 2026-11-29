@@ -154,11 +154,12 @@
   },
   "memory": {
     "title": "Memory",
-    "hint": "What Arky AI remembers across all chats: your goals, preferences, who you play with… You can also tell it in the chat: \"remember that…\" or \"forget that…\".",
+    "hint": "What Arky AI remembers across all chats: your goals, preferences, who you play with… You can also tell it in the chat: \"remember that…\" or \"forget that…\". Each memory notes which character you saved it with: things about you apply to all of them, things about a character only to that one.",
     "placeholder": "E.g.: I want to hit 60 with Tailoring and Enchanting",
     "fromChat": "chat",
     "fromChatTip": "Saved from the chat\nDouble-click to edit",
     "editTip": "Double-click to edit",
+    "charTip": "Saved while playing {name}",
     "forget": "Forget",
     "empty": "Arky AI doesn't remember anything yet.",
     "clearAll": "Clear all memory",

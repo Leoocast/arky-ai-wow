@@ -94,6 +94,22 @@ try {
   assert.match(prompt, /Lo que recuerdas del jugador[^\n]*:\n- Quiere subir Sastrería a 300/);
   assert.match(buildSystemPrompt({}, '', ''), /Todavía no recuerdas nada del jugador/);
 
+  // Varios personajes: cada recuerdo apunta con cuál se guardó, y la IA lo sabe.
+  const sastre = again.applyFromReply('Hecho.\n[[memoria: Quiere subir Alquimia]]', 'Recuerda que quiero subir Alquimia', 'Arky Shadowheart');
+  assert.deepEqual(sastre.saved, ['Quiere subir Alquimia']);
+  again.add('Juega con su pareja', 'user', 'Arky Nightveil');
+  again.add('Sin personaje', 'user', '');
+  const byText = Object.fromEntries(again.list().map((x) => [x.text, x.char]));
+  assert.equal(byText['Quiere subir Alquimia'], 'Arky Shadowheart');
+  assert.equal(byText['Juega con su pareja'], 'Arky Nightveil');
+  assert.equal('Sin personaje' in byText && byText['Sin personaje'], undefined, 'sin datos del juego no se apunta');
+  assert.equal(byText['Quiere subir Sastrería a 300'], undefined, 'los de antes siguen sin personaje');
+  const withChars = createMemoryStore({ file }).promptText();
+  assert.match(withChars, /^- Quiere subir Sastrería a 300$/m);
+  assert.match(withChars, /^- Quiere subir Alquimia \(guardado jugando con Arky Shadowheart\)$/m);
+  assert.match(withChars, /^- Juega con su pareja \(guardado jugando con Arky Nightveil\)$/m);
+  assert.match(buildSystemPrompt({}, '', withChars), /varios personajes, y cada recuerdo dice con cuál lo guardó/);
+
   again.clear();
   assert.equal(createMemoryStore({ file }).list().length, 0);
 

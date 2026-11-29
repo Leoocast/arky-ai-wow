@@ -4715,6 +4715,14 @@ a.btn-secondary {
   vertical-align: 1px;
 }
 
+/* El personaje con el que se guardó: en su nombre tal cual, sin mayúsculas forzadas. */
+.memory-badge.char {
+  background: rgba(255, 207, 74, 0.12);
+  color: #e8c36a;
+  font-weight: 600;
+  text-transform: none;
+}
+
 .memory-actions {
   display: flex;
   flex: none;

@@ -154,11 +154,12 @@
   },
   "memory": {
     "title": "Memoria",
-    "hint": "Lo que Arky AI recuerda en todos los chats: tus objetivos, preferencias, con quién juegas… También puedes decírselo en el chat: «recuerda que…» o «olvida que…».",
+    "hint": "Lo que Arky AI recuerda en todos los chats: tus objetivos, preferencias, con quién juegas… También puedes decírselo en el chat: «recuerda que…» o «olvida que…». Cada recuerdo apunta con qué personaje lo guardaste: lo tuyo vale con todos y lo de un personaje, solo con ese.",
     "placeholder": "Ej.: Quiero llegar a 60 con Sastrería y Encantamiento",
     "fromChat": "chat",
     "fromChatTip": "Guardado desde el chat\nDoble clic para editar",
     "editTip": "Doble clic para editar",
+    "charTip": "Guardado jugando con {name}",
     "forget": "Olvidar",
     "empty": "Arky AI todavía no recuerda nada.",
     "clearAll": "Borrar toda la memoria",

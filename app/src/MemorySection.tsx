@@ -85,13 +85,19 @@ export default function MemorySection() {
                 <>
                   <span
                     className="memory-text"
-                    data-tip={m.source === 'ai' ? t('memory.fromChatTip') : t('memory.editTip')}
+                    data-tip={[
+                      m.source === 'ai' ? t('memory.fromChatTip') : t('memory.editTip'),
+                      m.char ? t('memory.charTip', { name: m.char }) : '',
+                    ]
+                      .filter(Boolean)
+                      .join('\n')}
                     onDoubleClick={() => {
                       setEditing(m.id);
                       setEditText(m.text);
                     }}
                   >
                     {m.source === 'ai' ? <span className="memory-badge">{t('memory.fromChat')}</span> : null}
+                    {m.char ? <span className="memory-badge char">{m.char}</span> : null}
                     {m.text}
                   </span>
                   <span className="memory-actions">

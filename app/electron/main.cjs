@@ -877,7 +877,7 @@ async function sendChat(sender, payload) {
   // Guarda u olvida lo que la IA haya marcado con [[memoria: …]] / [[olvidar: …]] y quita las etiquetas
   // (solo si la pregunta del jugador tenía algo que recordar: un "Hola" no).
   if (memory && res && typeof res.text === 'string' && res.text) {
-    const applied = memory.applyFromReply(res.text, question);
+    const applied = memory.applyFromReply(res.text, question, memoryChar());
     res.text = applied.text;
     if (applied.saved.length || applied.forgotten.length) {
       res.memory = { saved: applied.saved, forgotten: applied.forgotten };
@@ -1003,6 +1003,13 @@ let memory = null;
 
 function pushMemory() {
   if (win && !win.isDestroyed()) win.webContents.send('memory:changed', memory.list());
+}
+
+/** El personaje de la última sincronización («Arky Shadowheart»; '' sin datos del juego): va con cada recuerdo. */
+function memoryChar() {
+  const s = settings.useGameContext && contextWatcher ? contextWatcher.summary() : null;
+  const c = s && s.available ? s.character : null;
+  return c ? [c.name, c.surname].filter(Boolean).join(' ') : '';
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1256,7 +1263,7 @@ function registerIpc() {
   };
   ipcMain.handle('memory:list', () => memory.list());
   ipcMain.handle('memory:add', (_e, text) => {
-    memory.add(String(text || ''), 'user');
+    memory.add(String(text || ''), 'user', memoryChar());
     return memoryChanged();
   });
   ipcMain.handle('memory:update', (_e, id, text) => {
