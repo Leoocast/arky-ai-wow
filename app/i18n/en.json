@@ -225,6 +225,7 @@
     "equipment": "Gear",
     "professions": "Professions",
     "huellas": "Journal",
+    "resumen": "Summary",
     "hint": "Right-click anything to ask Arky AI",
     "noData": "No game data. Log in and type /arky sync.",
     "noAddon": "No game data: the addon isn't installed.",
@@ -235,6 +236,8 @@
     "railItems": "Items: {items} different, {free} of {slots} free slots",
     "railEquipment": "Gear: {count} pieces, {low} white or grey",
     "railProfessions": "Professions: {list}",
+    "railResumen": "Summary: the chronicle of your day, which Arky keeps writing with each /reload",
+    "railResumenNew": "Summary: {n} new parts of the chronicle of your day",
     "searchQuests": "Search quest, zone or objective…",
     "searchItems": "Search item…",
     "bagFilters": "Bag filters",
@@ -554,7 +557,22 @@
     "videoSearch": "Search for the video on YouTube",
     "baseUrlInsecure": "The Base URL must use https:// (http:// only for a server on this PC, like localhost); otherwise your API key would travel unencrypted. Change it in Settings → Advanced.",
     "keyClearedNewHost": "You changed the Base URL, so the saved API key was removed: enter it again if you want to use it with {host}.",
-    "keyOtherHost": "The API key was saved for a different site and won't be sent to {host}. Enter it again in Settings → Advanced."
+    "keyOtherHost": "The API key was saved for a different site and won't be sent to {host}. Enter it again in Settings → Advanced.",
+    "resumenNoText": "The AI returned no text."
+  },
+  "resumen": {
+    "noDiario": "No days in the Journal yet. Play for a while and /reload: with each /reload, Arky adds what's new to your summary.",
+    "span": "From {a} to {b}",
+    "spanTip": "Written by Arky at {time}",
+    "new": "New",
+    "writing": "Arky is writing what's new…",
+    "error": "I couldn't write the summary: {error}",
+    "retry": "Try again",
+    "empty": "No summary for this day yet.",
+    "write": "Write it",
+    "font": "Summary text size",
+    "fontTip": "Summary text: {n}%",
+    "off": "The summary uses your game data, and you have it turned off (Settings, Game)."
   },
   "links": {
     "openTitle": "Open {site} in your browser?",

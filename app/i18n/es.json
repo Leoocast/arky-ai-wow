@@ -225,6 +225,7 @@
     "equipment": "Equipo",
     "professions": "Profesiones",
     "huellas": "Diario",
+    "resumen": "Resumen",
     "hint": "Clic derecho sobre algo para preguntar a Arky AI",
     "noData": "Sin datos del juego. Entra al juego y escribe /arky sync.",
     "noAddon": "Sin datos del juego: el addon no está instalado.",
@@ -235,6 +236,8 @@
     "railItems": "Objetos: {items} distintos, {free} de {slots} huecos libres",
     "railEquipment": "Equipo: {count} piezas, {low} blancas o grises",
     "railProfessions": "Profesiones: {list}",
+    "railResumen": "Resumen: la crónica de tu día, que Arky va escribiendo con cada /reload",
+    "railResumenNew": "Resumen: {n} trozos nuevos de la crónica de tu día",
     "searchQuests": "Buscar misión, zona u objetivo…",
     "searchItems": "Buscar objeto…",
     "bagFilters": "Filtros de la mochila",
@@ -554,7 +557,22 @@
     "videoSearch": "Buscar el vídeo en YouTube",
     "baseUrlInsecure": "La Base URL tiene que usar https:// (http:// solo para un servidor en este mismo PC, como localhost): si no, tu clave de API viajaría sin cifrar. Cámbiala en Ajustes → Avanzado.",
     "keyClearedNewHost": "Cambiaste la Base URL, así que se borró la clave de API guardada: escríbela otra vez si quieres usarla con {host}.",
-    "keyOtherHost": "La clave de API se guardó para otro sitio y no se enviará a {host}. Escríbela otra vez en Ajustes → Avanzado."
+    "keyOtherHost": "La clave de API se guardó para otro sitio y no se enviará a {host}. Escríbela otra vez en Ajustes → Avanzado.",
+    "resumenNoText": "La IA no devolvió texto."
+  },
+  "resumen": {
+    "noDiario": "Aún no hay días en el Diario. Juega un rato y haz /reload: con cada /reload, Arky añade a tu resumen lo nuevo.",
+    "span": "De {a} a {b}",
+    "spanTip": "Lo escribió Arky a las {time}",
+    "new": "Nuevo",
+    "writing": "Arky está escribiendo lo nuevo…",
+    "error": "No pude escribir el resumen: {error}",
+    "retry": "Reintentar",
+    "empty": "Aún no hay resumen de este día.",
+    "write": "Escribirlo",
+    "font": "Tamaño de la letra del resumen",
+    "fontTip": "Letra del resumen: {n} %",
+    "off": "El resumen usa los datos del juego, y los tienes desactivados (Ajustes, Juego)."
   },
   "links": {
     "openTitle": "¿Abrir {site} en tu navegador?",

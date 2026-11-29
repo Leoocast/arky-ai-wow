@@ -200,7 +200,32 @@ export interface ChatMessage extends ApiMessage {
   memory?: MemoryChange;
 }
 
-export type RightPanel = '' | 'quests' | 'items' | 'equipment' | 'professions' | 'huellas';
+export type RightPanel = '' | 'quests' | 'items' | 'equipment' | 'professions' | 'huellas' | 'resumen';
+
+/** Un trozo del resumen del día (electron/resumen.cjs): lo que escribió la IA en un /reload. */
+export interface ResumenFrag {
+  /** Segundos del día que cuenta (desde las 0:00). */
+  from: number;
+  to: number;
+  /** Cuándo se escribió (ms). */
+  at: number;
+  text: string;
+}
+
+export interface ResumenDay {
+  title: string;
+  frags: ResumenFrag[];
+}
+
+/** El resumen del personaje de ahora: sus días (AAAA-MM-DD), cuál se está escribiendo y los errores por día. */
+export interface ResumenView {
+  key: string;
+  days: Record<string, ResumenDay>;
+  busy: string | null;
+  errors: Record<string, string>;
+  /** El jugador no deja usar los datos del juego: no se escribe. */
+  off: boolean;
+}
 
 /** Huellas (addon 1.0.4): cómo te moviste un día, en metros. */
 export interface HuellasMeters {
@@ -545,6 +570,10 @@ export interface ArkyBridge {
   onMaximized(cb: (maximized: boolean) => void): () => void;
   /** Cambió el tamaño de la letra (Ctrl + y Ctrl −): en %, y si ya estaba en el mínimo o el máximo. */
   onZoom(cb: (z: { percent: number; limit: 'min' | 'max' | null }) => void): () => void;
+  /** Resumen del día: lo que hay, escribir ya lo que falte de un día, y aviso cuando cambia. */
+  resumenGet(): Promise<ResumenView | null>;
+  resumenWrite(date: string): Promise<ResumenView | null>;
+  onResumen(cb: (view: ResumenView) => void): () => void;
   setSidebar(open: boolean): Promise<PublicSettings>;
   setRightPanel(panel: RightPanel): Promise<PublicSettings>;
   /** Nombre del icono de cada objeto (por id); null si no se encontró. */

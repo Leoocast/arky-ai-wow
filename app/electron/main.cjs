@@ -33,6 +33,7 @@ const { createGameTextures } = require('./game-textures.cjs');
 const { createOpenMap } = require('./openmap.cjs');
 const { createImageStore } = require('./images.cjs');
 const { createMemoryStore } = require('./memory.cjs');
+const { createResumen } = require('./resumen.cjs');
 const { createLinkOpener, createDialogHost, cleanSites } = require('./external-links.cjs');
 const i18n = require('./i18n.cjs');
 const { tr } = i18n;
@@ -87,7 +88,7 @@ const GROQ_IDS = GROQ_MODELS.map((m) => m.id);
 const MIN_WIDTH = 400;
 const RIGHT_PANEL_WIDTH = 344;
 const PUSH_MIN_WIDTH = 860;
-const RIGHT_PANELS = ['huellas', 'quests', 'items', 'equipment', 'professions'];
+const RIGHT_PANELS = ['huellas', 'quests', 'items', 'equipment', 'professions', 'resumen'];
 const MIN_HEIGHT = 420;
 // Tamaño de la letra (Ctrl + y Ctrl −): el zoom de la ventana, como en un navegador. Crece todo en proporción
 // (letra, iconos y márgenes), así que la interfaz se ve como en una ventana más pequeña, que ya está pensada
@@ -686,6 +687,75 @@ function fitWindowToZoom() {
   const y = Math.max(workArea.y, Math.min(b.y, workArea.y + workArea.height - height));
   win.setBounds({ x, y, width, height });
   settings.bounds = win.getBounds();
+}
+
+// ---------- Resumen del día (electron/resumen.cjs) ----------
+
+let resumen = null;
+
+/** Lo que ve el panel Resumen del personaje de ahora, a la interfaz. */
+function pushResumen() {
+  if (resumen && win && !win.isDestroyed()) win.webContents.send('resumen:changed', resumen.view(contextWatcher?.summary()));
+}
+
+// El razonamiento para el resumen: bajo si el modelo lo admite (es un párrafo; no hace falta pensar mucho).
+function summaryEffort(modelId) {
+  const support = effortSupport(modelId);
+  return support && !support.includes('low') ? '' : 'low';
+}
+
+/**
+ * Una petición corta a la IA, sin streaming a la interfaz, sin búsqueda web y sin el contexto del juego del
+ * chat (el resumen manda sus propios datos): con el proveedor que tenga el jugador. → { ok, text, error }
+ */
+async function askOnce(instructions, input) {
+  const messages = [{ role: 'user', content: input }];
+  const quiet = { onDelta: () => {}, onStatus: () => {} };
+  try {
+    if (settings.authMode === 'groq') {
+      if (!lastGroqIds.length) {
+        const listed = await listModels();
+        if (!listed.ok) return { ok: false, error: listed.error };
+      }
+      const chat = [{ role: 'system', content: instructions }, ...messages];
+      let res = null;
+      for (const model of [...new Set([settings.groqModel, ...GROQ_IDS])]) {
+        res = await openai.streamChat(groqSettings(model), chat, quiet);
+        if (!openai.isBusy(res)) return res;
+      }
+      return res;
+    }
+    if (settings.authMode === 'apikey') {
+      const blocked = apiKeyBlocked();
+      if (blocked) return { ok: false, error: blocked };
+      const chat = [{ role: 'system', content: instructions }, ...messages];
+      let res = await openai.streamChat(settings, chat, { ...quiet, effort: summaryEffort(settings.model) });
+      if (openai.isEffortUnsupported(res) && !res.text) res = await openai.streamChat(settings, chat, quiet);
+      return res;
+    }
+    if (!settings.planModel) {
+      const listed = await listModels();
+      if (!listed.ok) return { ok: false, error: listed.error };
+    }
+    let opts = { ...quiet, effort: summaryEffort(settings.planModel) };
+    const ask = async (refresh = false) =>
+      openai.streamPlanResponse(
+        planSettings(await auth.getAccessToken(refresh ? { forceRefresh: true } : undefined)),
+        instructions,
+        messages,
+        opts,
+      );
+    let res = await ask();
+    if (!res.ok && !res.text && opts.effort && openai.isEffortUnsupported(res)) {
+      opts = { ...quiet };
+      res = await ask();
+    }
+    // Un 401 antes de empezar suele ser un token caducado: renueva una vez y reintenta.
+    if (!res.ok && res.status === 401 && !res.text) res = await ask(true);
+    return res;
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
 }
 
 // Panel derecho (misiones, objetos, equipo): se abre dentro de la ventana empujando el chat, sin
@@ -1310,6 +1380,14 @@ function registerIpc() {
   ipcMain.handle('video:closeMini', () => videoMini?.close());
   ipcMain.handle('video:restoreMini', () => videoMini?.pull());
   ipcMain.handle('video:miniSlot', () => videoMini?.current() ?? null);
+
+  // Resumen del día: lo que hay del personaje de ahora, y escribir ya lo que falte de un día.
+  ipcMain.handle('resumen:get', () => (resumen ? resumen.view(contextWatcher?.summary()) : null));
+  ipcMain.handle('resumen:write', async (_e, date) => {
+    if (!resumen) return null;
+    await resumen.write(contextWatcher?.summary(), String(date || ''));
+    return resumen.view(contextWatcher?.summary());
+  });
 }
 
 // ---------- Arranque ----------
@@ -1353,9 +1431,20 @@ if (!app.requestSingleInstanceLock()) {
     images = createImageStore({ dir: path.join(app.getPath('userData'), 'images') });
     images.prune(30);
     itemIcons = createItemIconCache({ file: path.join(app.getPath('userData'), 'item-icons.json') });
+    // Resumen del día: con cada /reload la IA añade lo nuevo (solo si el jugador deja usar los datos del juego).
+    resumen = createResumen({
+      file: path.join(app.getPath('userData'), 'resumen.json'),
+      ask: askOnce,
+      getLang: () => i18n.getLang(),
+      canRun: () => settings.useGameContext !== false,
+      onChange: pushResumen,
+    });
     contextWatcher = wow.createContextWatcher({
       getWowPath: () => settings.wowPath,
-      onChange: pushContext,
+      onChange: (summary) => {
+        pushContext();
+        void resumen.update(summary);
+      },
     });
     registerIpc();
     createWindow();
