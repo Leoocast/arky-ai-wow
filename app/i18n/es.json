@@ -823,6 +823,7 @@
       "noOpenMap": "Para ver por dónde fuiste en el mapa del mundo, instala el addon OpenMap: la app usa su mapa.",
       "getOpenMap": "Conseguir OpenMap",
       "noTrail": "Este día no tiene recorrido en el mapa: se guarda desde la versión 1.0.4 del addon.",
+      "noTrailZones": "Este día no tiene recorrido en el mapa. Por {zones} no se pudo guardar: el addon solo lo guarda en las zonas que salen en el mapa del mundo (y desde su versión 1.0.4).",
       "zoomIn": "Acercar",
       "zoomOut": "Alejar",
       "fit": "Ver todo el recorrido",

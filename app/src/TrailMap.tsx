@@ -76,6 +76,8 @@ interface Props {
   marks?: { start?: MapTip; end?: MapTip };
   /** Título del mapa en grande (el día). */
   title?: string;
+  /** Qué decir si el día no tiene nada que dibujar (si no, el aviso general). */
+  note?: string;
   /** Es el mapa en grande: en vez de «expandir», «cerrar». */
   onClose?: () => void;
 }
@@ -160,7 +162,7 @@ function segDist(ax: number, ay: number, bx: number, by: number, px: number, py:
   return Math.hypot(px - (ax + k * dx), py - (ay + k * dy));
 }
 
-export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, marks, title, onClose }: Props) {
+export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, marks, title, note, onClose }: Props) {
   const t = useT();
   const [info, setInfo] = useState<OpenMapInfo | null | undefined>(undefined);
   const [hover, setHover] = useState<Hover | null>(null);
@@ -598,7 +600,7 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
   return (
     <div ref={wrap} className="h-map">
       <canvas ref={canvas} />
-      {!lines.length && !killList.length && !graves.length && !fights.length ? <div className="h-map-note">{t('huellas.map.noTrail')}</div> : null}
+      {!lines.length && !killList.length && !graves.length && !fights.length ? <div className="h-map-note">{note || t('huellas.map.noTrail')}</div> : null}
       {deep && info.game && !info.frame?.continents.length ? <div className="h-map-note low">{t('huellas.map.needReload')}</div> : null}
       <div className="h-map-tools">
         <button type="button" className="ib" aria-label={t('huellas.map.zoomIn')} data-tip={t('huellas.map.zoomIn')} onClick={() => zoomAt(2, center().x, center().y, true)}>
@@ -659,7 +661,7 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
             <div className="h-map-big" onPointerDown={(e) => e.target === e.currentTarget && setBig(false)}>
               <div className="h-map-big-box" role="dialog" aria-label={title || t('huellas.where')}>
                 {title ? <div className="h-map-big-h">{title}</div> : null}
-                <TrailMap trail={trail} date={date} kills={kills} killNames={killNames} deaths={deaths} pvp={pvp} marks={marks} title={title} onClose={() => setBig(false)} />
+                <TrailMap trail={trail} date={date} kills={kills} killNames={killNames} deaths={deaths} pvp={pvp} marks={marks} title={title} note={note} onClose={() => setBig(false)} />
               </div>
             </div>,
             document.body,

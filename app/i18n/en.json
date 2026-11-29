@@ -823,6 +823,7 @@
       "noOpenMap": "To see where you went on the world map, install the OpenMap addon: the app uses its map.",
       "getOpenMap": "Get OpenMap",
       "noTrail": "This day has no path on the map: it is saved from version 1.0.4 of the addon.",
+      "noTrailZones": "This day has no path on the map. It couldn't be saved in {zones}: the addon only saves it in zones that are on the world map (and since its version 1.0.4).",
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",
       "fit": "Show the whole path",

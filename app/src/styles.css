@@ -201,7 +201,20 @@ kbd {
 .modal-scrim.on,
 .menu,
 .toasts,
-.lightbox {
+.lightbox,
+.h-map-big {
+  -webkit-app-region: no-drag;
+}
+
+/* En grande (mapa y resumen), la cabecera sí mueve la ventana, como la barra que tapan; lo que se pulsa
+   en ella (el tamaño de la letra, la X) no. */
+.h-map-big-h,
+.res-big-head {
+  -webkit-app-region: drag;
+}
+
+.res-big-head .res-font,
+.res-big-head button {
   -webkit-app-region: no-drag;
 }
 

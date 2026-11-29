@@ -558,6 +558,7 @@ export function HuellasPanel({ h, day, fresh, noAddon, faction }: PanelProps) {
           pvp={day.pvp}
           marks={mapMarks(t, day)}
           title={`${cap(fmtDay(day.date, lang, 'long'))}: ${fmtKm(day.total, lang)}`}
+          note={noTrailNote(t, day, lang)}
         />
       ) : null}
       <div className="h-route" hidden={view === 'map'}>
@@ -578,6 +579,17 @@ export function HuellasPanel({ h, day, fresh, noAddon, faction }: PanelProps) {
       </div>
     </div>
   );
+}
+
+/**
+ * Por qué un día no tiene nada en el mapa, con las zonas por las que anduviste: el addon solo guarda el
+ * recorrido en las zonas que salen en el mapa del mundo (no en mazmorras ni en sitios aparte, como la Isla
+ * Zephras de los cielonatas, que es otro continente), y desde la versión 1.0.4. Sin zonas, el aviso general.
+ */
+function noTrailNote(t: T, day: HuellasDay, lang: Lang): string | undefined {
+  const zones = [...new Set(day.route.filter((r) => r.via !== 'm').map((r) => r.zone || r.place))].filter(Boolean);
+  if (!zones.length) return undefined;
+  return t('huellas.map.noTrailZones', { zones: new Intl.ListFormat(lang, { type: 'conjunction' }).format(zones) });
 }
 
 /**
