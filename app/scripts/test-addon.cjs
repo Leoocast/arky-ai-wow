@@ -1282,16 +1282,41 @@ try {
   assert.match(someText, /instalados: Shortest Path Forever y TomTom/);
   assert.doesNotMatch(someText, /sugiriendo instalar/);
   assert.doesNotMatch(buildSystemPrompt({}, '', ''), /Addons de waypoints/, 'sin dato no se dice nada');
-  // Ajustes → addons recomendados: QuestieDB, Auctionator y uno de waypoints (aquí ya están los dos).
+  // Ajustes → addons recomendados: QuestieDB, Auctionator, uno de waypoints (aquí ya están los dos), OpenMap y Spy.
   assert.equal(wow.recommendedAddons(''), null, 'sin carpeta de WoW no se sabe');
   let rec = wow.recommendedAddons(wpWow);
-  assert.deepEqual(rec.map((a) => [a.id, a.installed]), [['questie', false], ['auctionator', false], ['waypoints', true]]);
+  assert.deepEqual(rec.map((a) => [a.id, a.installed]), [
+    ['questie', false],
+    ['auctionator', false],
+    ['waypoints', true],
+    ['openmap', false],
+    ['spy', false],
+  ]);
   assert.deepEqual(rec[2].options.map((o) => o.installed), [true, true]);
-  for (const a of rec) for (const o of a.options) assert.match(o.url, /^https:\/\/www\.curseforge\.com\/wow\/addons\/[a-z-]+$/);
+  assert.deepEqual(rec[2].options.map((o) => o.version), ['', ''], 'sin «## Version» no hay versión');
+  for (const a of rec) {
+    for (const o of a.options) {
+      // OpenMap no está en CurseForge: su página es la de GitHub.
+      assert.match(o.url, a.id === 'openmap' ? /^https:\/\/github\.com\/openmap-world\/openmap$/ : /^https:\/\/www\.curseforge\.com\/wow\/addons\/[a-z-]+$/);
+    }
+  }
   fs.mkdirSync(path.join(wpAddons, 'Auctionator'));
-  fs.writeFileSync(path.join(wpAddons, 'Auctionator', 'Auctionator.toc'), '## Title: Auctionator\n');
+  fs.writeFileSync(path.join(wpAddons, 'Auctionator', 'Auctionator.toc'), '## Title: Auctionator\n## Version: 357\n');
+  // Solo el .toc de su versión del juego, como QuestieDB; la «v» de delante no se repite; un marcador sin rellenar no es versión.
+  fs.mkdirSync(path.join(wpAddons, 'QuestieDB'));
+  fs.writeFileSync(path.join(wpAddons, 'QuestieDB', 'QuestieDB_Forever.toc'), '## Title: QuestieDB\n## Version: 1.1.7\n');
+  fs.mkdirSync(path.join(wpAddons, 'OpenMap'));
+  fs.writeFileSync(path.join(wpAddons, 'OpenMap', 'OpenMap.toc'), '## Title: OpenMap\n## Version: v0.8.14\n');
+  fs.mkdirSync(path.join(wpAddons, 'Spy'));
+  fs.writeFileSync(path.join(wpAddons, 'Spy', 'Spy.toc'), '## Title: Spy\n## Version: @project-version@\n');
   rec = wow.recommendedAddons(wpWow);
+  const versionOf = (id) => rec.find((a) => a.id === id).options[0].version;
   assert.equal(rec.find((a) => a.id === 'auctionator').installed, true);
+  assert.equal(versionOf('auctionator'), '357');
+  assert.equal(versionOf('questie'), '1.1.7');
+  assert.equal(versionOf('openmap'), '0.8.14');
+  assert.equal(versionOf('spy'), '');
+  assert.equal(rec.find((a) => a.id === 'spy').installed, true);
   fs.rmSync(wpWow, { recursive: true, force: true });
 
   // ---- Precios de la subasta con Auctionator ----

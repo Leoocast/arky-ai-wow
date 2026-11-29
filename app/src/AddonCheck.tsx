@@ -3,8 +3,9 @@ import { useT, type TKey } from './i18n';
 import { daysSince } from './prices';
 import type { ContextSummary, RecommendedAddon } from './types';
 
-// Ajustes → addons de otros autores con los que Arky AI responde mejor (QuestieDB, Auctionator y uno de
-// waypoints). No son obligatorios: aquí se ve cuáles tienes y, si falta alguno, el enlace para instalarlo.
+// Ajustes → addons de otros autores con los que Arky AI responde mejor (QuestieDB, Auctionator, uno de
+// waypoints, OpenMap para el mapa del Diario y Spy para sus peleas). No son obligatorios: aquí se ve cuáles
+// tienes, con su versión, y, si falta alguno, el enlace para instalarlo.
 
 /** ¿La versión a es igual o más nueva que b? ("0.2.10" > "0.2.9") */
 function atLeast(a: string | undefined, b: string) {
@@ -64,7 +65,7 @@ export default function AddonCheck({ game, wowPath }: { game?: ContextSummary; w
       {list
         ? list.map((a) => {
             const note = gameNote(a);
-            const found = a.options.filter((o) => o.installed).map((o) => o.title);
+            const found = a.options.filter((o) => o.installed).map((o) => (o.version ? `${o.title} v${o.version}` : o.title));
             return (
               <div key={a.id} className="account addon-item">
                 <div className="account-row">

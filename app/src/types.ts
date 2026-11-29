@@ -530,9 +530,10 @@ export interface AuthResult {
 
 /** Addon de otro autor con el que Arky AI responde mejor (basta con una de sus opciones). */
 export interface RecommendedAddon {
-  id: 'questie' | 'auctionator' | 'waypoints';
+  id: 'questie' | 'auctionator' | 'waypoints' | 'openmap' | 'spy';
   installed: boolean;
-  options: { title: string; url: string; installed: boolean }[];
+  /** version: la de su .toc ('' si no la dice). */
+  options: { title: string; url: string; installed: boolean; version?: string }[];
 }
 
 export interface ArkyBridge {

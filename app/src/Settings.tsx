@@ -7,7 +7,7 @@ import OptionCards, { SkinSwatch } from './OptionCards';
 import { Ico } from './WowIcon';
 import Seg from './Seg';
 import { GAME_VERSIONS } from './wow';
-import { addonInstallNotice, addonNeedsInstall } from './addon-notice';
+import { addonInstallNotice, addonNeedsInstall, isNewerVersion } from './addon-notice';
 import { LANGS, timeAgo, useT, type LangSetting, type TKey } from './i18n';
 import { applyMascot, applySkin, cachedSkin, DEFAULT_MASCOT } from './skin';
 import { MASCOTS, SKINS, type AuthMode, type ContextState, type Mascot, type MascotStyle, type ModelOption, type Profile, type PublicSettings, type Skin } from './types';
@@ -633,6 +633,15 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onDone
                           <strong>{t('settings.receivingFrom', { name: gameChar.name })}</strong>
                           <span className="badge badge-level inline-badge">{t('header.levelShort', { level: gameChar.level })}</span>
                           <span className="muted block">{t('settings.lastSync', { ago: timeAgo(t, game?.updatedAt) })}</span>
+                          {addon?.installedVersion ? (
+                            <span className="muted block">
+                              {t('settings.addonVersion', { version: addon.installedVersion })}
+                              {/* Recién actualizado: el juego sigue con la versión de antes hasta el /reload */}
+                              {game?.addonVersion && isNewerVersion(addon.installedVersion, game.addonVersion)
+                                ? ` ${t('settings.addonRunning', { version: game.addonVersion })}`
+                                : ''}
+                            </span>
+                          ) : null}
                         </>
                       ) : addon?.installedVersion ? (
                         <>

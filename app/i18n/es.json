@@ -405,6 +405,8 @@
     "addon": "Addon de WoW",
     "receivingFrom": "Recibiendo datos de {name}",
     "lastSync": "Última sincronización {ago}",
+    "addonVersion": "Addon instalado: v{version}.",
+    "addonRunning": "El juego aún usa la v{version}: haz /reload.",
     "installedVersion": "Instalado (v{version})",
     "installedHint": "Entra al juego o escribe /reload para enviar tus datos.",
     "notInstalled": "No instalado",
@@ -756,6 +758,14 @@
     "waypoints": {
       "name": "Waypoints: Shortest Path Forever o TomTom",
       "purpose": "La flecha hasta el sitio cuando pegas los comandos /way que te da Arky AI (basta con uno de los dos)."
+    },
+    "openmap": {
+      "name": "OpenMap",
+      "purpose": "El mapa del Diario: por dónde fuiste, dónde moriste y qué mobs mataste."
+    },
+    "spy": {
+      "name": "Spy",
+      "purpose": "Las peleas contra otros jugadores en el Diario: a quién ganaste y contra quién perdiste."
     },
     "scanToday": "último escaneo hoy",
     "scanYesterday": "último escaneo ayer",

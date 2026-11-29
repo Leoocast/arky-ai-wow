@@ -16,6 +16,17 @@ export function addonInstallNotice(t: T, res: AddonInstallResult): { kind: 'ok' 
   return { kind: res.fresh && res.wowRunning ? 'warn' : 'ok', text };
 }
 
+/** ¿Es la versión a más nueva que la b? («1.0.5» > «1.0.4»; por números, no por texto). */
+export function isNewerVersion(a: string | undefined, b: string | undefined): boolean {
+  const pa = String(a || '').split('.').map(Number);
+  const pb = String(b || '').split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d > 0;
+  }
+  return false;
+}
+
 /** Hay que (re)instalar: no está o no es la versión que trae la app. */
 export function addonNeedsInstall(addon: AddonInstallResult['state']['addon'] | undefined): boolean {
   if (!addon?.installedVersion) return true;

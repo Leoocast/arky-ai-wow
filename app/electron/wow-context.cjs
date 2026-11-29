@@ -1066,16 +1066,47 @@ const RECOMMENDED_ADDONS = [
       { folder: 'TomTom', title: 'TomTom', url: 'https://www.curseforge.com/wow/addons/tomtom' },
     ],
   },
+  // El mapa del Diario es el de OpenMap (electron/openmap.cjs); su página es la de GitHub.
+  {
+    id: 'openmap',
+    options: [{ folder: 'OpenMap', title: 'OpenMap', url: 'https://github.com/openmap-world/openmap' }],
+  },
+  // Las peleas contra otros jugadores del Diario salen de Spy (readSpyEncounters).
+  {
+    id: 'spy',
+    options: [{ folder: 'Spy', title: 'Spy', url: 'https://www.curseforge.com/wow/addons/spy' }],
+  },
 ];
 
 /**
- * Qué addons recomendados están en la carpeta AddOns: [{ id, installed, options: [{ title, url, installed }] }].
- * null si no se sabe dónde está WoW. Solo mira los archivos: si están activos en el juego lo dice el addon.
+ * La versión de un addon de otro autor, la de su .toc ('' si no la dice o es un marcador sin rellenar,
+ * como @project-version@). Algunos solo traen el .toc de su versión del juego (QuestieDB_Forever.toc).
+ */
+function addonFolderVersion(wowPath, folder) {
+  try {
+    const dir = path.join(addonsDir(wowPath), folder);
+    const tocs = fs.readdirSync(dir).filter((f) => /\.toc$/i.test(f));
+    const toc = tocs.find((f) => f.toLowerCase() === `${folder.toLowerCase()}.toc`) || tocs[0];
+    if (!toc) return '';
+    const version = tocVersion(fs.readFileSync(path.join(dir, toc), 'utf8')).replace(/^v(?=\d)/i, '');
+    return /^\d[\w.-]*$/.test(version) ? version : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Qué addons recomendados están en la carpeta AddOns: [{ id, installed, options: [{ title, url, installed,
+ * version }] }]. null si no se sabe dónde está WoW. Solo mira los archivos: si están activos en el juego lo
+ * dice el addon.
  */
 function recommendedAddons(wowPath) {
   if (!wowPath || !isWowFolder(wowPath)) return null;
   return RECOMMENDED_ADDONS.map((r) => {
-    const options = r.options.map((o) => ({ title: o.title, url: o.url, installed: hasAddon(wowPath, o.folder) }));
+    const options = r.options.map((o) => {
+      const installed = hasAddon(wowPath, o.folder);
+      return { title: o.title, url: o.url, installed, version: installed ? addonFolderVersion(wowPath, o.folder) : '' };
+    });
     return { id: r.id, installed: options.some((o) => o.installed), options };
   });
 }
