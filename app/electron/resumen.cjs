@@ -31,7 +31,7 @@ const int = (s, at, len) => {
   return n;
 };
 
-/** Los mobs del día (addon 0.2.14): el segundo en que cayó cada uno y su nombre ('' si no se supo). */
+/** Los mobs del día (addon 1.0.4): el segundo en que cayó cada uno y su nombre ('' si no se supo). */
 function decodeKills(raw, names) {
   const out = [];
   for (let i = 0; typeof raw === 'string' && i + 11 <= raw.length; i += 11) {

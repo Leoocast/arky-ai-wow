@@ -26,16 +26,17 @@
 
 ## What it does
 
-- **Chat on top of the game.** <kbd>Alt</kbd>+<kbd>Q</kbd> opens and closes it, <kbd>Esc</kbd> hides it, <kbd>Ctrl</kbd>+<kbd>N</kbd> starts a new chat. Keep as many chats as you like and rename them. Over WoW in fullscreen, maximizing covers the taskbar too.
-- **Knows your character.** Level, zone and coordinates, quests and their progress, professions, gear, bags, talents and reputations, through a small read-only addon. Items, quests, NPCs and places from your game are colored in answers like in WoW's chat.
+- **Chat on top of the game.** <kbd>Alt</kbd>+<kbd>Q</kbd> opens and closes it, <kbd>Esc</kbd> hides it, <kbd>Ctrl</kbd>+<kbd>N</kbd> starts a new chat. Keep as many chats as you like and rename them. Over WoW in fullscreen, maximizing covers the taskbar too. <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>−</kbd> make it all bigger or smaller (never smaller than normal).
+- **Knows your character.** Level, zone and coordinates, quests and their progress, professions, gear, bags, talents and reputations, through a small read-only addon. Items, quests, NPCs and places from your game are colored in answers like in WoW's chat. In WoW Forever, characters who share a first name each keep their own data (by surname).
 - **Journal.** What you did each day: distance on foot, mounted, flying, swimming and as a ghost; the places you visited in order (marking the ones you'd never set foot in); flights, dungeons, where you slept, quests, mobs, deaths, gold, items and fish. Pick any day on the calendar, and ask Arky things like "what did I do on Tuesday?". With the [OpenMap](https://github.com/openmap-world/openmap) addon installed, "Where you went" also shows on the world map, with the path you took, the mobs you killed and where you died (and your PvP fights, if you use Spy).
+- **Daily summary.** Arky writes each day's chronicle like an adventure story: with every `/reload` it adds what's new at the end and never rewrites what it already told. It's under the Summary button at the bottom of the right bar, one day at a time like the Journal. Read it bigger, make its text larger, with places, times, mobs and deaths in color.
 - **Quest log with answers.** See what's left on each quest and where to turn it in. Click a quest to attach it to the chat; right-click to ask in a new chat or copy the turn-in `/way`. Turn-in locations come from the QuestieDB addon, if you have it installed.
 - **Bags and gear.** Your character sheet with average item level and stats, and your bags grouped by type with filters (equippable, worth selling at the auction house, or one type). Hover an item for its Wowhead tooltip.
 - **Auction house prices.** With the Auctionator addon, tooltips show what each item sells for at the auction house and at a vendor, a gold coin marks what's worth much more at the auction house, and the AI knows the prices when you ask what to sell.
 - **Screenshots and images.** Capture the WoW window in one click, paste with <kbd>Ctrl</kbd>+<kbd>V</kbd> or drag an image in. Images from WoW sites (Wowhead, Warcraft Wiki, Blizzard…) in answers show right in the chat and open bigger with a click.
 - **YouTube guides.** Videos from answers play right in the chat, or in a small floating player over the game while you keep playing. The player has its own controls (pause, seek and volume) and you move it by dragging the video.
 - **Web search** for patches, new quests and items the AI doesn't know yet.
-- **Memory across chats.** Say "remember that…" or "forget that…", or manage it in Settings → Memory.
+- **Memory across chats.** Say "remember that…" or "forget that…", or manage it in Settings → Memory. Each memory notes which character you were playing, so what's about one character only applies to that one.
 - **Themes.** Modern (the default) and Classic, made after WoW's own menus, or the original dark blue. Pick one in Settings → Appearance, along with how Arky looks: the original, dressed in a theme, just a button, or hidden.
 - **Floating button.** Arky floats over the game: one click opens the chat, and it lets you know when an answer arrived while the chat was hidden. Show it only over the game, always, or not at all (Settings → General).
 - **English and Spanish.** The interface follows your WoW client's language. The AI answers in whatever language you write in.
@@ -56,7 +57,7 @@
   - **[OpenMap](https://github.com/openmap-world/openmap)**: the world map in the Journal.
   - **Spy**: your PvP fights in the Journal.
 
-  Settings → Game and addon checks the first three and links to the ones you're missing.
+  Settings → Game and addon shows which ones you have, with their version, and links to the ones you're missing.
 
 ## Install
 
@@ -103,7 +104,7 @@ When a new version of the app ships a newer addon, the addon updates itself: jus
 - **Safe for your WoW account.** Arky AI never touches the game client: it doesn't read its memory, send keystrokes or move your character. It's just a window on top of the game, like Discord's overlay.
 - **The addon only reads.** It writes your character's data to WoW's own SavedVariables file (`WTF\Account\<account>\SavedVariables\ArkyAI.lua`) when you `/reload`, log out or quit, including the Journal of your last 120 days. It doesn't automate anything or connect to the internet.
 - **The Journal map is read from your PC.** Arky AI reads OpenMap's map from your `Interface\AddOns\OpenMap` folder, and the minimap and city maps from the game's own data files, without changing anything. None of that art ships with the installer: it's Blizzard's.
-- **The AI only gets what each question needs.** Character, location, quests and professions always; bags, gear, talents or reputations only when you ask about them. You can turn game data off in Settings.
+- **The AI only gets what each question needs.** Character, location, quests and professions always; bags, gear, talents or reputations only when you ask about them. The daily summary only sends the AI what's new in the Journal since its last part, and only with game data on. You can turn game data off in Settings.
 - **Your data stays on your PC.** Chats, memory, settings and images live in `%APPDATA%\Arky AI`. Your ChatGPT session and API keys are stored encrypted with Windows DPAPI. *Sign out* in Settings revokes the ChatGPT session.
 - **No telemetry.** Arky AI only talks to the AI provider you chose (OpenAI or Groq), to Wowhead and Blizzard's icon CDN for item icons and tooltips, to YouTube for videos, and to the WoW sites whose images appear in an answer.
 
@@ -113,6 +114,7 @@ When a new version of the app ships a newer addon, the addon updates itself: jus
 - **Arky AI doesn't see my character.** Check that *Arky AI* is enabled in the AddOns list at character select, then type `/arky sync`. Right after installing the addon for the first time, restart WoW.
 - **Some quests are missing.** Expand the collapsed categories in your quest log so the addon can read them.
 - **The Journal has no map.** Install the [OpenMap](https://github.com/openmap-world/openmap) addon.
+- **The Journal map has no path on Zephras Isle.** The addon can only save it in zones that are on the world map, and the Skyborne isle is a separate continent.
 - **<kbd>Alt</kbd>+<kbd>Q</kbd> does nothing.** Another app may be using it. Pick a different shortcut in Settings → General.
 
 ## Development

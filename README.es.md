@@ -26,16 +26,17 @@
 
 ## Qué hace
 
-- **Chat encima del juego.** <kbd>Alt</kbd>+<kbd>Q</kbd> lo abre y lo cierra, <kbd>Esc</kbd> lo oculta, <kbd>Ctrl</kbd>+<kbd>N</kbd> abre un chat nuevo. Puedes tener todos los chats que quieras y cambiarles el nombre. Encima de WoW a pantalla completa, al maximizar tapa también la barra de tareas.
-- **Conoce a tu personaje.** Nivel, zona y coordenadas, misiones y su progreso, profesiones, equipo, bolsas, talentos y reputaciones, gracias a un pequeño addon que solo lee. Los objetos, misiones, PNJ y lugares de tu partida salen coloreados en las respuestas, como en el chat de WoW.
+- **Chat encima del juego.** <kbd>Alt</kbd>+<kbd>Q</kbd> lo abre y lo cierra, <kbd>Esc</kbd> lo oculta, <kbd>Ctrl</kbd>+<kbd>N</kbd> abre un chat nuevo. Puedes tener todos los chats que quieras y cambiarles el nombre. Encima de WoW a pantalla completa, al maximizar tapa también la barra de tareas. <kbd>Ctrl</kbd>+<kbd>+</kbd> y <kbd>Ctrl</kbd>+<kbd>−</kbd> lo agrandan o lo achican todo (nunca por debajo del tamaño normal).
+- **Conoce a tu personaje.** Nivel, zona y coordenadas, misiones y su progreso, profesiones, equipo, bolsas, talentos y reputaciones, gracias a un pequeño addon que solo lee. Los objetos, misiones, PNJ y lugares de tu partida salen coloreados en las respuestas, como en el chat de WoW. En WoW Forever, los personajes que comparten nombre tienen cada uno sus datos (por su apellido).
 - **Diario.** Lo que haces cada día: lo que recorres a pie, en montura, en vuelo, nadando y como fantasma; los sitios por los que pasas, en orden (y cuáles pisas por primera vez); vuelos, mazmorras, dónde dormiste, misiones, mobs, muertes, oro, objetos y peces. Elige cualquier día en el calendario y pregúntale a Arky cosas como «¿qué hice el martes?». Si tienes el addon [OpenMap](https://github.com/openmap-world/openmap), «Dónde estuviste» se ve también en el mapa del mundo, con el camino que hiciste, los mobs que mataste y dónde moriste (y tus peleas JcJ, si usas Spy).
+- **Resumen del día.** Arky escribe la crónica de cada día como una historia de aventuras: con cada `/reload` añade al final lo nuevo y nunca reescribe lo que ya contó. Está en el botón Resumen, abajo del todo en la barra derecha, día a día como el Diario. Se lee en grande, con la letra más grande si quieres y los sitios, las horas, los mobs y las muertes en color.
 - **Registro de misiones con respuestas.** Mira qué te falta en cada misión y dónde se entrega. Haz clic en una misión para adjuntarla al chat; con clic derecho preguntas en un chat nuevo o copias el `/way` de entrega. Los puntos de entrega salen del addon QuestieDB, si lo tienes instalado.
 - **Bolsas y equipo.** La hoja de personaje con el nivel de objeto medio y las estadísticas, y la mochila agrupada por tipo con filtros (equipable, lo que conviene vender en la subasta o un tipo). Al pasar el ratón por un objeto sale su tooltip de Wowhead.
 - **Precios de la subasta.** Con el addon Auctionator, los tooltips dicen por cuánto se vende cada objeto en la subasta y en la tienda, una moneda de oro marca lo que vale mucho más en la subasta y la IA sabe los precios cuando le preguntas qué vender.
 - **Capturas e imágenes.** Captura la ventana de WoW con un clic, pega con <kbd>Ctrl</kbd>+<kbd>V</kbd> o arrastra una imagen. Las imágenes de webs de WoW (Wowhead, Warcraft Wiki, Blizzard…) de las respuestas se ven en el chat y se amplían con un clic.
 - **Guías de YouTube.** Los vídeos de las respuestas se ven en el chat o en un mini reproductor flotante encima del juego mientras sigues jugando. El reproductor lleva sus propios controles (pausa, barra para saltar y volumen) y se mueve arrastrando el vídeo.
 - **Búsqueda web** para parches, misiones y objetos nuevos que la IA aún no conoce.
-- **Memoria entre chats.** Dile «recuerda que…» u «olvida que…», o gestiónala en Ajustes → Memoria.
+- **Memoria entre chats.** Dile «recuerda que…» u «olvida que…», o gestiónala en Ajustes → Memoria. Cada recuerdo apunta con qué personaje jugabas, así lo de un personaje solo vale para ese.
 - **Temas.** Moderno (el de por defecto) y Clásico, hechos a partir de los menús de WoW, o el azul oscuro de siempre. Se eligen en Ajustes → Apariencia, junto con cómo se ve Arky: la original, vestida con un tema, solo el botón u oculta.
 - **Botón flotante.** Arky flota sobre el juego: un clic abre el chat y te avisa cuando llegó una respuesta con el chat oculto. Puede verse solo encima del juego, siempre o nunca (Ajustes → General).
 - **Español e inglés.** La interfaz usa el idioma de tu cliente de WoW. La IA responde en el idioma en que le escribas.
@@ -56,7 +57,7 @@
   - **[OpenMap](https://github.com/openmap-world/openmap)**: el mapa del mundo en el Diario.
   - **Spy**: tus peleas JcJ en el Diario.
 
-  Ajustes → Juego y addon comprueba los tres primeros y enlaza los que te falten.
+  Ajustes → Juego y addon dice cuáles tienes, con su versión, y enlaza los que te falten.
 
 ## Instalación
 
@@ -103,7 +104,7 @@ Cuando una versión nueva de la app trae un addon más reciente, el addon se act
 - **Seguro para tu cuenta de WoW.** Arky AI no toca el cliente del juego: no lee su memoria, no envía teclas ni mueve a tu personaje. Es solo una ventana encima del juego, como el overlay de Discord.
 - **El addon solo lee.** Guarda los datos de tu personaje en el archivo SavedVariables del propio WoW (`WTF\Account\<cuenta>\SavedVariables\ArkyAI.lua`) al hacer `/reload`, cerrar sesión o salir, también el Diario de tus últimos 120 días. No automatiza nada ni se conecta a internet.
 - **El mapa del Diario se lee de tu PC.** Arky AI lee el mapa de OpenMap de tu carpeta `Interface\AddOns\OpenMap`, y el minimapa y los mapas de las capitales de los propios archivos del juego, sin cambiar nada. Nada de ese arte va en el instalador: es de Blizzard.
-- **La IA solo recibe lo que cada pregunta necesita.** Personaje, ubicación, misiones y profesiones siempre; bolsas, equipo, talentos o reputaciones solo si preguntas por eso. Puedes desactivar los datos del juego en Ajustes.
+- **La IA solo recibe lo que cada pregunta necesita.** Personaje, ubicación, misiones y profesiones siempre; bolsas, equipo, talentos o reputaciones solo si preguntas por eso. El resumen del día solo le manda a la IA lo nuevo del Diario desde el último trozo, y solo con los datos del juego activados. Puedes desactivar los datos del juego en Ajustes.
 - **Tus datos se quedan en tu PC.** Chats, memoria, ajustes e imágenes están en `%APPDATA%\Arky AI`. La sesión de ChatGPT y las claves de API se guardan cifradas con DPAPI de Windows. *Cerrar sesión* en Ajustes revoca la sesión de ChatGPT.
 - **Sin telemetría.** Arky AI solo se conecta al proveedor de IA que elijas (OpenAI o Groq), a Wowhead y al CDN de iconos de Blizzard para los iconos y tooltips de los objetos, a YouTube para los vídeos y a las webs de WoW cuyas imágenes salgan en una respuesta.
 
@@ -113,6 +114,7 @@ Cuando una versión nueva de la app trae un addon más reciente, el addon se act
 - **Arky AI no ve a mi personaje.** Comprueba que *Arky AI* está activado en la lista de addons al elegir personaje y escribe `/arky sync`. Justo después de instalar el addon por primera vez, reinicia WoW.
 - **Faltan misiones.** Despliega las categorías plegadas del registro de misiones para que el addon pueda leerlas.
 - **El Diario no tiene mapa.** Instala el addon [OpenMap](https://github.com/openmap-world/openmap).
+- **El mapa del Diario no tiene recorrido en la Isla Zephras.** El addon solo puede guardarlo en las zonas que salen en el mapa del mundo, y la isla de los cielonatas es otro continente.
 - **<kbd>Alt</kbd>+<kbd>Q</kbd> no hace nada.** Otra app puede estar usándolo. Elige otro atajo en Ajustes → General.
 
 ## Desarrollo
