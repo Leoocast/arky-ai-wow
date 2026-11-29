@@ -89,6 +89,10 @@ const RIGHT_PANEL_WIDTH = 344;
 const PUSH_MIN_WIDTH = 860;
 const RIGHT_PANELS = ['huellas', 'quests', 'items', 'equipment', 'professions'];
 const MIN_HEIGHT = 420;
+// Tamaño de la letra (Ctrl + y Ctrl −): el zoom de la ventana, como en un navegador. Crece todo en proporción
+// (letra, iconos y márgenes), así que la interfaz se ve como en una ventana más pequeña, que ya está pensada
+// para eso. Nunca baja del tamaño normal (1); los tamaños de arriba crecen con él (ver zoomed).
+const ZOOM_STEPS = [1, 1.1, 1.2, 1.3, 1.4, 1.5];
 // Ancho que añadía la antigua barra lateral de chats (para corregir ventanas guardadas con ella abierta).
 const OLD_SIDEBAR_WIDTH = 230;
 
@@ -140,6 +144,8 @@ const DEFAULT_SETTINGS = {
   trustedSites: [],
   // Opacidad de la ventana con el foco (60–100); sin foco se ve un poco más transparente.
   opacity: 100,
+  // Tamaño de la letra: el zoom de la ventana, uno de ZOOM_STEPS (1 = normal). Se cambia con Ctrl + y Ctrl −.
+  zoom: 1,
   // Ancho del panel derecho con el que se guardó la ventana (para ajustarla si cambia).
   panelWidth: 290,
   // Cuánto piensa el modelo: 'low' (poco), 'medium' (medio), 'high' (mucho).
@@ -334,6 +340,7 @@ function loadSettings() {
     // Quien usaba Gemini vuelve al plan de ChatGPT.
     if (!AUTH_MODES.includes(settings.authMode)) settings.authMode = 'chatgpt';
     if (!GROQ_IDS.includes(settings.groqModel)) settings.groqModel = GROQ_IDS[0];
+    if (!ZOOM_STEPS.includes(settings.zoom)) settings.zoom = 1;
     settings.trustedSites = cleanSites(settings.trustedSites);
     // Claves guardadas antes de que existiera apiKeyHost: se dan por buenas para la Base URL que ya tenían.
     if (settings.apiKey && !settings.apiKeyHost) settings.apiKeyHost = openai.baseUrlHost(settings.baseUrl);
@@ -459,8 +466,8 @@ function autoUpdateAddon() {
 // Sin posición guardada (primera vez): centrada en la pantalla principal.
 function defaultBounds() {
   const { workArea } = screen.getPrimaryDisplay();
-  const width = Math.min(PUSH_MIN_WIDTH, workArea.width);
-  const height = 620;
+  const width = Math.min(pushMinWidth(), workArea.width);
+  const height = Math.min(zoomed(620), workArea.height);
   return {
     width,
     height,
@@ -523,11 +530,13 @@ function restoreSize() {
 function createWindow() {
   const saved = settings.bounds;
   const bounds = boundsAreVisible(saved) && !boundsFillScreen(saved) ? saved : defaultBounds();
+  // (con la letra grande, los mínimos nunca más grandes que la pantalla)
+  const { workArea } = screen.getDisplayMatching(bounds);
 
   win = new BrowserWindow({
     ...bounds,
-    minWidth: minWindowWidth(),
-    minHeight: 420,
+    minWidth: Math.min(minWindowWidth(), workArea.width),
+    minHeight: Math.min(minWindowHeight(), workArea.height),
     frame: false,
     resizable: true,
     alwaysOnTop: true,
@@ -542,6 +551,8 @@ function createWindow() {
       sandbox: true,
       nodeIntegration: false,
       spellcheck: false,
+      // El tamaño de la letra que se dejó (Ctrl + y Ctrl −), desde el primer momento.
+      zoomFactor: zoomFactor(),
     },
   });
 
@@ -560,6 +571,7 @@ function createWindow() {
       void links.open(url);
     }
   });
+  win.webContents.on('before-input-event', onZoomKeys);
 
   let saveTimer = null;
   const rememberBounds = () => {
@@ -615,8 +627,65 @@ function createWindow() {
   });
 }
 
-function minWindowWidth() {
-  return MIN_WIDTH;
+// Los tamaños de la ventana van en píxeles de la pantalla. Con la letra más grande cabe menos en ellos, así
+// que crecen con el zoom: la interfaz sigue teniendo el mismo sitio que con la letra normal.
+const zoomFactor = () => (ZOOM_STEPS.includes(settings.zoom) ? settings.zoom : 1);
+const zoomed = (px) => Math.round(px * zoomFactor());
+const minWindowWidth = () => zoomed(MIN_WIDTH);
+const minWindowHeight = () => zoomed(MIN_HEIGHT);
+const pushMinWidth = () => zoomed(PUSH_MIN_WIDTH);
+
+// ---------- Tamaño de la letra (Ctrl + y Ctrl −) ----------
+
+// Ctrl y + (o =, o el + del teclado numérico) sube la letra un paso, Ctrl y − la baja (nunca de su tamaño
+// normal) y Ctrl y 0 la deja como al principio. Con AltGr (Ctrl+Alt) no, que es para escribir.
+function onZoomKeys(e, input) {
+  if (input.type !== 'keyDown' || !(input.control || input.meta) || input.alt) return;
+  const step =
+    input.key === '+' || input.key === '=' || input.code === 'NumpadAdd'
+      ? 1
+      : input.key === '-' || input.code === 'NumpadSubtract'
+        ? -1
+        : input.key === '0' || input.code === 'Numpad0'
+          ? 0
+          : null;
+  if (step === null) return;
+  e.preventDefault();
+  stepZoom(step);
+}
+
+// Sube o baja un paso (o vuelve al normal con 0) y se lo dice a la interfaz, que lo enseña en un aviso.
+function stepZoom(step) {
+  if (!win || win.isDestroyed()) return;
+  const i = ZOOM_STEPS.indexOf(zoomFactor());
+  const next = step === 0 ? 0 : Math.max(0, Math.min(ZOOM_STEPS.length - 1, i + step));
+  if (next !== i) {
+    settings.zoom = ZOOM_STEPS[next];
+    win.webContents.setZoomFactor(settings.zoom);
+    fitWindowToZoom();
+    persistSettings();
+  }
+  const limit = step !== 0 && next === i ? (step > 0 ? 'max' : 'min') : null;
+  win.webContents.send('overlay:zoom', { percent: Math.round(zoomFactor() * 100), limit });
+}
+
+// Con la letra más grande, la ventana necesita más sitio para que nada se descoloque: sus mínimos crecen con
+// el zoom y, si se queda pequeña (o, con un panel abierto, más estrecha de lo que el chat necesita a su lado),
+// se agranda sin salirse de la pantalla. Al bajar la letra no se encoge: se queda como estaba.
+function fitWindowToZoom() {
+  const { workArea } = screen.getDisplayMatching(win.getBounds());
+  const minW = Math.min(minWindowWidth(), workArea.width);
+  const minH = Math.min(minWindowHeight(), workArea.height);
+  win.setMinimumSize(minW, minH);
+  if (isFilled()) return;
+  const b = win.getBounds();
+  const width = Math.max(b.width, settings.rightPanel ? Math.min(pushMinWidth(), workArea.width) : minW);
+  const height = Math.max(b.height, minH);
+  if (width === b.width && height === b.height) return;
+  const x = Math.max(workArea.x, Math.min(b.x, workArea.x + workArea.width - width));
+  const y = Math.max(workArea.y, Math.min(b.y, workArea.y + workArea.height - height));
+  win.setBounds({ x, y, width, height });
+  settings.bounds = win.getBounds();
 }
 
 // Panel derecho (misiones, objetos, equipo): se abre dentro de la ventana empujando el chat, sin
@@ -627,9 +696,9 @@ function setRightPanel(panel) {
   settings.rightPanel = next;
   if (win && next) {
     const b = win.getBounds();
-    if (b.width < PUSH_MIN_WIDTH) {
+    if (b.width < pushMinWidth()) {
       const { workArea } = screen.getDisplayMatching(b);
-      const width = Math.min(PUSH_MIN_WIDTH, workArea.width);
+      const width = Math.min(pushMinWidth(), workArea.width);
       const x = Math.max(workArea.x, Math.min(b.x, workArea.x + workArea.width - width));
       win.setBounds({ x, y: b.y, width, height: b.height });
       settings.bounds = win.getBounds();

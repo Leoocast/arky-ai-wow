@@ -537,6 +537,8 @@ export interface ArkyBridge {
   /** Abre el enlace en el navegador y, si la ventana está maximizada, la achica para que se vea al lado. */
   openLinkBeside(url: string): Promise<boolean>;
   onMaximized(cb: (maximized: boolean) => void): () => void;
+  /** Cambió el tamaño de la letra (Ctrl + y Ctrl −): en %, y si ya estaba en el mínimo o el máximo. */
+  onZoom(cb: (z: { percent: number; limit: 'min' | 'max' | null }) => void): () => void;
   setSidebar(open: boolean): Promise<PublicSettings>;
   setRightPanel(panel: RightPanel): Promise<PublicSettings>;
   /** Nombre del icono de cada objeto (por id); null si no se encontró. */

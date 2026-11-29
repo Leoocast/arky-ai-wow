@@ -34,6 +34,7 @@ contextBridge.exposeInMainWorld('arky', {
   toggleMaximize: () => ipcRenderer.invoke('overlay:toggleMaximize'),
   openLinkBeside: (url) => ipcRenderer.invoke('link:openBeside', url),
   onMaximized: (cb) => subscribe('overlay:maximized', cb),
+  onZoom: (cb) => subscribe('overlay:zoom', cb),
   setSidebar: (open) => ipcRenderer.invoke('overlay:sidebar', open),
   memoryList: () => ipcRenderer.invoke('memory:list'),
   memoryAdd: (text) => ipcRenderer.invoke('memory:add', text),

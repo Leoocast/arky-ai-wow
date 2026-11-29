@@ -33,7 +33,10 @@
     "hide": "Hide (Esc)",
     "minimize": "Minimize",
     "maximize": "Maximize",
-    "restore": "Make smaller"
+    "restore": "Make smaller",
+    "zoom": "Text size: {n}%",
+    "zoomMin": "Text is already at its normal size",
+    "zoomMax": "Text is already at its largest ({n}%)"
   },
   "chat": {
     "author": "Arky AI",

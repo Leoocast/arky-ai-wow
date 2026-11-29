@@ -5718,8 +5718,9 @@ html.rm *::after {
 
 /* ---------- Lista de chats fija a la izquierda ---------- */
 /* El botón de chats la abre y la cierra; empuja el chat (relleno del cuerpo) en lugar de taparlo y se
-   queda abierta al cambiar de chat. En ventanas estrechas no cabe y vuelve a ser un cajón encima del
-   chat, con su fondo oscurecido (el mismo corte que chatsOverlay en App.tsx). */
+   queda abierta al cambiar de chat. Cuando no cabe al lado (ventana estrecha, panel derecho abierto sin
+   sitio o letra grande) vuelve a ser un cajón encima del chat, con su fondo oscurecido. Lo decide
+   chatsFitBeside en App.tsx, que pone la clase chats-side cuando sí cabe. */
 .app {
   --side: 260px;
 }
@@ -5732,21 +5733,19 @@ html.rm *::after {
   transition: none;
 }
 
-@media (min-width: 761px) {
-  .app.chats-open .body {
-    padding-left: var(--side);
-  }
+.app.chats-side.chats-open .body {
+  padding-left: var(--side);
+}
 
-  /* Siempre debajo de la barra superior, también mientras se desliza al cerrarse (si no, saltaría arriba) */
-  .drawer {
-    top: 48px;
-    width: var(--side);
-    box-shadow: none;
-  }
+/* Siempre debajo de la barra superior, también mientras se desliza al cerrarse (si no, saltaría arriba) */
+.app.chats-side .drawer {
+  top: 48px;
+  width: var(--side);
+  box-shadow: none;
+}
 
-  .scrim {
-    display: none;
-  }
+.app.chats-side .scrim {
+  display: none;
 }
 
 /* Piezas que solo usa el tema «Juego» (src/skins/juego.css): el icono del panel en el hueco redondo del

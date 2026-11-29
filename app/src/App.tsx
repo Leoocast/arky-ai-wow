@@ -95,10 +95,17 @@ type Connection = 'checking' | 'ok' | 'error' | 'nokey';
 const PANEL_W = { def: 344, min: 300 }; // panel normal
 const MIN_CHAT = 320; // el chat nunca queda más estrecho que esto
 
-// La lista de chats fija a la izquierda (se recuerda en este PC). Por debajo de este ancho de ventana no cabe
-// al lado del chat y se abre encima, como un cajón (el mismo corte que en styles.css).
+// La lista de chats fija a la izquierda (se recuerda en este PC). Solo va al lado del chat si caben ella, el
+// chat (MIN_CHAT), el panel derecho si está abierto y la barra de la derecha, y nunca por debajo de 761 px; si
+// no, se abre encima, como un cajón. Pasa en ventanas estrechas y también con la letra grande (Ctrl +), que
+// deja menos sitio en la misma ventana. En styles.css es la clase chats-side.
 const CHATS_KEY = 'arky.chatsOpen';
-const chatsOverlay = () => window.matchMedia('(max-width: 760px)').matches;
+const SIDE_W = 260; // --side en styles.css
+// (la barra de la derecha se mide: cada tema le da su ancho)
+const chatsFitBeside = (panel: number) => {
+  const rail = document.querySelector<HTMLElement>('.rail')?.offsetWidth ?? 68;
+  return window.innerWidth >= Math.max(761, SIDE_W + MIN_CHAT + panel + rail);
+};
 
 function readWidth(key: string, fallback: number): number {
   try {
@@ -138,6 +145,23 @@ export default function App() {
   }, [drawerOpen]);
   const [panelW, setPanelW] = useState(() => readWidth('arky.panelW', PANEL_W.def));
   const [resizing, setResizing] = useState(false);
+  // ¿Cabe la lista de chats al lado del chat? (ver chatsFitBeside). Si deja de caber estando abierta, se
+  // cierra: si no, saltaría de golpe encima del chat. Con su botón se vuelve a abrir, ya como cajón.
+  const panelOpenW = settings?.rightPanel ? panelW : 0;
+  const [chatsSide, setChatsSide] = useState(() => chatsFitBeside(0));
+  const chatsSideRef = useRef<boolean | null>(null);
+  useEffect(() => {
+    const check = () => {
+      const fits = chatsFitBeside(panelOpenW);
+      if (chatsSideRef.current === true && !fits) setDrawerOpen(false);
+      chatsSideRef.current = fits;
+      setChatsSide(fits);
+    };
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, [panelOpenW]);
+  const chatsOverlay = () => !chatsSideRef.current;
   const bodyRef = useRef<HTMLDivElement>(null);
   const [connection, setConnection] = useState<Connection>('checking');
   const [connectionError, setConnectionError] = useState('');
@@ -457,6 +481,17 @@ export default function App() {
     setStore((s) => ({ conversations: [c, ...s.conversations], activeId: c.id }));
   };
 
+  // Ctrl + y Ctrl −: el tamaño de la letra (lo cambia el proceso principal); aquí solo se avisa.
+  useEffect(
+    () =>
+      window.arky.onZoom(({ percent, limit }) =>
+        toast(t(limit === 'min' ? 'titlebar.zoomMin' : limit === 'max' ? 'titlebar.zoomMax' : 'titlebar.zoom', { n: percent }), {
+          ms: 1400,
+        }),
+      ),
+    [t],
+  );
+
   // Ctrl+N: chat nuevo (como el botón +), desde cualquier sitio de la app.
   const newChatRef = useRef(newChat);
   newChatRef.current = newChat;
@@ -706,7 +741,7 @@ export default function App() {
 
   return (
     <LangContext.Provider value={lang}>
-      <div className={`app ${drawerOpen ? 'chats-open' : ''}`}>
+      <div className={`app ${drawerOpen ? 'chats-open' : ''} ${chatsSide ? 'chats-side' : ''}`}>
         <TooltipLayer />
         <Toasts />
         {lightbox ? <Lightbox image={lightbox} onClose={() => setLightbox(null)} /> : null}
