@@ -83,10 +83,10 @@
 
 | Comando | Qué hace |
 |---|---|
-| `/arky sync` o <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>S</kbd> | Envía tus datos a Arky AI al momento (recarga la interfaz). No funciona en combate. |
+| `/arky sync` o <kbd>Alt</kbd>+<kbd>Mayús</kbd>+<kbd>Q</kbd> | Envía tus datos a Arky AI al momento (recarga la interfaz). No funciona en combate. |
 | `/arky estado` | Muestra qué se está guardando. |
 
-La tecla <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>S</kbd> solo se asigna si está libre (nunca quita una tuya). Se cambia en las opciones de teclas de WoW, sección Arky AI.
+La tecla <kbd>Alt</kbd>+<kbd>Mayús</kbd>+<kbd>Q</kbd> solo se asigna si está libre (nunca quita una tuya; si tenías la antigua, <kbd>Ctrl</kbd>+<kbd>Mayús</kbd>+<kbd>S</kbd>, pasa a la nueva). Se cambia en las opciones de teclas de WoW, sección Arky AI.
 
 Cuando una versión nueva de la app trae un addon más reciente, el addon se actualiza solo: basta con `/reload`.
 

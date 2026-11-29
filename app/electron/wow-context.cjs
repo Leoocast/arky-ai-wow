@@ -162,8 +162,11 @@ function readContext(file) {
   const huellas = db.huellas && typeof db.huellas === 'object' ? db.huellas[key] || null : null;
   // Dónde caen continentes y capitales en el mapa del mundo (addon 1.0.4): igual para todos los personajes.
   const mapa = db.mapa && typeof db.mapa === 'object' ? db.mapa : null;
-  // Las peleas de Spy de este personaje, si lo tiene.
-  const who = snap.character && typeof snap.character.name === 'string' ? snap.character.name : '';
+  // Las peleas de Spy de este personaje, si lo tiene. En Forever su carpeta es «Nombre-Apellido»: con el
+  // apellido (addon 1.0.5) se encuentra la suya aunque otro personaje se llame igual.
+  const c = snap.character || {};
+  const name = typeof c.name === 'string' ? c.name : '';
+  const who = name && typeof c.surname === 'string' && c.surname ? `${name}-${c.surname}` : name;
   const spy = readSpyEncounters(spyFileFor(file, who));
   return { key, snap, auction, huellas, mapa, spy };
 }
@@ -614,8 +617,10 @@ function summarize(ctx, file, mtimeMs) {
     updatedAt: Math.round(mtimeMs),
     addonVersion: snap.addonVersion || '',
     locale: snap.locale || '',
+    charKey: ctx.key || '',
     character: {
       name: c.name || '',
+      surname: c.surname || '',
       realm: c.realm || '',
       className: c.class || '',
       classFile: c.classFile || '',
@@ -787,7 +792,7 @@ function buildContextText(snapshot, question = '', { updatedAt, auction = null, 
     `Datos del juego leídos por el addon Arky AI${minutes !== null ? ` (última sincronización hace ${minutes} min; pueden haber cambiado desde entonces)` : ''}.`,
   );
 
-  const who = [c.name, c.realm ? `de ${c.realm}` : ''].filter(Boolean).join(' ');
+  const who = [c.name, c.surname, c.realm ? `de ${c.realm}` : ''].filter(Boolean).join(' ');
   const identity = [c.race, c.class].filter(Boolean).join(' ');
   const xp = c.xpMax ? `, experiencia ${c.xp}/${c.xpMax}${c.rested ? ` (+${c.rested} descanso)` : ''}` : '';
   const gold = unloaded ? '' : ` Oro: ${money(c.money)}.`;

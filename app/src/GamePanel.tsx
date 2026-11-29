@@ -179,7 +179,7 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
   const hDay = hDays.find((d) => d.date === hDate) ?? hDays[hDays.length - 1] ?? null;
   const huellasOpen = open === 'huellas';
   const { fresh: hFresh, unseen: hUnseen } = useHuellasFresh(
-    `${character?.name ?? '?'}-${character?.realm ?? ''}`,
+    game?.charKey || `${character?.name ?? '?'}-${character?.realm ?? ''}`,
     huellas,
     game?.updatedAt ?? 0,
     huellasOpen,

@@ -57,8 +57,9 @@ function GetBindingKey(cmd) for k, a in pairs(bindings) do if a == cmd then retu
 function GetBindingAction(k) return bindings[k] or "" end
 function SetBinding(k, a) if inCombat then error("protegida en combate") end bindings[k] = a; return true end
 function SaveBindings(set) savedBindings = set end
-function GetCurrentBindingSet() return 1 end
-function GetBindingText(k) return (k:gsub("CTRL", "Ctrl"):gsub("SHIFT", "Mayús")) end
+bindingSet = 1
+function GetCurrentBindingSet() return bindingSet end
+function GetBindingText(k) return (k:gsub("CTRL", "Ctrl"):gsub("ALT", "Alt"):gsub("SHIFT", "Mayús")) end
 time = os.time
 SlashCmdList = {}
 
@@ -608,6 +609,80 @@ function testHuellas() {
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
+// WoW Forever: los nombres llevan apellido (segundo valor de UnitName) y no hay reino. Dos personajes con el
+// mismo nombre no comparten instantánea ni Diario, y lo que la 1.0.4 guardó como «Arky-» pasa al personaje
+// con el que se guardó la última vez.
+function testSurnames() {
+  const FOREVER = 'function GetRealmName() return "" end\n';
+  const OLD = String.raw`
+ArkyDB = {
+  last = "Arky-",
+  chars = { ["Arky-"] = { updated = 1, character = { name = "Arky", realm = "", classFile = "WARLOCK", raceFile = "Orc" } } },
+  huellas = { ["Arky-"] = { since = 123, sitios = { ["El Cruce"] = "antes" }, dias = { ["2026-11-27"] = { t = 600 } } } },
+}`;
+  const NIGHTVEIL = String.raw`
+function UnitName(u) if u == "player" then return "Arky", "Nightveil" end return "Compi" end
+function UnitClass(u) if u == "player" then return "Pícara", "ROGUE" end return "Guerrero", "WARRIOR" end
+function UnitRace() return "Cielonata", "Skyborn" end`;
+  const SHADOWHEART = String.raw`
+function UnitName(u) if u == "player" then return "Arky", "Shadowheart" end return "Compi" end`;
+  const login = (setup) => {
+    const S = lauxlib.luaL_newstate();
+    lualib.luaL_openlibs(S);
+    runLua(S, MOCK_API, 'mock');
+    runLua(S, SERIALIZER, 'serializer');
+    runLua(S, FOREVER + setup, 's-setup');
+    runLua(S, fs.readFileSync(path.join(ADDON_DIR, 'ArkyAI.lua'), 'utf8'), 'ArkyAI.lua');
+    runLua(S, 'FireEvent("PLAYER_LOGIN"); RunTimers(); FireEvent("PLAYER_LOGOUT")', 's-login');
+    return {
+      get: (expr) => runLua(S, `return tostring(${expr})`, 's-get'),
+      sv: () => runLua(S, 'return SerializeSavedVariables()', 's-serialize'),
+    };
+  };
+
+  // Primero entra Nightveil: lo de «Arky-» se guardó con una bruja orca, así que no es suyo.
+  const night = login(OLD + NIGHTVEIL);
+  assert.equal(night.get('ArkyDB.last'), 'Arky-Nightveil', 'la clave lleva el apellido');
+  assert.equal(night.get('ArkyDB.chars["Arky-Nightveil"].character.surname'), 'Nightveil');
+  assert.notEqual(night.get('ArkyDB.huellas["Arky-Nightveil"].since'), '123', 'su Diario empieza de cero');
+  assert.equal(night.get('ArkyDB.huellas["Arky-Nightveil"].dias["2026-11-27"]'), 'nil');
+  assert.equal(night.get('ArkyDB.huellas["Arky-"].since'), '123', 'el Diario antiguo se queda para su dueño');
+
+  // Luego Shadowheart (la bruja orca): se queda con lo de «Arky-», y lo de Nightveil no se toca.
+  const shadow = login(night.sv() + SHADOWHEART);
+  assert.equal(shadow.get('ArkyDB.last'), 'Arky-Shadowheart');
+  assert.equal(shadow.get('ArkyDB.huellas["Arky-Shadowheart"].since'), '123', 'el Diario antiguo pasa a su personaje');
+  assert.equal(shadow.get('ArkyDB.huellas["Arky-Shadowheart"].dias["2026-11-27"].t'), '600');
+  assert.equal(shadow.get('ArkyDB.huellas["Arky-"]'), 'nil');
+  assert.equal(shadow.get('ArkyDB.chars["Arky-"]'), 'nil');
+  assert.equal(shadow.get('ArkyDB.chars["Arky-Nightveil"].character.surname'), 'Nightveil');
+  assert.equal(shadow.get('ArkyDB.huellas["Arky-Nightveil"].dias["2026-11-27"]'), 'nil');
+
+  // La app: el Diario y el Spy del personaje de la última sincronización, aunque el otro Arky tenga un Spy más nuevo.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arky-surnames-'));
+  fs.mkdirSync(path.join(dir, 'SavedVariables'));
+  const file = path.join(dir, 'SavedVariables', 'ArkyAI.lua');
+  fs.writeFileSync(file, shadow.sv());
+  const spy = (who, rival, mtime) => {
+    const spyDir = path.join(dir, '91', who, 'SavedVariables');
+    fs.mkdirSync(spyDir, { recursive: true });
+    const spyFile = path.join(spyDir, 'Spy.lua');
+    fs.writeFileSync(spyFile, `SpyPerCharDB = { ["Encounters"] = { { ["t"] = 1, ["n"] = "${rival}", ["r"] = "W", ["k"] = "kill" } } }`);
+    fs.utimesSync(spyFile, mtime, mtime);
+  };
+  spy('Arky-Shadowheart', 'Rival-De-Shadowheart', new Date(2026, 10, 27));
+  spy('Arky-Nightveil', 'Rival-De-Nightveil', new Date(2026, 10, 28));
+  const ctx = wow.readContext(file);
+  assert.equal(ctx.key, 'Arky-Shadowheart');
+  assert.equal(ctx.huellas.since, 123);
+  assert.deepEqual(ctx.spy.map((e) => e.name), ['Rival-De-Shadowheart'], 'el Spy de su carpeta, no el más nuevo de los Arky');
+  const summary = wow.summarize(ctx, file, Date.now());
+  assert.equal(summary.charKey, 'Arky-Shadowheart', 'lo nuevo del Diario se recuerda por personaje');
+  assert.equal(summary.character.surname, 'Shadowheart');
+  assert.match(wow.buildContextText(ctx.snap, ''), /Arky Shadowheart/);
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
 async function testAuction() {
   const A = lauxlib.luaL_newstate();
   lualib.luaL_openlibs(A);
@@ -745,10 +820,10 @@ async function testAuction() {
 try {
   // ---- El addon en el "juego" ----
   runLua(L, 'FireEvent("PLAYER_LOGIN")', 'login');
-  // Al entrar la primera vez pone Ctrl+Mayús+S (libre) para enviar los datos y lo guarda.
-  assert.equal(runLua(L, 'return bindings["CTRL-SHIFT-S"]', 'default-key'), 'ARKYAI_SYNC');
+  // Al entrar la primera vez pone Alt+Mayús+Q (libre) para enviar los datos y lo guarda.
+  assert.equal(runLua(L, 'return bindings["ALT-SHIFT-Q"]', 'default-key'), 'ARKYAI_SYNC');
   assert.equal(runLua(L, 'return tostring(savedBindings)', 'saved-bindings'), '1');
-  assert.match(runLua(L, 'return table.concat(chat, "\\n")', 'chat-key'), /atajo listo: pulsa Ctrl-Mayús-S/);
+  assert.match(runLua(L, 'return table.concat(chat, "\\n")', 'chat-key'), /atajo listo: pulsa Alt-Mayús-Q/);
   runLua(L, 'FireEvent("QUEST_LOG_UPDATE"); FireEvent("BAG_UPDATE_DELAYED"); FireEvent("PLAYER_MONEY")', 'burst');
   assert.equal(runLua(L, 'return tostring(#timers)', 'timers'), '1', 'los eventos en ráfaga deben agruparse en una sola instantánea');
   runLua(L, 'RunTimers()', 'run');
@@ -767,10 +842,10 @@ try {
   runLua(L, 'SlashCmdList.ARKY("")', 'help');
   const help = runLua(L, 'return table.concat(chat, "\\n")', 'chat2');
   assert.match(help, /^\|cff7ea6ffArky AI\|r: /m, 'los mensajes llevan el nombre nuevo');
-  assert.match(help, /v1.0.4 — comandos:/);
+  assert.match(help, /v1.0.5 — comandos:/);
   assert.match(help, /\/arky sync/);
   assert.match(help, /\/arky estado/);
-  assert.match(help, /Ctrl-Mayús-S — lo mismo que \/arky sync/, 'la ayuda dice qué tecla tiene asignada');
+  assert.match(help, /Alt-Mayús-Q — lo mismo que \/arky sync/, 'la ayuda dice qué tecla tiene asignada');
   assert.equal(runLua(L, 'return SLASH_ARKY1', 'slash'), '/arky');
 
   // Una API que falla no debe borrar los datos buenos anteriores.
@@ -823,9 +898,28 @@ try {
   runLua(L, 'chat = {}; SlashCmdList.ARKY("")', 'help-nokey');
   assert.match(runLua(L, 'return table.concat(chat, "\\n")', 'chat-nokey'), /Puedes poner una tecla para \/arky sync/);
   // Ocupada por otra cosa: no se quita.
-  runLua(L, 'ArkyDB.keyDefaulted = nil; bindings = { ["CTRL-SHIFT-S"] = "TOGGLESHEATH" }; FireEvent("PLAYER_LOGIN")', 'login-taken');
-  assert.equal(runLua(L, 'return bindings["CTRL-SHIFT-S"]', 'taken'), 'TOGGLESHEATH');
-  assert.equal(runLua(L, 'return ArkyDB.keyDefaulted', 'taken-flag'), true);
+  runLua(L, 'ArkyDB.keyDefaulted = nil; bindings = { ["ALT-SHIFT-Q"] = "TOGGLESHEATH" }; FireEvent("PLAYER_LOGIN")', 'login-taken');
+  assert.equal(runLua(L, 'return bindings["ALT-SHIFT-Q"]', 'taken'), 'TOGGLESHEATH');
+  assert.equal(runLua(L, 'return tostring(ArkyDB.keyDefaulted)', 'taken-flag'), '2');
+  // Hasta la 1.0.4 la tecla era Ctrl+Mayús+S (y se apuntaba true): quien la tiene pasa a Alt+Mayús+Q.
+  runLua(L, 'ArkyDB.keyDefaulted = true; bindings = { ["CTRL-SHIFT-S"] = "ARKYAI_SYNC" }; chat = {}; FireEvent("PLAYER_LOGIN")', 'login-old-key');
+  assert.equal(runLua(L, 'return tostring(bindings["ALT-SHIFT-Q"]) .. " " .. tostring(bindings["CTRL-SHIFT-S"])', 'moved'), 'ARKYAI_SYNC nil');
+  assert.match(runLua(L, 'return table.concat(chat, "\\n")', 'chat-moved'), /ahora es Alt-Mayús-Q \(antes Ctrl-Mayús-S\)/);
+  // Si la nueva está ocupada, se queda con la antigua.
+  runLua(L, 'ArkyDB.keyDefaulted = true; bindings = { ["CTRL-SHIFT-S"] = "ARKYAI_SYNC", ["ALT-SHIFT-Q"] = "TOGGLESHEATH" }; FireEvent("PLAYER_LOGIN")', 'login-old-taken');
+  assert.equal(runLua(L, 'return bindings["CTRL-SHIFT-S"] .. " " .. bindings["ALT-SHIFT-Q"]', 'old-kept'), 'ARKYAI_SYNC TOGGLESHEATH');
+  // Con otra tecla elegida por el jugador no se toca nada.
+  runLua(L, 'ArkyDB.keyDefaulted = true; bindings = { ["F9"] = "ARKYAI_SYNC" }; FireEvent("PLAYER_LOGIN")', 'login-own-key');
+  assert.equal(runLua(L, 'return tostring(bindings["ALT-SHIFT-Q"]) .. " " .. bindings["F9"]', 'own-kept'), 'nil ARKYAI_SYNC');
+  // Con la 1.0.4 apuntada pero sin tecla (la quitó o estaba ocupada), la nueva se pone una vez.
+  runLua(L, 'ArkyDB.keyDefaulted = true; bindings = {}; FireEvent("PLAYER_LOGIN")', 'login-old-none');
+  assert.equal(runLua(L, 'return bindings["ALT-SHIFT-Q"]', 'old-none'), 'ARKYAI_SYNC');
+  // Teclas propias del personaje: cada personaje con las suyas recibe la tecla, aunque la cuenta ya la tenga.
+  runLua(L, 'bindingSet = 2; bindings = {}; savedBindings = nil; FireEvent("PLAYER_LOGIN")', 'login-char-set');
+  assert.equal(runLua(L, 'return bindings["ALT-SHIFT-Q"] .. " " .. tostring(savedBindings)', 'char-set'), 'ARKYAI_SYNC 2', 'y se guarda en las del personaje');
+  assert.equal(runLua(L, 'return tostring(ArkyDB.keyDefaultedChars["Arky-Shadowheart"])', 'char-flag'), '2');
+  runLua(L, 'bindings = {}; FireEvent("PLAYER_LOGIN"); bindingSet = 1', 'login-char-set-again');
+  assert.equal(runLua(L, 'return next(bindings) == nil', 'char-set-once'), true, 'una vez por personaje');
   // El juego aún no leyó Bindings.xml (addon actualizado con WoW abierto): se espera al próximo inicio.
   runLua(L, 'ArkyDB.keyDefaulted = nil; bindings = {}; bindingCommands = { "MOVEFORWARD" }; FireEvent("PLAYER_LOGIN")', 'login-unknown');
   assert.equal(runLua(L, 'return next(bindings) == nil and ArkyDB.keyDefaulted == nil', 'unknown'), true);
@@ -833,7 +927,7 @@ try {
   runLua(L, 'bindingCommands = { "MOVEFORWARD", "ARKYAI_SYNC" }; inCombat = true; FireEvent("PLAYER_LOGIN"); inCombat = false', 'login-combat');
   assert.equal(runLua(L, 'return next(bindings) == nil and ArkyDB.keyDefaulted == nil', 'combat-bind'), true);
   runLua(L, 'FireEvent("PLAYER_LOGIN")', 'login-again');
-  assert.equal(runLua(L, 'return bindings["CTRL-SHIFT-S"]', 'bound-later'), 'ARKYAI_SYNC');
+  assert.equal(runLua(L, 'return bindings["ALT-SHIFT-Q"]', 'bound-later'), 'ARKYAI_SYNC');
   const bindingsXml = fs.readFileSync(path.join(ADDON_DIR, 'Bindings.xml'), 'utf8');
   assert.match(bindingsXml, /<Binding name="ARKYAI_SYNC" header="ARKYAI">\s*ArkyAI_Sync\(\)\s*<\/Binding>/);
   assert.equal(runLua(L, 'return BINDING_HEADER_ARKYAI .. " / " .. BINDING_NAME_ARKYAI_SYNC', 'binding-names'),
@@ -951,16 +1045,16 @@ try {
   fs.mkdirSync(svDir, { recursive: true });
 
   assert.deepEqual(wow.addonStatus(fakeWow, ADDON_DIR), {
-    wowFound: true, installedVersion: '', bundledVersion: '1.0.4',
+    wowFound: true, installedVersion: '', bundledVersion: '1.0.5',
   });
   const installed = wow.installAddon(fakeWow, ADDON_DIR);
-  assert.deepEqual(installed, { version: '1.0.4' });
+  assert.deepEqual(installed, { version: '1.0.5' });
   assert.equal(installed.version, wow.addonStatus(fakeWow, ADDON_DIR).bundledVersion);
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.lua')));
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc')));
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'Bindings.xml')));
   assert.deepEqual(wow.addonStatus(fakeWow, ADDON_DIR), {
-    wowFound: true, installedVersion: '1.0.4', bundledVersion: '1.0.4',
+    wowFound: true, installedVersion: '1.0.5', bundledVersion: '1.0.5',
   });
   assert.throws(() => wow.installAddon(path.join(fakeWow, 'no-existe'), ADDON_DIR), /No encuentro la carpeta/);
 
@@ -979,7 +1073,7 @@ try {
   fs.mkdirSync(bare);
   fs.writeFileSync(path.join(bare, 'Wow.exe'), '');
   assert.equal(wow.isWowFolder(bare), true);
-  assert.equal(wow.installAddon(bare, ADDON_DIR).version, '1.0.4');
+  assert.equal(wow.installAddon(bare, ADDON_DIR).version, '1.0.5');
   assert.ok(fs.existsSync(path.join(bare, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc')));
   fs.rmSync(wowRoot, { recursive: true, force: true });
 
@@ -1193,6 +1287,9 @@ try {
 
   // ---- Huellas: lo que haces cada día ----
   testHuellas();
+
+  // ---- WoW Forever: nombre y apellido ----
+  testSurnames();
 
   console.log('OK: todas las pruebas del addon pasaron');
 } catch (err) {

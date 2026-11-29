@@ -423,6 +423,8 @@ export interface PlayerStats {
 
 export interface GameCharacter {
   name: string;
+  /** Apellido (WoW Forever, addon 1.0.5); vacío fuera de Forever o con addons antiguos. */
+  surname?: string;
   realm: string;
   className: string;
   classFile: string;
@@ -460,6 +462,8 @@ export interface ContextSummary {
   addonVersion?: string;
   /** Idioma del cliente de WoW (GetLocale(): esES, esMX, enUS…). */
   locale?: string;
+  /** La clave del personaje en ArkyDB («Nombre-Apellido» en Forever, «Nombre-Reino» en el resto). */
+  charKey?: string;
   character?: GameCharacter;
   stats?: PlayerStats | null;
   professions?: Profession[];

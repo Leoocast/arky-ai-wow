@@ -4,7 +4,7 @@
 --
 -- El addon solo LEE información del juego: no automatiza nada ni envía nada a internet.
 
-local VERSION = "1.0.4"
+local VERSION = "1.0.5"
 local SCHEMA = 1
 local DEBOUNCE_SECONDS = 3
 
@@ -30,6 +30,7 @@ local STRINGS = {
     helpKey = "  %s — lo mismo que /arky sync (cámbiala en las opciones de teclas del juego, sección Arky AI)",
     helpNoKey = "  Puedes poner una tecla para /arky sync en las opciones de teclas del juego (sección Arky AI)",
     keyAssigned = "atajo listo: pulsa %s para enviar tus datos a la app. Puedes cambiarlo en las opciones de teclas del juego (sección Arky AI).",
+    keyMoved = "el atajo para enviar tus datos a la app ahora es %s (antes %s). Puedes cambiarlo en las opciones de teclas del juego (sección Arky AI).",
     inCombat = "en combate no se puede recargar la interfaz. Prueba cuando salgas del combate.",
     auction = "%d precios de la subasta (Auctionator) listos para la app.",
     auctionEmpty = "Auctionator aún no tiene precios: escanea en la casa de subastas y la app los verá.",
@@ -50,6 +51,7 @@ local STRINGS = {
     helpKey = "  %s — same as /arky sync (change it in the game's key bindings, Arky AI section)",
     helpNoKey = "  You can set a key for /arky sync in the game's key bindings (Arky AI section)",
     keyAssigned = "shortcut ready: press %s to send your data to the app. You can change it in the game's key bindings (Arky AI section).",
+    keyMoved = "the shortcut to send your data to the app is now %s (it was %s). You can change it in the game's key bindings (Arky AI section).",
     inCombat = "the UI can't be reloaded in combat. Try again once you're out of combat.",
     auction = "%d auction house prices (Auctionator) ready for the app.",
     auctionEmpty = "Auctionator has no prices yet: scan at the auction house and the app will see them.",
@@ -72,6 +74,17 @@ local function linkName(link)
   return link and link:match("%[(.-)%]") or nil
 end
 
+-- Tu nombre y tu apellido. En WoW Forever los nombres llevan apellido y no hay reino: el segundo valor de
+-- UnitName es el apellido y GetRealmName() sale vacío, así que dos personajes con el mismo nombre («Arky
+-- Shadowheart» y «Arky Nightveil») solo se distinguen por el apellido. Fuera de Forever el apellido es nil.
+local function playerName()
+  local ok, name, surname = pcall(UnitNameUnmodified or UnitName, "player")
+  if not ok or (issecretvalue and (issecretvalue(name) or issecretvalue(surname))) then return nil, nil end
+  if type(name) ~= "string" or name == "" then name = nil end
+  if type(surname) ~= "string" or surname == "" then surname = nil end
+  return name, surname
+end
+
 -- ---------------------------------------------------------------------------
 -- Secciones de datos. Cada una se ejecuta con pcall: si una API no existe en
 -- esta versión del juego, esa sección se omite y el resto sigue funcionando.
@@ -82,8 +95,10 @@ local function collectCharacter()
   local raceName, raceFile = UnitRace("player")
   local factionFile, factionName = UnitFactionGroup("player")
   local guildName, guildRank = GetGuildInfo("player")
+  local name, surname = playerName()
   return {
-    name = UnitName("player"),
+    name = name,
+    surname = surname, -- solo en WoW Forever
     realm = GetRealmName(),
     class = className,
     classFile = classFile,
@@ -784,8 +799,38 @@ local SECTIONS = {
 -- Instantánea
 -- ---------------------------------------------------------------------------
 
+-- La clave de cada personaje en ArkyDB.chars y ArkyDB.huellas: «Nombre-Apellido» en WoW Forever (como su
+-- carpeta en WTF) y «Nombre-Reino» en el resto. Se guarda la primera completa: si al salir del juego ya no
+-- se lee el nombre, lo último del día sigue yendo a su personaje.
+local fullKey
 local function charKey()
-  return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
+  if fullKey then return fullKey end
+  local name, surname = playerName()
+  local realm = GetRealmName()
+  if type(realm) ~= "string" or realm == "" then realm = nil end
+  local key = (name or "?") .. "-" .. (surname or realm or "?")
+  if name and (surname or realm) then fullKey = key end
+  return key
+end
+
+-- Hasta la 1.0.4 la clave era «Nombre-Reino» también en Forever, donde el reino sale vacío: «Arky-» para
+-- todos los Arky, que compartían instantánea y Diario. Lo guardado así pasa al personaje con el que se
+-- guardó la última vez (misma clase y raza); otro que se llame igual empieza su Diario de cero.
+local function adoptOldKey()
+  local name, surname = playerName()
+  if not (name and surname) or type(ArkyDB) ~= "table" then return end
+  local old, key = name .. "-" .. (GetRealmName() or "?"), charKey()
+  if old == key then return end
+  local chars = type(ArkyDB.chars) == "table" and ArkyDB.chars or {}
+  local books = type(ArkyDB.huellas) == "table" and ArkyDB.huellas or {}
+  local snap, book = chars[old], books[old]
+  if snap == nil and book == nil then return end
+  local c = type(snap) == "table" and type(snap.character) == "table" and snap.character or nil
+  if c and (c.classFile ~= select(2, UnitClass("player")) or c.raceFile ~= select(2, UnitRace("player"))) then return end
+  if book ~= nil and books[key] == nil then books[key], books[old] = book, nil end
+  if snap ~= nil and chars[key] == nil then chars[key] = snap end
+  chars[old] = nil
+  if ArkyDB.last == old then ArkyDB.last = key end
 end
 
 -- ¿Sigue el juego dando los datos del personaje? Al salir del juego, a veces WoW ya los ha descargado
@@ -1679,8 +1724,12 @@ end
 -- Enviar los datos ya: /arky sync o la tecla (Bindings.xml, comando ARKYAI_SYNC)
 -- ---------------------------------------------------------------------------
 
--- Tecla que se pone sola una vez si está libre. Ctrl+Mayús+S no la usa el juego por defecto.
-local DEFAULT_KEY = "CTRL-SHIFT-S"
+-- Tecla que se pone sola una vez si está libre: Alt+Mayús+Q, junto a Alt+Q, que abre el chat de la app. Hasta la
+-- 1.0.4 era Ctrl+Mayús+S (OLD_KEY): quien la tenga pasa a la nueva.
+local DEFAULT_KEY = "ALT-SHIFT-Q"
+local OLD_KEY = "CTRL-SHIFT-S"
+local KEY_VERSION = 2 -- lo que se apunta al ponerla (la 1.0.4 apuntaba true, con OLD_KEY)
+local CHARACTER_BINDINGS = 2 -- GetCurrentBindingSet(): teclas propias del personaje
 local BINDING = "ARKYAI_SYNC"
 
 local function inCombat()
@@ -1727,19 +1776,35 @@ local function bindingKnown()
   return false
 end
 
--- La primera vez (una sola por cuenta) pone DEFAULT_KEY si el jugador no tiene ya una tecla para esto
--- y esa combinación está libre. Si luego la quita o la cambia, no se vuelve a tocar.
+-- Dónde se apunta que ya se puso: las teclas son de la cuenta (ArkyDB.keyDefaulted) o, si el personaje tiene
+-- las suyas propias, de cada uno (ArkyDB.keyDefaultedChars[personaje]): cada juego de teclas tiene la suya.
+local function keyMark()
+  local set = GetCurrentBindingSet and GetCurrentBindingSet() or 1
+  if set ~= CHARACTER_BINDINGS then return ArkyDB, "keyDefaulted", set end
+  if type(ArkyDB.keyDefaultedChars) ~= "table" then ArkyDB.keyDefaultedChars = {} end
+  return ArkyDB.keyDefaultedChars, charKey(), set
+end
+
+-- Una vez por juego de teclas pone DEFAULT_KEY si el jugador no tiene ya una tecla para esto (o tiene la
+-- antigua, OLD_KEY) y esa combinación está libre. Si luego la quita o la cambia, no se vuelve a tocar.
 local function ensureDefaultKey()
-  if ArkyDB and ArkyDB.keyDefaulted then return end
   if inCombat() or not bindingKnown() then return end -- SetBinding no se puede usar en combate
   ArkyDB = ArkyDB or {}
-  ArkyDB.keyDefaulted = true
-  if boundKey() then return end
+  local mark, field, set = keyMark()
+  if mark[field] == KEY_VERSION then return end
+  mark[field] = KEY_VERSION
+  local current = boundKey()
+  if current and current ~= OLD_KEY then return end -- eligió otra: no se toca
   local action = GetBindingAction and GetBindingAction(DEFAULT_KEY)
-  if action ~= nil and action ~= "" then return end -- ocupada por otra cosa: no se quita
+  if action ~= nil and action ~= "" then return end -- ocupada por otra cosa: no se quita (y la antigua se queda)
   if not (SetBinding and SetBinding(DEFAULT_KEY, BINDING)) then return end
-  if SaveBindings then pcall(SaveBindings, GetCurrentBindingSet and GetCurrentBindingSet() or 1) end
-  say(string.format(L.keyAssigned, keyText(DEFAULT_KEY)))
+  if current == OLD_KEY then SetBinding(OLD_KEY) end -- la antigua se suelta
+  if SaveBindings then pcall(SaveBindings, set) end
+  if current == OLD_KEY then
+    say(string.format(L.keyMoved, keyText(DEFAULT_KEY), keyText(OLD_KEY)))
+  else
+    say(string.format(L.keyAssigned, keyText(DEFAULT_KEY)))
+  end
 end
 
 -- ---------------------------------------------------------------------------
@@ -1777,6 +1842,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
   end
   if event == "PLAYER_LOGIN" then
     loggedIn = true
+    pcall(adoptOldKey)
     -- Primera vez con este personaje (la app aún no tiene sus datos): se le dice cómo enviarlos ya.
     local firstTime = not (ArkyDB and ArkyDB.chars and ArkyDB.chars[charKey()])
     for _, ev in ipairs(UPDATE_EVENTS) do

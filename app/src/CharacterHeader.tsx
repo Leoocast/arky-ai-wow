@@ -24,7 +24,7 @@ export default function CharacterHeader({ ctx, onOpenSettings, onRefresh }: Prop
 
   // El personaje sale solo del addon (ya en el idioma del cliente de WoW). Sin addon no hay cabecera:
   // el aviso de instalarlo va en el chat.
-  const name = gc?.name || '';
+  const name = [gc?.name, gc?.surname].filter(Boolean).join(' ');
   const className = gc?.className || '';
   const faction = gc?.faction || '';
   const isAlliance = /alian|allian/.test(faction.toLowerCase());

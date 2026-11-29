@@ -204,7 +204,7 @@
     "instanceTip": "You're inside an instance",
     "resting": "Resting",
     "restingTip": "You're resting: you earn rested XP",
-    "syncTip": "Game data from {time}\nPress Ctrl+Shift+S or type /arky sync in the game to update",
+    "syncTip": "Game data from {time}\nPress Alt+Shift+Q or type /arky sync in the game to update",
     "addonNoData": "Addon has no data: /reload in the game",
     "instance": {
       "party": "Dungeon",
@@ -410,7 +410,7 @@
     "install": "Install addon",
     "reinstall": "Reinstall",
     "collapsed": "You have collapsed categories in your quest log ({list}): expand them so Arky AI can see those quests.",
-    "addonCommands": "In the game: {sync} (or Ctrl+Shift+S; change the key in WoW's key bindings) sends your data right away (reloads the UI) and {status} shows what's being saved. It's also sent automatically when you log out or /reload.",
+    "addonCommands": "In the game: {sync} (or Alt+Shift+Q; change the key in WoW's key bindings) sends your data right away (reloads the UI) and {status} shows what's being saved. It's also sent automatically when you log out or /reload.",
     "useGameData": "Use game data in answers",
     "wowFolder": "WoW Forever folder",
     "gameVersion": "Game version",

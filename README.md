@@ -83,10 +83,10 @@
 
 | Command | What it does |
 |---|---|
-| `/arky sync` or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | Sends your data to Arky AI right away (reloads the UI). Doesn't work in combat. |
+| `/arky sync` or <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Q</kbd> | Sends your data to Arky AI right away (reloads the UI). Doesn't work in combat. |
 | `/arky status` | Shows what's being saved. |
 
-The <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> key binding is only set if it's free (it never replaces one of yours). Change it in WoW's Key Bindings, Arky AI section.
+The <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Q</kbd> key binding is only set if it's free (it never replaces one of yours; if you had the old <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>, it moves to the new one). Change it in WoW's Key Bindings, Arky AI section.
 
 When a new version of the app ships a newer addon, the addon updates itself: just `/reload`.
 

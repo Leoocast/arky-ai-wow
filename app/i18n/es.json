@@ -204,7 +204,7 @@
     "instanceTip": "Estás dentro de una instancia",
     "resting": "Descansando",
     "restingTip": "Estás descansando: ganas experiencia de descanso",
-    "syncTip": "Datos del juego de las {time}\nPulsa Ctrl+Mayús+S o escribe /arky sync en el juego para actualizar",
+    "syncTip": "Datos del juego de las {time}\nPulsa Alt+Mayús+Q o escribe /arky sync en el juego para actualizar",
     "addonNoData": "Addon sin datos: haz /reload en el juego",
     "instance": {
       "party": "Mazmorra",
@@ -410,7 +410,7 @@
     "install": "Instalar addon",
     "reinstall": "Reinstalar",
     "collapsed": "Tienes categorías plegadas en el registro de misiones ({list}): despliégalas para que Arky AI vea esas misiones.",
-    "addonCommands": "En el juego: {sync} (o Ctrl+Mayús+S; la tecla se cambia en las opciones de teclas de WoW) envía tus datos al momento (recarga la interfaz) y {status} muestra qué se guarda. También se envían solos al cerrar sesión o hacer /reload.",
+    "addonCommands": "En el juego: {sync} (o Alt+Mayús+Q; la tecla se cambia en las opciones de teclas de WoW) envía tus datos al momento (recarga la interfaz) y {status} muestra qué se guarda. También se envían solos al cerrar sesión o hacer /reload.",
     "useGameData": "Usar los datos del juego en las respuestas",
     "wowFolder": "Carpeta de WoW Forever",
     "gameVersion": "Versión del juego",
