@@ -938,7 +938,7 @@ local YARD = 0.9144        -- metros por yarda
 local MAX_SPEED = 60       -- yardas por segundo: más rápido es un teletransporte (piedra de hogar, ángel…)
 local MAX_DT = 6           -- un hueco más largo (pantalla de carga) no cuenta como tiempo jugado
 local STILL_AFTER = 60     -- segundos sin moverse antes de contar como quieto
-local FALL_MIN = 1.2       -- segundos en el aire para que cuente como caída (un salto dura menos)
+local FALL_MIN = 1.2       -- segundos en el aire para que pueda ser una caída (un salto dura menos); además, tiene que hacer daño
 local KEEP_DAYS = 400      -- días que se guardan
 local MAX_STOPS = 80       -- sitios por día como mucho
 local SESSION_GAP = 300    -- si vuelves antes de esto (un /reload) sigue la misma sesión
@@ -984,6 +984,7 @@ local H = {
   still = 0,      -- segundos seguidos sin moverse
   taxi = false, taxiFrom = nil, nextVia = nil,
   falling = nil,  -- GetTime() en que empezó a caer
+  fallHP = nil, fallCombat = nil, -- la vida y si estabas en combate al empezar a caer
   money = nil, xp = nil, xpMax = nil, level = nil,
   counted = {}, petTargets = {}, names = {}, sinceClean = 0,
   seeding = false,
@@ -1465,9 +1466,26 @@ local function huellasTick()
   end
 end
 
--- Caídas: más de FALL_MIN segundos en el aire (se mira cada décima de segundo).
+-- Caídas: las que te hacen daño al aterrizar (o te matan), tras más de FALL_MIN segundos en el aire. Solo el
+-- tiempo en el aire no sirve: los cielonatas planean (Caminar en el aire) y bajar una ladera a saltos también
+-- pasa de un segundo. Al empezar a caer se apunta la vida y, un momento después de tocar el suelo (el daño de
+-- la caída llega un instante tarde), se mira si bajó. En combate no cuenta: la vida baja por los golpes.
+-- Se mira cada décima de segundo.
 local fallFrame = CreateFrame("Frame")
 local fallWait = 0
+local FALL_CHECK = 0.4 -- segundos después de aterrizar para mirar la vida
+
+local function inCombatNow() return safe(UnitAffectingCombat, "player") and true or false end
+
+local function landed(hpBefore)
+  if inCombatNow() then return end
+  local hp = readable(safe(UnitHealth, "player"))
+  if safe(UnitIsDeadOrGhost, "player") or (tonumber(hp) and hp < hpBefore) then
+    local d = today()
+    d.caidas = d.caidas + 1
+  end
+end
+
 local function watchFalls(_, elapsed)
   fallWait = fallWait + (elapsed or 0)
   if fallWait < 0.1 then return end
@@ -1475,13 +1493,17 @@ local function watchFalls(_, elapsed)
   local now = safe(GetTime)
   if not now then return end
   if safe(IsFalling) and not safe(IsSwimming) and not safe(UnitOnTaxi, "player") then
-    H.falling = H.falling or now
-  elseif H.falling then
-    if now - H.falling >= FALL_MIN then
-      local d = today()
-      d.caidas = d.caidas + 1
+    if not H.falling then
+      H.falling = now
+      H.fallHP = readable(safe(UnitHealth, "player"))
+      H.fallCombat = inCombatNow()
     end
-    H.falling = nil
+  elseif H.falling then
+    local long, hp, combat = now - H.falling >= FALL_MIN, tonumber(H.fallHP), H.fallCombat
+    H.falling, H.fallHP, H.fallCombat = nil, nil, nil
+    if long and hp and not combat and C_Timer and C_Timer.After then
+      C_Timer.After(FALL_CHECK, function() pcall(landed, hp) end)
+    end
   end
 end
 

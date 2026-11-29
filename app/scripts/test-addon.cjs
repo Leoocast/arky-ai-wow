@@ -363,7 +363,10 @@ function UnitOnTaxi() return taxi end
 function UnitIsGhost() return ghost end
 function UnitIsAFK() return afk end
 function IsFalling() return falling end
-function UnitAffectingCombat() return false end
+fighting = false
+function UnitAffectingCombat() return fighting end
+hp = 100
+function UnitHealth() return hp end
 function GetUnitSpeed() return 7 end
 hooks = {}
 function hooksecurefunc(name, fn) hooks[name] = fn end
@@ -461,10 +464,19 @@ function testHuellas() {
   // Saltos: en el aire no cuentan.
   runLua(H, 'hooks.JumpOrAscendStart(); hooks.JumpOrAscendStart(); falling = true; hooks.JumpOrAscendStart(); falling = false', 'h-jump');
   assert.equal(get(`${day}.saltos`), '2');
-  // Caídas: más de 1,2 s en el aire.
-  runLua(H, 'falling = true; RunOnUpdate(0.2); gameTime = gameTime + 2; RunOnUpdate(0.2); falling = false; RunOnUpdate(0.2)', 'h-fall');
-  runLua(H, 'falling = true; RunOnUpdate(0.2); gameTime = gameTime + 0.5; RunOnUpdate(0.2); falling = false; RunOnUpdate(0.2); Tick(2)', 'h-hop');
+  // Caídas: más de 1,2 s en el aire y que el golpe quite vida (se mira un momento después de aterrizar).
+  // (cada una acaba con un Tick, para que el reloj del Diario no vea un hueco de más de 6 s: sería una pantalla de carga)
+  const fall = (secs, after) =>
+    `falling = true; RunOnUpdate(0.2); gameTime = gameTime + ${secs}; RunOnUpdate(0.2); falling = false; ${after}; RunOnUpdate(0.2); RunTimers(); Tick(2)`;
+  runLua(H, fall(2, 'hp = 80'), 'h-fall');
+  assert.equal(get(`${day}.caidas`), '1', 'una caída que hace daño cuenta');
+  runLua(H, `hp = 100; ${fall(0.5, 'hp = 90')}`, 'h-hop');
   assert.equal(get(`${day}.caidas`), '1', 'un salto corto no es una caída');
+  runLua(H, `hp = 100; ${fall(3, 'hp = 100')}`, 'h-glide');
+  assert.equal(get(`${day}.caidas`), '1', 'planear (Caminar en el aire) o caer sin daño no es una caída');
+  runLua(H, `hp = 100; fighting = true; ${fall(2, 'hp = 60')}; fighting = false`, 'h-fight');
+  assert.equal(get(`${day}.caidas`), '1', 'en combate no cuenta: la vida baja por los golpes');
+  runLua(H, 'hp = 100', 'h-hp');
   // Mazmorra: sin posición, la distancia sale de la velocidad; y una muerte dentro.
   runLua(H, 'inInstance = true; posX = nil; FireEvent("ZONE_CHANGED_NEW_AREA"); Tick(2, 5); FireEvent("PLAYER_DEAD")', 'h-dungeon');
   assert.equal(get(`${day}.ruta[3][2]`), 'Cuevas de los Lamentos');
