@@ -1,28 +1,47 @@
 <p align="center">
-  <img src="docs/icon.png" width="96" alt="Arky, el compañero de Arky AI" />
+  <img src="docs/icon.png" width="96" alt="El botón de Arky AI: una estrella dorada en un aro dorado" />
 </p>
 
 <h1 align="center">Arky AI</h1>
 
 <p align="center">
-  <b>Un compañero con IA para World of Warcraft.</b><br />
+  <b>Un compañero para World of Warcraft.</b><br />
   Pulsa <kbd>Alt</kbd>+<kbd>Q</kbd> y pregunta lo que sea sin salir del juego. Arky AI ve tu personaje y responde sobre <i>tu</i> partida.
 </p>
 
 <p align="center">
   <a href="https://github.com/Leoocast/arky-ai-wow/releases/latest"><b>Descargar para Windows</b></a>
   &emsp;
-  <a href="https://leoocast.github.io/arky-ai-wow/es/">Página web</a>
+  <a href="https://leoocast.github.io/arky-ai-wow/es/">Página web y demo</a>
   &emsp;
   <a href="README.md">English</a>
 </p>
 
 <p align="center">
-  <img src="docs/es/og-image.png" width="860" alt="La ventana de Arky AI respondiendo dónde está la esposa de Mankrik, con el nivel, la zona y las misiones del personaje" />
+  <img src="docs/es/og-image.png" width="860" alt="Arky AI encima de World of Warcraft: un chat con una guía en vídeo de las Cuevas de los Lamentos, la cabecera del personaje y su registro de misiones" />
 </p>
 
 > [!NOTE]
 > **Beta 1.0.** Arky AI acaba de salir y puede tener algún fallo. Si algo no funciona, [abre una incidencia](https://github.com/Leoocast/arky-ai-wow/issues).
+
+## Un vistazo
+
+<p align="center">
+  <img src="docs/img/replay-es.gif" width="840" alt="El mapa grande del Diario repasando un día en los Claros de Tirisfal: la raya se va dibujando mientras salen los mobs y las muertes, con la hora, el sitio y los contadores en la barra de abajo" /><br />
+  <sub><b>Repasa tu día.</b> El primer día de verdad de un personaje nuevo: del nivel 1 al 9 en los Claros de Tirisfal, 223 mobs y 4 muertes, a ×300.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/img/shot-market-es.webp" width="860" alt="El Mercado: la subasta por categorías, lo que más ha cambiado de precio y el precio del Paño de lino de los últimos días con el personaje que lo lleva" /><br />
+  <sub><b>Mercado.</b> La casa de subastas entera de tu reino, de Auctionator, dentro de la app.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/img/shot-journal-es.webp" width="320" alt="El panel del Diario: 23,6 km en un día, el resto del día y el recorrido en el mapa del mundo con los mobs que mató y sus muertes" /><br />
+  <sub><b>Diario.</b> Cada día que juegas, con tu recorrido en el mapa del mundo.</sub>
+</p>
+
+Puedes probar la app de verdad con un personaje de ejemplo, su Mercado y su repaso en la [página web](https://leoocast.github.io/arky-ai-wow/es/).
 
 ## Qué hace
 

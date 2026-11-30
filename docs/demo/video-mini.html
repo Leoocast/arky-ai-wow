@@ -1,0 +1,1074 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="robots" content="noindex" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src data: arkytex:; frame-src https://www.youtube-nocookie.com"
+    />
+    <title>Arky AI</title>
+    <style>
+      /*
+       * El aspecto sigue el tema de la interfaz (<html data-skin>, lo manda video-mini.cjs):
+       * Predeterminado, Moderno y Clásico (los de dev/mocks/skin-wow.html) y Juego (texturas reales).
+       * El marco va por fuera del vídeo, en --frame px (video-mini.cjs deja ese hueco en la ventana),
+       * así el vídeo sigue en 16:9 con cualquier tema.
+       */
+      :root {
+        --frame: 1px;
+        --pad: 10px;
+        --gap: 8px;
+        --btn-bg: #1c2028;
+        --btn-bg-hi: #262b35;
+        --btn-fg: #c9ced8;
+        --btn-fg-hi: #fff;
+        --btn-ring: #2c313b;
+        --grip: rgba(255, 255, 255, 0.85);
+        --accent: #7ea6ff;
+      }
+      /* Moderno y Clásico: los colores de src/skins/moderno.css y clasico.css (las reglas, abajo). */
+      :root[data-skin='moderno'] {
+        --frame: 7px;
+        --ring: linear-gradient(180deg, #5a4d3a 0%, #2a241d 30%, #14110e 62%, #30291f 100%);
+        --trim: rgba(214, 172, 82, 0.6);
+        --sq-ring: #7d6531;
+        --x-ring: #b48b3a;
+        --grip: #ffd100;
+      }
+      :root[data-skin='clasico'] {
+        --frame: 7px;
+        --ring: linear-gradient(150deg, #c9c9c9 0%, #7a7a7a 18%, #3e3e3e 46%, #626262 72%, #262626 100%);
+        --trim: rgba(255, 255, 255, 0.07);
+        --sq-ring: #5b5b5b;
+        --x-ring: #8a8a8a;
+        --grip: #ffd100;
+      }
+      :root[data-skin='juego'] {
+        --frame: 9px;
+        --grip: #ffd100;
+      }
+      :root[data-skin] {
+        --accent: #ffd100;
+      }
+
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: transparent;
+        overflow: hidden;
+        user-select: none;
+        font-family: 'Segoe UI', system-ui, sans-serif;
+      }
+      body {
+        box-sizing: border-box;
+        padding: var(--pad);
+        display: flex;
+        gap: var(--gap);
+        align-items: stretch;
+      }
+
+      /* ---------- El vídeo ---------- */
+
+      .card {
+        position: relative;
+        flex: 1 1 auto;
+        min-width: 0;
+        margin: var(--frame);
+        border-radius: 11px;
+        background: #000;
+        box-shadow:
+          0 0 0 1px var(--btn-ring),
+          0 10px 26px -10px rgba(0, 0, 0, 0.85);
+        animation: pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+      }
+      .screen {
+        position: absolute;
+        inset: 0;
+        border-radius: inherit;
+        overflow: hidden;
+        background: #000;
+      }
+      .screen iframe {
+        width: 100%;
+        height: 100%;
+        border: 0;
+        display: block;
+      }
+      /* Mientras se mueve o cambia de tamaño, el vídeo no se queda con el ratón. */
+      .busy .screen iframe {
+        pointer-events: none;
+      }
+
+      /*
+       * Encima de todo el vídeo, una capa para arrastrarlo (el reproductor de YouTube se queda con el ratón
+       * y la ventana no se enteraría). Por eso los controles de YouTube van ocultos y el mini reproductor
+       * lleva los suyos (abajo). Un clic sin arrastrar pausa o sigue; la rueda sube y baja el volumen.
+       */
+      .grab {
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        cursor: grab;
+        touch-action: none;
+      }
+
+      /* ---------- Controles: reproducir, tiempo, barra para saltar y volumen ---------- */
+
+      .bar {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 3;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 24px 0 4px;
+        box-sizing: border-box;
+        border-bottom-left-radius: inherit;
+        border-bottom-right-radius: inherit;
+        background: linear-gradient(transparent, rgba(0, 0, 0, 0.78));
+        color: #fff;
+        opacity: 0;
+        visibility: hidden;
+        transition:
+          opacity 0.2s 0.5s,
+          visibility 0s 0.7s;
+      }
+      .bar button {
+        flex: none;
+        width: 26px;
+        height: 26px;
+        padding: 0;
+        display: grid;
+        place-items: center;
+        border: 0;
+        border-radius: 6px;
+        background: none;
+        color: inherit;
+        cursor: pointer;
+      }
+      .bar button:hover {
+        background: rgba(255, 255, 255, 0.14);
+      }
+      .bar svg {
+        width: 16px;
+        height: 16px;
+        fill: currentColor;
+        stroke: currentColor;
+        stroke-width: 0;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8));
+      }
+      .bar .line {
+        fill: none;
+        stroke-width: 2;
+      }
+      #pp .pause,
+      .playing #pp .play,
+      #vol .off,
+      .muted #vol .on {
+        display: none;
+      }
+      .playing #pp .pause,
+      .muted #vol .off {
+        display: block;
+      }
+
+      /*
+       * Volumen: con el ratón encima del botón sale un slider hacia arriba (con el número); un clic en el
+       * botón silencia o quita el silencio. Se esconde un momento después de salir, por si se pasa de largo.
+       */
+      .volbox {
+        position: relative;
+        flex: none;
+      }
+      .volbox:hover #vol,
+      .vol-drag #vol {
+        background: rgba(255, 255, 255, 0.14);
+      }
+      .volpop {
+        position: absolute;
+        left: 50%;
+        bottom: calc(100% + 4px);
+        width: 30px;
+        padding: 5px 0 3px;
+        box-sizing: border-box;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+        border-radius: 8px;
+        background: rgba(16, 18, 24, 0.94);
+        box-shadow:
+          0 0 0 1px #2c313b,
+          0 8px 18px -6px rgba(0, 0, 0, 0.9);
+        opacity: 0;
+        visibility: hidden;
+        transform: translate(-50%, 6px);
+        transition:
+          opacity 0.15s 0.25s,
+          transform 0.2s 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
+          visibility 0s 0.4s;
+      }
+      /* El hueco entre el botón y el slider también cuenta como encima (no se cierra al subir el ratón). */
+      .volpop::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 100%;
+        height: 6px;
+      }
+      .volbox:hover .volpop,
+      .vol-drag .volpop {
+        opacity: 1;
+        visibility: visible;
+        transform: translate(-50%, 0);
+        transition:
+          opacity 0.15s,
+          transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
+          visibility 0s;
+      }
+      .volpop b {
+        font-size: 10px;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        text-shadow: 0 1px 1px #000;
+      }
+      .vslider {
+        --v: 100%;
+        position: relative;
+        width: 20px;
+        height: 54px;
+        cursor: pointer;
+        touch-action: none;
+      }
+      .vslider::before,
+      .vslider .vfill {
+        content: '';
+        position: absolute;
+        left: 8px;
+        bottom: 0;
+        width: 4px;
+        border-radius: 2px;
+      }
+      .vslider::before {
+        top: 0;
+        background: rgba(255, 255, 255, 0.3);
+      }
+      .vslider .vfill {
+        height: var(--v);
+        background: var(--accent);
+      }
+      .vslider .vknob {
+        position: absolute;
+        left: 5px;
+        bottom: var(--v);
+        width: 10px;
+        height: 10px;
+        margin-bottom: -5px;
+        border-radius: 50%;
+        background: var(--accent);
+        box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45);
+      }
+      .time {
+        flex: none;
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        text-shadow: 0 1px 2px #000;
+        white-space: nowrap;
+      }
+      /* La barra para saltar: se pulsa o se arrastra. */
+      .seek {
+        --p: 0%;
+        position: relative;
+        flex: 1 1 auto;
+        min-width: 30px;
+        height: 18px;
+        cursor: pointer;
+        touch-action: none;
+      }
+      .seek::before,
+      .seek .fill {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 7px;
+        height: 4px;
+        border-radius: 2px;
+      }
+      .seek::before {
+        right: 0;
+        background: rgba(255, 255, 255, 0.3);
+      }
+      .seek .fill {
+        width: var(--p);
+        background: var(--accent);
+      }
+      .seek .knob {
+        position: absolute;
+        left: var(--p);
+        top: 4px;
+        width: 10px;
+        height: 10px;
+        margin-left: -5px;
+        border-radius: 50%;
+        background: var(--accent);
+        box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45);
+        transform: scale(0);
+        transition: transform 0.15s;
+      }
+      .seek:hover .knob,
+      .seeking .seek .knob {
+        transform: none;
+      }
+      /* Volumen al girar la rueda: el número un momento en el centro. */
+      .flash b {
+        display: none;
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+      }
+      .flash.vol svg {
+        display: none !important;
+      }
+      .flash.vol b {
+        display: block;
+      }
+
+      /* Pausa / reproducir: el icono un momento en el centro al hacer clic. */
+      .flash {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        z-index: 3;
+        width: 48px;
+        height: 48px;
+        margin: -24px 0 0 -24px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        color: #fff;
+        background: rgba(0, 0, 0, 0.55);
+        pointer-events: none;
+        opacity: 0;
+      }
+      .flash.on {
+        animation: flash 0.7s ease-out;
+      }
+      .flash svg {
+        width: 22px;
+        height: 22px;
+        fill: currentColor;
+      }
+      /* El icono de lo que acaba de pasar: pausa al pausar, reproducir al seguir. */
+      .flash .play,
+      .flash.resumed .pause {
+        display: none;
+      }
+      .flash.resumed .play {
+        display: block;
+      }
+
+      /* La esquina de abajo a la derecha cambia el tamaño (siempre 16:9). Solo con el ratón encima. */
+      .corner {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        z-index: 4;
+        width: 24px;
+        height: 24px;
+        display: grid;
+        place-items: end;
+        padding: 0 3px 3px 0;
+        box-sizing: border-box;
+        border-bottom-right-radius: inherit;
+        cursor: nwse-resize;
+        touch-action: none;
+        background: linear-gradient(135deg, transparent 50%, rgba(0, 0, 0, 0.55) 50%);
+        opacity: 0;
+        visibility: hidden;
+        transition:
+          opacity 0.2s 0.5s,
+          visibility 0s 0.7s;
+      }
+      .corner svg {
+        width: 13px;
+        height: 13px;
+        fill: none;
+        stroke: var(--grip);
+        stroke-width: 2.2;
+        stroke-linecap: round;
+        filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.9));
+      }
+
+      /* ---------- Botones a la derecha ---------- */
+
+      /* Solo con el ratón encima (se esconden un momento después de salir). */
+      .rail {
+        flex: 0 0 30px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: var(--frame) 0;
+        opacity: 0;
+        visibility: hidden;
+        transform: translateX(-4px);
+        transition:
+          opacity 0.2s 0.5s,
+          transform 0.2s 0.5s,
+          visibility 0s 0.7s;
+      }
+      .hover :is(.rail, .corner, .bar),
+      .busy :is(.rail, .corner, .bar),
+      .paused .bar,
+      .vol-drag .bar,
+      .rail:hover,
+      .rail:focus-within {
+        opacity: 1;
+        visibility: visible;
+        transform: none;
+        transition:
+          opacity 0.15s,
+          transform 0.15s,
+          visibility 0s;
+      }
+      .rail button {
+        width: 30px;
+        height: 30px;
+        flex: 0 0 30px;
+        padding: 0;
+        display: grid;
+        place-items: center;
+        border-radius: 9px;
+        border: 1px solid var(--btn-ring);
+        background: var(--btn-bg);
+        color: var(--btn-fg);
+        cursor: pointer;
+        box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.8);
+        transition:
+          background 0.15s,
+          color 0.15s,
+          transform 0.2s;
+        touch-action: none;
+      }
+      .rail button:hover {
+        background: var(--btn-bg-hi);
+        color: var(--btn-fg-hi);
+        transform: scale(1.06);
+      }
+      .rail button.x:hover {
+        background: #3a1f24;
+        color: #ff8a8a;
+      }
+      #move {
+        cursor: grab;
+      }
+      .dragging,
+      .dragging * {
+        cursor: grabbing !important;
+      }
+      .resizing,
+      .resizing * {
+        cursor: nwse-resize !important;
+      }
+      .rail button svg {
+        width: 15px;
+        height: 15px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      /* ---------- Moderno, Clásico y Juego: los controles con el dorado del juego ---------- */
+
+      [data-skin] .bar {
+        color: #f3e6c4;
+      }
+      [data-skin] .bar button:hover {
+        color: #ffd100;
+        background: rgba(255, 209, 0, 0.12);
+      }
+      [data-skin] .seek::before {
+        background: rgba(0, 0, 0, 0.7);
+        box-shadow: 0 0 0 1px rgba(255, 209, 0, 0.35);
+      }
+      [data-skin] .seek .fill {
+        background: linear-gradient(180deg, #ffe45a, #c08f2a);
+      }
+      /* El slider de volumen: un hueco oscuro con aro, como los botones de la columna */
+      [data-skin] .volpop {
+        border-radius: 4px;
+        background: linear-gradient(180deg, #1e1e1e, #0b0b0b);
+        box-shadow:
+          0 0 0 1px #000,
+          0 0 0 2px var(--sq-ring, #4a4a4a),
+          0 0 0 3px rgba(0, 0, 0, 0.8),
+          0 8px 18px -6px rgba(0, 0, 0, 0.9);
+      }
+      [data-skin='juego'] .volpop {
+        background: rgba(9, 9, 25, 0.95);
+      }
+      [data-skin] .volbox:hover #vol,
+      [data-skin] .vol-drag #vol {
+        color: #ffd100;
+        background: rgba(255, 209, 0, 0.12);
+      }
+      [data-skin] .volpop b {
+        color: #ffd100;
+      }
+      [data-skin] .vslider::before {
+        background: rgba(0, 0, 0, 0.7);
+        box-shadow: 0 0 0 1px rgba(255, 209, 0, 0.35);
+      }
+      [data-skin] .vslider .vfill {
+        background: linear-gradient(90deg, #ffe45a, #c08f2a);
+      }
+
+      /* ---------- Moderno y Clásico: el marco de la ventana de Arky AI y los botones del juego ---------- */
+
+      [data-skin='moderno'] .card,
+      [data-skin='clasico'] .card {
+        border-radius: 2px;
+        /* La línea negra de fuera del anillo, y la sombra */
+        box-shadow:
+          0 0 0 var(--frame) #000,
+          0 10px 24px -6px rgba(0, 0, 0, 0.9);
+      }
+      /* El anillo de metal (o de piedra): el degradado solo en el borde */
+      [data-skin='moderno'] .card::before,
+      [data-skin='clasico'] .card::before {
+        content: '';
+        position: absolute;
+        inset: calc(1px - var(--frame));
+        z-index: 5;
+        padding: 4px;
+        border-radius: 5px;
+        background: var(--ring);
+        -webkit-mask:
+          linear-gradient(#000 0 0) content-box,
+          linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor;
+        mask-composite: exclude;
+        pointer-events: none;
+      }
+      /* Por dentro del anillo: una línea negra y el filo dorado */
+      [data-skin='moderno'] .card::after,
+      [data-skin='clasico'] .card::after {
+        content: '';
+        position: absolute;
+        inset: -2px;
+        z-index: 5;
+        border: 1px solid #000;
+        border-radius: 3px;
+        box-shadow: inset 0 0 0 1px var(--trim);
+        pointer-events: none;
+      }
+      [data-skin='moderno'] .screen,
+      [data-skin='clasico'] .screen {
+        border-radius: 1px;
+      }
+      /* Botones de herramienta: cuadrados oscuros con aro e icono dorado */
+      [data-skin='moderno'] .rail button,
+      [data-skin='clasico'] .rail button {
+        width: 26px;
+        height: 26px;
+        flex-basis: 26px;
+        margin: 2px;
+        border: 0;
+        border-radius: 5px;
+        color: #ffd100;
+        background: linear-gradient(180deg, #2e2e2e, #111);
+        box-shadow:
+          0 0 0 1px #000,
+          0 0 0 2px var(--sq-ring),
+          0 0 0 3px rgba(0, 0, 0, 0.8),
+          inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      }
+      [data-skin='moderno'] .rail button:hover,
+      [data-skin='clasico'] .rail button:hover {
+        color: #fff1a6;
+        background: linear-gradient(180deg, #2e2e2e, #111);
+        box-shadow:
+          0 0 0 1px #000,
+          0 0 0 2px var(--sq-ring),
+          0 0 0 3px rgba(0, 0, 0, 0.8),
+          inset 0 1px 0 rgba(255, 255, 255, 0.12),
+          0 0 9px rgba(255, 209, 0, 0.38);
+      }
+      /* Cerrar: la X roja del juego (cara granate, icono dorado) */
+      [data-skin='moderno'] .rail button.x,
+      [data-skin='clasico'] .rail button.x {
+        color: #d6b610;
+        background: radial-gradient(120% 95% at 50% 12%, #8a0a02 0%, #4a0201 42%, #250000 78%, #160000 100%);
+        box-shadow:
+          0 0 0 1px #000,
+          0 0 0 2px var(--x-ring),
+          0 0 0 3px #000,
+          inset 0 0 0 1px #080000,
+          inset 0 0 3px #000;
+      }
+      [data-skin='moderno'] .rail button.x:hover,
+      [data-skin='clasico'] .rail button.x:hover {
+        color: #ffe45a;
+        background: radial-gradient(120% 95% at 50% 12%, #a8140a 0%, #5e0603 42%, #300000 78%, #1c0000 100%);
+        filter: drop-shadow(0 0 4px rgba(255, 200, 60, 0.45));
+      }
+      [data-skin='moderno'] .rail button.x svg,
+      [data-skin='clasico'] .rail button.x svg {
+        width: 12px;
+        height: 12px;
+        stroke-width: 3.4;
+        filter: drop-shadow(0 1px 0 #000);
+      }
+
+      /* ---------- Juego: el borde de los tooltips del juego y los huecos de la barra de acción ---------- */
+
+      [data-skin='juego'] .card {
+        border-radius: 2px;
+        box-shadow:
+          0 0 0 var(--frame) rgba(9, 9, 25, 0.95),
+          0 10px 24px -6px rgba(0, 0, 0, 0.9);
+      }
+      [data-skin='juego'] .card::before {
+        content: '';
+        position: absolute;
+        inset: calc(-1 * var(--frame));
+        z-index: 5;
+        border: 12px solid transparent;
+        border-image: url('arkytex://t/tooltip-border.png') 16 / 12px / 0 round;
+        pointer-events: none;
+      }
+      [data-skin='juego'] .screen {
+        border-radius: 1px;
+      }
+      [data-skin='juego'] .rail button {
+        width: 28px;
+        height: 28px;
+        flex-basis: 28px;
+        margin: 1px;
+        border: 0;
+        border-radius: 2px;
+        color: #ffd100;
+        background: #000 url('arkytex://t/slot-empty.png') center / 150% no-repeat;
+        box-shadow:
+          0 0 0 1px #000,
+          0 0 0 2px #4a4a4a;
+      }
+      [data-skin='juego'] .rail button:hover {
+        color: #fff1a6;
+        background:
+          url('arkytex://t/slot-highlight.png') center / 100% 100% no-repeat,
+          #000 url('arkytex://t/slot-empty.png') center / 150% no-repeat;
+        background-blend-mode: screen, normal;
+        box-shadow:
+          0 0 0 1px #000,
+          0 0 0 2px #6a6a6a;
+      }
+      [data-skin='juego'] .rail button svg {
+        filter: drop-shadow(0 1px 0 #000);
+      }
+      /* Cerrar: el botón de cerrar del juego, tal cual */
+      [data-skin='juego'] .rail button.x {
+        background: url('arkytex://t/close-up.png') center / 46px 46px no-repeat;
+        box-shadow: none;
+      }
+      [data-skin='juego'] .rail button.x:hover {
+        background:
+          url('arkytex://t/close-highlight.png') center / 46px 46px no-repeat,
+          url('arkytex://t/close-up.png') center / 46px 46px no-repeat;
+        background-blend-mode: screen, normal;
+      }
+      [data-skin='juego'] .rail button.x:active {
+        background: url('arkytex://t/close-down.png') center / 46px 46px no-repeat;
+      }
+      [data-skin='juego'] .rail button.x svg {
+        visibility: hidden;
+      }
+
+      .rm .card,
+      .rm .rail,
+      .rm .corner,
+      .rm .bar,
+      .rm .flash.on {
+        animation: none;
+        transition: none;
+      }
+      @keyframes pop {
+        from {
+          opacity: 0;
+          transform: scale(0.9);
+        }
+      }
+      @keyframes flash {
+        from {
+          opacity: 1;
+          transform: scale(0.85);
+        }
+        to {
+          opacity: 0;
+          transform: scale(1.15);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="screen" id="screen"></div>
+      <div class="grab" id="grab"></div>
+      <div class="flash" id="flash" aria-hidden="true">
+        <svg class="pause" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /></svg>
+        <svg class="play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.7l-10-6.5A1 1 0 0 0 8 5.5Z" /></svg>
+        <b id="volnum"></b>
+      </div>
+      <div class="bar" id="bar">
+        <button id="pp" type="button">
+          <svg class="play" viewBox="0 0 24 24"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10-6.5a1 1 0 0 0 0-1.7l-10-6.5A1 1 0 0 0 8 5.5Z" /></svg>
+          <svg class="pause" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" /></svg>
+        </button>
+        <span class="time" id="time">0:00</span>
+        <div class="seek" id="seek"><span class="fill"></span><span class="knob"></span></div>
+        <div class="volbox">
+          <div class="volpop" id="volpop">
+            <b id="volpct">100</b>
+            <div class="vslider" id="vslider"><span class="vfill"></span><span class="vknob"></span></div>
+          </div>
+          <button id="vol" type="button">
+            <svg class="on" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z" /><path class="line" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /></svg>
+            <svg class="off" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5v14l-4.5-4.5H4z" /><path class="line" d="m16 9.5 5 5M21 9.5l-5 5" /></svg>
+          </button>
+        </div>
+      </div>
+      <div class="corner" id="resize">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 9 9 21M21 15l-6 6M21 21h0" /></svg>
+      </div>
+    </div>
+    <div class="rail">
+      <button id="move" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" />
+        </svg>
+      </button>
+      <button id="restore" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-6.5 6.5M4 20l6.5-6.5" /></svg>
+      </button>
+      <button id="close" class="x" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
+    </div>
+    <script>
+// Puente del mini reproductor de vídeos (app/electron/video-mini.html) para la web: en la app lo da Electron
+// (video-mini-preload.cjs). Lo pega make-demo.cjs en web/demo/video-mini.html. Mover, cambiar el tamaño,
+// «Volver al chat» y quitar se le piden a la página de fuera (assets/site.js) con postMessage.
+(() => {
+  const es = new URLSearchParams(location.search).get('lang') === 'es';
+  const T = es
+    ? { move: 'Arrastra para mover. Doble clic: junto a Arky', resize: 'Arrastra para cambiar el tamaño', restore: 'Volver al chat', close: 'Quitar vídeo', playPause: 'Pausar o seguir', mute: 'Silenciar o quitar el silencio', title: 'Vídeo de YouTube' }
+    : { move: 'Drag to move. Double-click: back next to Arky', resize: 'Drag to resize', restore: 'Back to chat', close: 'Remove video', playPause: 'Pause or play', mute: 'Mute or unmute', title: 'YouTube video' };
+  const send = (type, extra) => parent.postMessage({ arkyMini: type, ...extra }, '*');
+  window.mini = {
+    restore: () => send('restore'),
+    close: () => send('close'),
+    dragStart: () => send('dragStart'),
+    dragMove: (dx, dy) => send('dragMove', { dx, dy }),
+    dragEnd: () => send('dragEnd'),
+    dock: () => send('dock'),
+    resizeStart: () => send('resizeStart'),
+    resizeMove: (dx, dy) => send('resizeMove', { dx, dy }),
+    resizeEnd: () => send('resizeEnd'),
+    // La guía de las Cuevas de los Lamentos (la del primer chat de ejemplo), con el aspecto del tema Moderno
+    onState: (cb) => setTimeout(() => cb({ skin: 'moderno', id: 'aMzMc5UtOQw', start: 0, ...T }), 0),
+    // Los botones solo se ven con el ratón encima, como en la app
+    onHover: (cb) => {
+      document.documentElement.addEventListener('pointerenter', () => cb(true));
+      document.documentElement.addEventListener('pointerleave', () => cb(false));
+    },
+    onPull: () => {},
+  };
+})();
+
+    </script>
+    <script>
+      // El reproductor de YouTube cuenta por dónde va, cuánto dura, si está en pausa y el volumen (con
+      // enablejsapi=1 y el mensaje "listening") y obedece órdenes (pausar, saltar, volumen). Con eso van los
+      // controles propios del mini reproductor, y al devolver el vídeo al chat sigue en el mismo segundo.
+      const ORIGIN = 'https://www.youtube-nocookie.com';
+      const root = document.documentElement;
+      const screenEl = document.getElementById('screen');
+      const flash = document.getElementById('flash');
+      const $ = (id) => document.getElementById(id);
+      let frame = null;
+      let shownId = '';
+      let time = 0;
+      let duration = 0;
+      // Estado del reproductor de YouTube: -1 sin empezar, 0 terminado, 1 sonando, 2 en pausa, 3 cargando, 5 listo.
+      let playerState = -1;
+      let volume = 100;
+      let muted = false;
+      // Mientras se arrastra la barra para saltar, el tiempo que se ve es el de la barra.
+      let seekingTo = null;
+
+      function post(msg) {
+        try {
+          frame?.contentWindow?.postMessage(JSON.stringify(msg), ORIGIN);
+        } catch {}
+      }
+      const command = (func, ...args) => post({ event: 'command', func, args });
+      const listen = () => post({ event: 'listening', id: 1, channel: 'widget' });
+
+      /** 75 → "1:15"; 3725 → "1:02:05". */
+      function clock(sec) {
+        const s = Math.max(0, Math.floor(sec || 0));
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const r = String(s % 60).padStart(2, '0');
+        return h ? `${h}:${String(m).padStart(2, '0')}:${r}` : `${m}:${r}`;
+      }
+
+      function render() {
+        const t = seekingTo ?? time;
+        $('time').textContent = duration ? `${clock(t)} / ${clock(duration)}` : clock(t);
+        $('seek').style.setProperty('--p', duration ? `${Math.min(100, (t / duration) * 100)}%` : '0%');
+        root.classList.toggle('playing', playerState === 1 || playerState === 3);
+        root.classList.toggle('paused', playerState === 2 || playerState === 0);
+        root.classList.toggle('muted', muted || volume === 0);
+        const v = muted ? 0 : volume;
+        $('vslider').style.setProperty('--v', `${v}%`);
+        $('volpct').textContent = String(v);
+      }
+
+      window.addEventListener('message', (e) => {
+        if (!frame || e.source !== frame.contentWindow || e.origin !== ORIGIN) return;
+        try {
+          const data = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+          const info = data?.info;
+          if (data?.event === 'onStateChange' && typeof info === 'number') playerState = info;
+          if (info && typeof info === 'object') {
+            if (typeof info.currentTime === 'number' && isFinite(info.currentTime)) time = info.currentTime;
+            if (typeof info.duration === 'number' && info.duration > 0) duration = info.duration;
+            if (typeof info.playerState === 'number') playerState = info.playerState;
+            // Mientras se arrastra el slider manda el slider (YouTube avisa un poco tarde).
+            if (typeof info.volume === 'number' && !volDrag) volume = info.volume;
+            if (typeof info.muted === 'boolean' && !volDrag) muted = info.muted;
+          }
+          render();
+        } catch {}
+      });
+
+      /** Lo que acaba de pasar, un momento en el centro: pausa, reproducir o el volumen. */
+      function showFlash(kind, text = '') {
+        flash.classList.toggle('resumed', kind === 'play');
+        flash.classList.toggle('vol', kind === 'vol');
+        $('volnum').textContent = text;
+        flash.classList.remove('on');
+        void flash.offsetWidth;
+        flash.classList.add('on');
+      }
+
+      /** Clic en el vídeo (o en su botón): pausa o sigue. */
+      function togglePlay() {
+        if (!frame) return;
+        const pause = playerState === 1 || playerState === 3;
+        command(pause ? 'pauseVideo' : 'playVideo');
+        playerState = pause ? 2 : 1;
+        showFlash(pause ? 'pause' : 'play');
+        render();
+      }
+
+      /** Volumen de 0 a 100 (con la rueda, el número un momento en el centro si el slider no se ve). */
+      function setVolume(v, show = !document.querySelector('.volbox').matches(':hover')) {
+        if (!frame) return;
+        volume = Math.max(0, Math.min(100, Math.round(v)));
+        if (muted && volume > 0) {
+          command('unMute');
+          muted = false;
+        }
+        command('setVolume', volume);
+        if (show) showFlash('vol', `${volume} %`);
+        render();
+      }
+
+      function toggleMute() {
+        if (!frame) return;
+        muted = !(muted || volume === 0);
+        if (!muted && volume === 0) volume = 50;
+        command(muted ? 'mute' : 'unMute');
+        if (!muted) command('setVolume', volume);
+        render();
+      }
+
+      // El slider de volumen sale con el ratón encima del botón (CSS); mientras se arrastra no se esconde.
+      let volDrag = false;
+
+      $('pp').addEventListener('click', togglePlay);
+      $('vol').addEventListener('click', toggleMute);
+
+      const vslider = $('vslider');
+      const volAt = (e) => {
+        const r = vslider.getBoundingClientRect();
+        return Math.max(0, Math.min(1, (r.bottom - e.clientY) / r.height)) * 100;
+      };
+      vslider.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        vslider.setPointerCapture(e.pointerId);
+        volDrag = true;
+        root.classList.add('busy', 'vol-drag');
+        setVolume(volAt(e), false);
+      });
+      vslider.addEventListener('pointermove', (e) => {
+        if (volDrag) setVolume(volAt(e), false);
+      });
+      const volEnd = () => {
+        if (!volDrag) return;
+        volDrag = false;
+        root.classList.remove('busy', 'vol-drag');
+      };
+      vslider.addEventListener('pointerup', volEnd);
+      vslider.addEventListener('pointercancel', volEnd);
+
+      // La rueda encima del vídeo: volumen.
+      document.querySelector('.card').addEventListener(
+        'wheel',
+        (e) => {
+          e.preventDefault();
+          setVolume((muted ? 0 : volume) + (e.deltaY < 0 ? 5 : -5));
+        },
+        { passive: false },
+      );
+
+      // La barra para saltar: al pulsar o arrastrar se ve el sitio; al soltar, el vídeo salta ahí.
+      const seek = $('seek');
+      const seekAt = (e) => {
+        const r = seek.getBoundingClientRect();
+        return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * duration;
+      };
+      seek.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0 || !duration) return;
+        seek.setPointerCapture(e.pointerId);
+        root.classList.add('busy', 'seeking');
+        seekingTo = seekAt(e);
+        render();
+      });
+      seek.addEventListener('pointermove', (e) => {
+        if (seekingTo === null) return;
+        seekingTo = seekAt(e);
+        render();
+      });
+      const seekEnd = () => {
+        if (seekingTo === null) return;
+        command('seekTo', seekingTo, true);
+        time = seekingTo;
+        seekingTo = null;
+        root.classList.remove('busy', 'seeking');
+        render();
+      };
+      seek.addEventListener('pointerup', seekEnd);
+      seek.addEventListener('pointercancel', seekEnd);
+
+      window.mini.onState((s) => {
+        root.classList.toggle('rm', Boolean(s.reduceMotion));
+        if (s.skin && s.skin !== 'default') root.dataset.skin = s.skin;
+        else delete root.dataset.skin;
+        $('move').title = s.move || '';
+        $('resize').title = s.resize || '';
+        $('restore').title = s.restore || '';
+        $('close').title = s.close || '';
+        $('pp').title = s.playPause || '';
+        $('vol').title = s.mute || '';
+        if (s.id === shownId) return;
+        shownId = s.id;
+        time = s.start || 0;
+        duration = 0;
+        playerState = -1;
+        // Sin los controles de YouTube: encima va la capa para arrastrar, y los controles son los de aquí.
+        const params = new URLSearchParams({
+          autoplay: '0',
+          controls: '0',
+          disablekb: '1',
+          iv_load_policy: '3',
+          rel: '0',
+          modestbranding: '1',
+          fs: '0',
+          enablejsapi: '1',
+        });
+        if (s.start) params.set('start', String(s.start));
+        frame = document.createElement('iframe');
+        frame.src = `${ORIGIN}/embed/${s.id}?${params.toString()}`;
+        frame.title = s.title || 'YouTube';
+        frame.allow = 'autoplay; encrypted-media';
+        frame.referrerPolicy = 'strict-origin-when-cross-origin';
+        frame.addEventListener('load', () => {
+          listen();
+          // Por si el reproductor aún no estaba listo para escuchar.
+          setTimeout(listen, 1000);
+        });
+        screenEl.replaceChildren(frame);
+        render();
+      });
+
+      // El proceso principal mira si el ratón está encima (el vídeo se queda con sus movimientos).
+      window.mini.onHover((v) => root.classList.toggle('hover', v));
+
+      $('restore').addEventListener('click', () => window.mini.restore(time));
+      $('close').addEventListener('click', () => window.mini.close());
+      window.mini.onPull(() => window.mini.restore(time));
+
+      /**
+       * Arrastrar algo: avisa al proceso principal del desplazamiento (en px de pantalla) desde que se
+       * pulsó. Solo cuenta como arrastre a partir de 3 px (así el doble clic de "mover" no la mueve, y un
+       * clic en el vídeo pausa en vez de moverlo).
+       */
+      function dragHandle(el, cls, api, onClick) {
+        let from = null;
+        let started = false;
+        el.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0) return;
+          el.setPointerCapture(e.pointerId);
+          from = { x: e.screenX, y: e.screenY };
+          started = false;
+        });
+        el.addEventListener('pointermove', (e) => {
+          if (!from) return;
+          const dx = e.screenX - from.x;
+          const dy = e.screenY - from.y;
+          if (!started) {
+            if (Math.hypot(dx, dy) < 3) return;
+            started = true;
+            root.classList.add('busy', cls);
+            api.start();
+          }
+          api.move(dx, dy);
+        });
+        const end = (e) => {
+          if (!from) return;
+          from = null;
+          root.classList.remove('busy', cls);
+          if (started) api.end();
+          else if (onClick && e.type === 'pointerup') onClick();
+          started = false;
+        };
+        el.addEventListener('pointerup', end);
+        el.addEventListener('pointercancel', end);
+      }
+
+      const move = { start: window.mini.dragStart, move: window.mini.dragMove, end: window.mini.dragEnd };
+      // Se mueve arrastrando el propio vídeo o el botón de mover.
+      dragHandle($('grab'), 'dragging', move, togglePlay);
+      dragHandle($('move'), 'dragging', move);
+      $('move').addEventListener('dblclick', () => window.mini.dock());
+
+      dragHandle($('resize'), 'resizing', {
+        start: window.mini.resizeStart,
+        move: window.mini.resizeMove,
+        end: window.mini.resizeEnd,
+      });
+    </script>
+  </body>
+</html>

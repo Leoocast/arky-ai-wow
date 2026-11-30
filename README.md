@@ -1,28 +1,47 @@
 <p align="center">
-  <img src="docs/icon.png" width="96" alt="Arky, the Arky AI companion" />
+  <img src="docs/icon.png" width="96" alt="The Arky AI button: a golden star in a golden ring" />
 </p>
 
 <h1 align="center">Arky AI</h1>
 
 <p align="center">
-  <b>An AI companion for World of Warcraft.</b><br />
+  <b>A companion for World of Warcraft.</b><br />
   Press <kbd>Alt</kbd>+<kbd>Q</kbd> and ask anything without leaving the game. Arky AI sees your character and answers about <i>your</i> game.
 </p>
 
 <p align="center">
   <a href="https://github.com/Leoocast/arky-ai-wow/releases/latest"><b>Download for Windows</b></a>
   &emsp;
-  <a href="https://leoocast.github.io/arky-ai-wow/">Website</a>
+  <a href="https://leoocast.github.io/arky-ai-wow/">Website and live demo</a>
   &emsp;
   <a href="README.es.md">Español</a>
 </p>
 
 <p align="center">
-  <img src="docs/og-image.png" width="860" alt="The Arky AI chat window answering where Mankrik's wife is, with the character's level, zone and quests" />
+  <img src="docs/og-image.png" width="860" alt="Arky AI over World of Warcraft: a chat with a video guide to Wailing Caverns, the character's header and the quest log" />
 </p>
 
 > [!NOTE]
 > **Beta 1.0.** Arky AI is brand new, so expect some rough edges. If something breaks, please [open an issue](https://github.com/Leoocast/arky-ai-wow/issues).
+
+## A quick look
+
+<p align="center">
+  <img src="docs/img/replay-en.gif" width="840" alt="The Journal's big map replaying a day in Tirisfal Glades: the path draws itself while mobs and deaths appear, with the clock, the place and the counters in the bar below" /><br />
+  <sub><b>Replay your day.</b> A real first day of a new character: from level 1 to 9 in Tirisfal Glades, 223 mobs and 4 deaths, at ×300.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/img/shot-market-en.webp" width="860" alt="The Market: the auction house by category, the biggest price changes, and Linen Cloth's price over the last days with the character who carries it" /><br />
+  <sub><b>Market.</b> Your realm's whole auction house, from Auctionator, inside the app.</sub>
+</p>
+
+<p align="center">
+  <img src="docs/img/shot-journal-en.webp" width="320" alt="The Journal panel: 23.6 km in a day, the rest of the day, and the path on the world map with the mobs killed and the deaths" /><br />
+  <sub><b>Journal.</b> Every day you play, with your path on the world map.</sub>
+</p>
+
+You can try the real app with a sample character, its Market and its replay on the [website](https://leoocast.github.io/arky-ai-wow/).
 
 ## What it does
 
