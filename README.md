@@ -28,17 +28,19 @@
 
 - **Chat on top of the game.** <kbd>Alt</kbd>+<kbd>Q</kbd> opens and closes it, <kbd>Esc</kbd> hides it, <kbd>Ctrl</kbd>+<kbd>N</kbd> starts a new chat. Keep as many chats as you like and rename them. Over WoW in fullscreen, maximizing covers the taskbar too. <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>−</kbd> make it all bigger or smaller (never smaller than normal).
 - **Knows your character.** Level, zone and coordinates, quests and their progress, professions, gear, bags, talents and reputations, through a small read-only addon. Items, quests, NPCs and places from your game are colored in answers like in WoW's chat. In WoW Forever, characters who share a first name each keep their own data (by surname).
-- **Journal.** What you did each day: distance on foot, mounted, flying, swimming and as a ghost; the places you visited in order (marking the ones you'd never set foot in); flights, dungeons, where you slept, quests, mobs, deaths, gold, items and fish. Pick any day on the calendar, and ask Arky things like "what did I do on Tuesday?". With the [OpenMap](https://github.com/openmap-world/openmap) addon installed, "Where you went" also shows on the world map, with the path you took, the mobs you killed and where you died (and your PvP fights, if you use Spy).
-- **Daily summary.** Arky writes each day's chronicle like an adventure story: with every `/reload` it adds what's new at the end and never rewrites what it already told. It's under the Summary button at the bottom of the right bar, one day at a time like the Journal. Read it bigger, make its text larger, with places, times, mobs and deaths in color.
+- **All your characters.** Click the portrait in the header to switch to another character: each one has its own chats. Arky AI follows the one you're playing, and when you look at another it tells you how old its data is. Portraits use the new race models, taken from your game's files.
+- **Journal.** What you did each day: distance on foot, mounted, flying, swimming and as a ghost; the places you visited in order (marking the ones you'd never set foot in); flights, dungeons, where you slept, quests, mobs, deaths, gold, items and fish. Pick any day on the calendar, and ask Arky things like "what did I do on Tuesday?". With the [OpenMap](https://github.com/openmap-world/openmap) addon installed, "Where you went" also shows on the world map, with the path you took, the mobs you killed and where you died (and your PvP fights, if you use Spy). Deaths say who or what killed you.
+- **Replay your day.** On the Journal's big map, play the day back like a video: pause, jump from place to place (and to each death or return to the game), change the speed and let the camera follow you.
 - **Quest log with answers.** See what's left on each quest and where to turn it in. Click a quest to attach it to the chat; right-click to ask in a new chat or copy the turn-in `/way`. Turn-in locations come from the QuestieDB addon, if you have it installed.
 - **Bags and gear.** Your character sheet with average item level and stats, and your bags grouped by type with filters (equippable, worth selling at the auction house, or one type). Hover an item for its Wowhead tooltip.
-- **Auction house prices.** With the Auctionator addon, tooltips show what each item sells for at the auction house and at a vendor, a gold coin marks what's worth much more at the auction house, and the AI knows the prices when you ask what to sell.
+- **Market.** With the Auctionator addon, your realm's whole auction house opens full size from the button at the bottom of the right bar. Browse by category, slot and level, star your favorites, and open any item to see its price now and over the last 7 or 21 days, what a vendor pays, what you keep after the cut and which of your characters can wear it. *What you carry* goes through the bags of all your characters and tells you what to auction and what to sell to a vendor.
+- **Auction house prices everywhere.** Tooltips show what each item sells for at the auction house and at a vendor, a gold coin marks what's worth much more at the auction house, and the AI knows the prices when you ask what to sell.
 - **Screenshots and images.** Capture the WoW window in one click, paste with <kbd>Ctrl</kbd>+<kbd>V</kbd> or drag an image in. Images from WoW sites (Wowhead, Warcraft Wiki, Blizzard…) in answers show right in the chat and open bigger with a click.
 - **YouTube guides.** Videos from answers play right in the chat, or in a small floating player over the game while you keep playing. The player has its own controls (pause, seek and volume) and you move it by dragging the video.
 - **Web search** for patches, new quests and items the AI doesn't know yet.
 - **Memory across chats.** Say "remember that…" or "forget that…", or manage it in Settings → Memory. Each memory notes which character you were playing, so what's about one character only applies to that one.
 - **Themes.** Modern (the default) and Classic, made after WoW's own menus, or the original dark blue. Pick one in Settings → Appearance, along with how Arky looks: the original, dressed in a theme, just a button, or hidden.
-- **Floating button.** Arky floats over the game: one click opens the chat, and it lets you know when an answer arrived while the chat was hidden. Show it only over the game, always, or not at all (Settings → General).
+- **Floating button.** Arky floats over the game: one click opens the chat, and it lets you know when an answer arrived while the chat was hidden. Show it only over the game, always, or not at all (Settings → General). With Arky hidden (Settings → Appearance) there's no floating button either.
 - **English and Spanish.** The interface follows your WoW client's language. The AI answers in whatever language you write in.
 
 ## Requirements
@@ -52,7 +54,7 @@
 - WoW set to **Windowed (Fullscreen)** so the chat can show on top of the game (Options → Graphics → Display Mode).
 - Optional addons. Arky AI works without them, but each one adds something:
   - **QuestieDB** (comes with Questie): who each quest is turned in to and where.
-  - **Auctionator**: auction house prices.
+  - **Auctionator**: auction house prices and the Market.
   - **Shortest Path Forever** or **TomTom**: the arrow when you paste a `/way`.
   - **[OpenMap](https://github.com/openmap-world/openmap)**: the world map in the Journal.
   - **Spy**: your PvP fights in the Journal.
@@ -61,7 +63,7 @@
 
 ## Install
 
-1. Download `Arky-AI-Setup-1.0.0-beta.7.exe` from [the latest release](https://github.com/Leoocast/arky-ai-wow/releases/latest) and run it. It installs for your Windows user only (no admin rights needed) and opens Arky AI when it's done.
+1. Download `Arky-AI-Setup-1.0.0-beta.10.exe` from [the latest release](https://github.com/Leoocast/arky-ai-wow/releases/latest) and run it. It installs for your Windows user only (no admin rights needed) and opens Arky AI when it's done.
 
    > The installer isn't code-signed yet, so Windows SmartScreen may show "Windows protected your PC". Click **More info → Run anyway**.
 
@@ -104,7 +106,8 @@ When a new version of the app ships a newer addon, the addon updates itself: jus
 - **Safe for your WoW account.** Arky AI never touches the game client: it doesn't read its memory, send keystrokes or move your character. It's just a window on top of the game, like Discord's overlay.
 - **The addon only reads.** It writes your character's data to WoW's own SavedVariables file (`WTF\Account\<account>\SavedVariables\ArkyAI.lua`) when you `/reload`, log out or quit, including the Journal of your last 120 days. It doesn't automate anything or connect to the internet.
 - **The Journal map is read from your PC.** Arky AI reads OpenMap's map from your `Interface\AddOns\OpenMap` folder, and the minimap and city maps from the game's own data files, without changing anything. None of that art ships with the installer: it's Blizzard's.
-- **The AI only gets what each question needs.** Character, location, quests and professions always; bags, gear, talents or reputations only when you ask about them. The daily summary only sends the AI what's new in the Journal since its last part, and only with game data on. You can turn game data off in Settings.
+- **The Market reads Auctionator's own file.** Prices and their history come from `SavedVariables\Auctionator.lua`, read without changing it. Arky AI doesn't download prices from anywhere.
+- **The AI only gets what each question needs.** Character, location, quests and professions always; bags, gear, talents or reputations only when you ask about them. You can turn game data off in Settings.
 - **Your data stays on your PC.** Chats, memory, settings and images live in `%APPDATA%\Arky AI`. Your ChatGPT session and API keys are stored encrypted with Windows DPAPI. *Sign out* in Settings revokes the ChatGPT session.
 - **No telemetry.** Arky AI only talks to the AI provider you chose (OpenAI or Groq), to Wowhead and Blizzard's icon CDN for item icons and tooltips, to YouTube for videos, and to the WoW sites whose images appear in an answer.
 
@@ -133,7 +136,7 @@ You need Node.js 22 or newer. If npm asks you to approve install scripts, approv
 |---|---|
 | `npm run dev` | Interface with hot reload, plus Electron |
 | `npm start` | Builds the interface and opens the app |
-| `npm test` | Tests sign-in, the AI clients, the addon (on a simulated WoW API with [fengari](https://github.com/fengari-lua/fengari)), the Journal map, memory, links and translations |
+| `npm test` | Tests sign-in, the AI clients, the addon (on a simulated WoW API with [fengari](https://github.com/fengari-lua/fengari)), your characters, the Market, the Journal map and its replay, memory, links and translations |
 | `npm run typecheck` | Checks TypeScript types |
 | `npm run dist` | Builds the installer in `app/release/` |
 
@@ -150,9 +153,11 @@ app/electron/        Main process: overlay window, global shortcut, tray, settin
   lua-sv.cjs         SavedVariables reader (data only, never runs code).
   item-icons.cjs     Item icons and tooltips from Wowhead, cached on disk.
   auction.cjs        Auction house prices from Auctionator.
+  market.cjs         The Market: the whole auction house, read from Auctionator's file.
+  characters.cjs     Your characters, to switch between them.
   openmap.cjs        The Journal's world map: OpenMap's tiles, served with arkymap://.
   casc.cjs           Reads the minimap and city maps from the game's local data files.
-app/src/             React interface. Welcome.tsx is the first-run welcome, Huellas.tsx the Journal.
+app/src/             React interface. Welcome.tsx is the first-run welcome, Huellas.tsx the Journal, Market.tsx the Market.
 app/src/skins/       The Modern and Classic themes.
 app/i18n/            Interface text in English and Spanish.
 app/scripts/         Tests.
