@@ -13,6 +13,8 @@ import './skins/wow.css';
 import './skins/moderno.css';
 import './skins/clasico.css';
 import './skins/juego.css';
+// Sin IA (pestañas bajo el personaje, sin chat): después de los temas, para que mande con el mismo peso
+import './noai.css';
 
 // El tema recordado, antes del primer dibujo (los ajustes llegan un instante después)
 applySkin(cachedSkin());

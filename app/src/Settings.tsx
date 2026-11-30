@@ -209,6 +209,13 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onClos
     const { settings: next } = await window.arky.saveSettings({ mascotStyle: v });
     onSaved(next);
   };
+  // Con o sin IA: se aplica al momento (la ventana cambia detrás) y se guarda ya, como el tema.
+  const useAi = settings.useAi !== false;
+  const pickUseAi = async (v: boolean) => {
+    setNotice(null);
+    const { settings: next } = await window.arky.saveSettings({ useAi: v });
+    onSaved(next);
+  };
 
   // Guardar: se queda en Ajustes y dice cómo fue (y si aún falta algo para poder chatear). Se sale con la ✕.
   const save = async () => {
@@ -344,6 +351,7 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onClos
   const summary = (p: SettingsPage): { text: string; warn?: boolean } => {
     switch (p) {
       case 'ia':
+        if (!useAi) return { text: t('settings.sumAiNone') };
         if (settings.authMode === 'groq')
           return settings.hasGroqKey
             ? { text: t('settings.sumAiGroq', { hint: settings.groqKeyHint }) }
@@ -434,6 +442,12 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onClos
 
           {page === 'ia' ? (
             <>
+              {/* Con o sin IA: sin ella no hace falta cuenta, así que la conexión no sale. */}
+              <section>
+                <SwitchRow title={t('settings.useAi')} hint={t('settings.useAiHint')} checked={useAi} onChange={pickUseAi} />
+              </section>
+              {useAi ? (
+              <>
               <section>
                 <h2>{t('settings.aiConnection')}</h2>
                 <Seg<'chatgpt' | 'groq'>
@@ -614,6 +628,8 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onClos
                   </div>
                 ) : null}
               </section>
+              </>
+              ) : null}
             </>
           ) : null}
 

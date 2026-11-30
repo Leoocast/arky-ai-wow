@@ -161,6 +161,9 @@ const DEFAULT_SETTINGS = {
   useGameContext: true,
   // Ya pasó por la bienvenida (los 3 pasos del primer arranque).
   onboarded: false,
+  // Con la IA (el chat). Sin ella la app funciona sin cuenta: el personaje, el Diario y las misiones en pestañas
+  // y el Mercado, sin chat ni barra derecha. Se elige en la bienvenida («Seguir sin IA») o en Ajustes, en la IA.
+  useAi: true,
   profile: {
     name: '',
     gameVersion: 'WoW Forever',
@@ -347,6 +350,7 @@ function loadSettings() {
     if (!AUTH_MODES.includes(settings.authMode)) settings.authMode = 'chatgpt';
     if (!GROQ_IDS.includes(settings.groqModel)) settings.groqModel = GROQ_IDS[0];
     if (!ZOOM_STEPS.includes(settings.zoom)) settings.zoom = 1;
+    if (typeof settings.useAi !== 'boolean') settings.useAi = true;
     // Un panel que ya no existe (el Resumen se quitó): se abre el Diario.
     if (settings.rightPanel && !RIGHT_PANELS.includes(settings.rightPanel)) settings.rightPanel = 'huellas';
     settings.trustedSites = cleanSites(settings.trustedSites);
@@ -1142,6 +1146,7 @@ function registerIpc() {
     if (typeof patch.hideOnBlur === 'boolean') settings.hideOnBlur = patch.hideOnBlur;
     if (typeof patch.useGameContext === 'boolean') settings.useGameContext = patch.useGameContext;
     if (typeof patch.onboarded === 'boolean') settings.onboarded = patch.onboarded;
+    if (typeof patch.useAi === 'boolean') settings.useAi = patch.useAi;
     if (typeof patch.openAtLogin === 'boolean') setOpenAtLogin(patch.openAtLogin);
     if (typeof patch.reasoningEffort === 'string' && ['', ...EFFORTS].includes(patch.reasoningEffort)) {
       settings.reasoningEffort = patch.reasoningEffort;

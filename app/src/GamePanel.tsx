@@ -4,7 +4,7 @@ import { Ico } from './WowIcon';
 import ContextMenu, { type MenuItem } from './ContextMenu';
 import Seg from './Seg';
 import { Doll, ItemCard, type ItemHover } from './Inventory';
-import { CopyButton } from './WayButton';
+import WayBlock, { CopyButton } from './WayButton';
 import { equipmentAttachment, itemAttachment, professionAttachment, questAttachment } from './attachments';
 import { qualityColor } from './wow';
 import { FALLBACK_ICON, fold, groupItems, ringColor } from './gear';
@@ -29,9 +29,33 @@ interface Props {
   onResizeReset(): void;
   /** El addon no está en WoW (sin datos por eso, no porque falte sincronizar). */
   noAddon?: boolean;
+  /**
+   * Sin IA: en lugar de la barra derecha, pestañas bajo el personaje (Diario y Misiones) y el botón del Mercado; el
+   * panel va a lo ancho, Misiones lleva la ficha de la elegida y el clic derecho no pregunta a la IA.
+   */
+  noAi?: boolean;
 }
 
 type PanelId = Exclude<RightPanel, ''>;
+
+/** Sin IA solo hay estas pestañas (el Mercado va aparte, con su botón). */
+const NOAI_TABS: PanelId[] = ['huellas', 'quests'];
+
+/** Wowhead de WoW Forever: las páginas de misiones (quest=…) y objetos (item=…). */
+const WOWHEAD = 'https://www.wowhead.com/forever/';
+
+/** Abre una página de Wowhead en el navegador, por el sistema de siempre (pregunta antes, external-links.cjs). */
+const openWowhead = (path: string) => void window.arky.openLinkBeside(`${WOWHEAD}${path}`);
+
+/** Lo que el menú necesita saber de lo pulsado, aparte de su adjunto: el /way de entrega, el número y el nombre. */
+interface PickInfo {
+  /** Comando /way del punto de entrega (solo misiones). null = misión sin dato de entrega. */
+  way?: string | null;
+  /** Número de la misión o del objeto (para Wowhead). */
+  id?: number | null;
+  /** Nombre tal cual (la etiqueta del adjunto puede llevar «x3» detrás). */
+  name?: string;
+}
 
 // El Diario, el primero (y el que sale abierto por defecto: DEFAULT_SETTINGS.rightPanel en electron/main.cjs).
 const PANELS: { id: PanelId; icon: string }[] = [
@@ -97,17 +121,36 @@ function objectivePct(text: string): number | null {
   return need ? Math.min(100, Math.round((Number(m[1]) / need) * 100)) : null;
 }
 
-interface MenuState {
+interface MenuState extends PickInfo {
   x: number;
   y: number;
   attachment: Attachment;
   el: Element | null;
-  /** Comando /way del punto de entrega (solo misiones). null = misión sin dato de entrega. */
-  way?: string | null;
+}
+
+/** Copia un nombre (de misión u objeto) y lo dice abajo; el de un objeto, para pegarlo en la subasta del juego. */
+async function copyName(t: T, name: string, forAuction: boolean) {
+  try {
+    await navigator.clipboard.writeText(name);
+    toast(forAuction ? t('panel.nameCopiedAuction') : t('way.copied').replace(/^✓\s*/, ''), { code: name });
+  } catch {
+    toast(t('way.failed'), { ok: false });
+  }
 }
 
 /** Barra derecha (Diario, Misiones, Objetos, Equipo, Profesiones) y el panel que se desliza con su lista. */
-export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewChat, attachedKeys, onResizeStart, onResizeReset, noAddon }: Props) {
+export default function GamePanel({
+  game,
+  open,
+  onToggle,
+  onAttach,
+  onAttachNewChat,
+  attachedKeys,
+  onResizeStart,
+  onResizeReset,
+  noAddon,
+  noAi = false,
+}: Props) {
   const t = useT();
   const lang = useLang();
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -126,8 +169,12 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
   const [shown, setShown] = useState<PanelId | null>(open || null);
   const railRef = useRef<HTMLElement>(null);
   const indRef = useRef<HTMLSpanElement>(null);
-  // Mercado: no es un panel, se abre en grande encima de todo (Market.tsx).
+  // Mercado: no es un panel, se abre en grande encima de todo (Market.tsx). «Buscar en el Mercado» lo abre con un
+  // nombre buscado (n cambia en cada búsqueda, aunque se busque lo mismo).
   const [marketOpen, setMarketOpen] = useState(false);
+  const [marketSearch, setMarketSearch] = useState<{ q: string; n: number } | null>(null);
+  // Sin IA: la misión de la ficha (la clave de su adjunto). Sin elegir, la primera de la lista.
+  const [questSel, setQuestSel] = useState<string | null>(null);
 
   useEffect(() => {
     setSearch('');
@@ -237,12 +284,12 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
   };
 
   // Props comunes de lo que se puede adjuntar: clic adjunta, clic derecho abre el menú.
-  const pick = (a: Attachment, way?: string | null) => ({
+  const pick = (a: Attachment, info: PickInfo = {}) => ({
     onClick: (e: React.MouseEvent) => attach(a, e.currentTarget),
     onContextMenu: (e: React.MouseEvent) => {
       e.preventDefault();
       setHover(null);
-      setMenu({ x: e.clientX, y: e.clientY, attachment: a, el: e.currentTarget, way });
+      setMenu({ x: e.clientX, y: e.clientY, attachment: a, el: e.currentTarget, ...info });
     },
   });
 
@@ -250,17 +297,23 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
   const matches = (fields: (string | null | undefined)[]) => !query || fields.some((f) => fold(f || '').includes(query));
 
   /* ---------- Misiones ---------- */
+  // Sin IA, la misión de la ficha: la elegida o, si no está en la lista (o no se eligió), la primera.
+  let questShown: QuestDetail | null = null;
   const qRow = (q: QuestDetail, small = false) => {
     const a = questAttachment(t, q);
     const color = questColor(q.level, playerLevel);
     const attached = attachedKeys.has(a.key);
+    const props = pick(a, { way: q.turnIn?.way || null, id: q.id, name: q.title });
     return (
       <button
         key={a.key}
         type="button"
-        className={`qrow ${small ? 'small' : ''} ${attached ? 'attached' : ''}`}
-        data-tip={attached ? t('panel.attached') : t('panel.clickTip')}
-        {...pick(a, q.turnIn?.way || null)}
+        className={`qrow ${small ? 'small' : ''} ${attached && !noAi ? 'attached' : ''} ${noAi && questShown === q ? 'sel' : ''}`}
+        aria-current={noAi && questShown === q ? 'true' : undefined}
+        data-tip={noAi ? t('panel.clickTipNoAi') : attached ? t('panel.attached') : t('panel.clickTip')}
+        {...props}
+        // Sin IA no hay chat al que adjuntar: el clic elige la misión de la ficha.
+        onClick={noAi ? () => setQuestSel(a.key) : props.onClick}
       >
         {q.complete ? (
           <span className="qstat ready" aria-label={t('panel.questReady')}>
@@ -316,16 +369,19 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
     );
   };
 
-  const questsSimple = (quests: QuestDetail[]) => {
+  /** Las misiones por zonas: tu zona primero; dentro de cada zona, lo listo para entregar arriba. */
+  const questZones = (quests: QuestDetail[]): [string, QuestDetail[]][] => {
     const zones = new Map<string, QuestDetail[]>();
     for (const q of quests) {
       const z = q.zone || t('panel.otherGroup');
       zones.set(z, [...(zones.get(z) ?? []), q]);
     }
-    // Tu zona primero; dentro de cada zona, lo listo para entregar arriba.
     const order = [...zones.keys()].sort((a, b) => Number(b === character?.zone) - Number(a === character?.zone));
-    return order.map((z) => {
-      const list = [...zones.get(z)!].sort((a, b) => Number(b.complete) - Number(a.complete));
+    return order.map((z) => [z, [...zones.get(z)!].sort((a, b) => Number(b.complete) - Number(a.complete))]);
+  };
+
+  const questsSimple = (zones: [string, QuestDetail[]][]) => {
+    return zones.map(([z, list]) => {
       const c = Boolean(collapsed[z]) && !query;
       return (
         <div key={z} className="grp-wrap">
@@ -347,24 +403,29 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
     });
   };
 
-  const questsRoutes = (quests: QuestDetail[]) => {
-    const stops = new Map<string, { turnIn: QuestDetail['turnIn']; quests: QuestDetail[] }>();
+  type Stop = { turnIn: QuestDetail['turnIn']; quests: QuestDetail[] };
+
+  /** Las paradas de entrega: primero las de tu zona (las más cercanas antes), luego otras zonas y al final lo que no tiene dato. */
+  const questStops = (quests: QuestDetail[]): Stop[] => {
+    const stops = new Map<string, Stop>();
     for (const q of quests) {
       const key = q.turnIn ? `${q.turnIn.name}|${q.turnIn.zone}` : '—';
       const s = stops.get(key) ?? { turnIn: q.turnIn, quests: [] };
       s.quests.push(q);
       stops.set(key, s);
     }
-    // Primero las paradas de tu zona (las más cercanas antes), luego otras zonas y al final lo que no tiene dato.
     const px = character?.x ?? null;
     const py = character?.y ?? null;
-    const rank = (s: { turnIn: QuestDetail['turnIn'] }) => {
+    const rank = (s: Stop) => {
       const ti = s.turnIn;
       if (!ti) return 1e7;
       if (ti.zone !== character?.zone || ti.x == null || ti.y == null || px == null || py == null) return 1e6;
       return Math.hypot(ti.x - px, ti.y - py);
     };
-    const ordered = [...stops.values()].sort((a, b) => rank(a) - rank(b));
+    return [...stops.values()].sort((a, b) => rank(a) - rank(b));
+  };
+
+  const questsRoutes = (ordered: Stop[]) => {
     let n = 0;
     return ordered.map((s) => {
       const ti = s.turnIn;
@@ -400,9 +461,7 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
               <span className="stop-n none">?</span>
               <span className="stop-npc muted">{t('panel.noTurnIn')}</span>
               <span />
-              <span className="stop-loc">
-                <span className="b">{t('panel.askArky')}</span>
-              </span>
+              <span className="stop-loc">{noAi ? null : <span className="b">{t('panel.askArky')}</span>}</span>
             </div>
           )}
           <div className="stop-q">{s.quests.map((q) => qRow(q, true))}</div>
@@ -437,7 +496,11 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
     const quests = details.quests.filter((q) =>
       matches([q.title, q.zone, q.turnIn?.name, q.turnIn?.zone, ...q.objectives.map((o) => o.text)]),
     );
-    body = quests.length ? (questRoutes ? questsRoutes(quests) : questsSimple(quests)) : query ? noMatches : null;
+    const zones = questRoutes ? [] : questZones(quests);
+    const stops = questRoutes ? questStops(quests) : [];
+    // La de la ficha: la elegida si sigue en la lista; si no, la primera tal como se ve.
+    questShown = quests.find((q) => questAttachment(t, q).key === questSel) ?? (questRoutes ? stops[0]?.quests[0] : zones[0]?.[1][0]) ?? null;
+    body = quests.length ? (questRoutes ? questsRoutes(stops) : questsSimple(zones)) : query ? noMatches : null;
   } else if (shown === 'items' && details) {
     headCount = counts ? `${bagUsed}/${counts.bagSlots}` : '';
     const all = [...details.items].sort((x, y) => (y.quality ?? 0) - (x.quality ?? 0) || x.name.localeCompare(y.name));
@@ -470,7 +533,7 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
           className={`slot ${attachedKeys.has(a.key) ? 'attached' : ''}`}
           style={{ '--q': ringColor(it.quality), '--d': idx++ } as React.CSSProperties}
           aria-label={it.auctionGain ? `${it.name} (${t('inv.sellMark')})` : it.name}
-          {...pick(a)}
+          {...pick(a, { id: it.id, name: it.name })}
           onPointerEnter={(ev) => setHover({ kind: 'bag', item: it, rect: ev.currentTarget.getBoundingClientRect() })}
           onPointerLeave={() => setHover(null)}
         >
@@ -548,7 +611,7 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
               className={`eq ${attached ? 'attached' : ''}`}
               style={{ '--q': qualityColor(e.quality) ?? 'var(--text)', '--ring': ringColor(e.quality) } as React.CSSProperties}
               data-tip={attached ? t('panel.attached') : t('panel.clickTip')}
-              {...pick(a)}
+              {...pick(a, { id: e.id, name: e.name })}
             >
               <Ico name={(e.id && icons[e.id]) || FALLBACK_ICON} px={36} />
               <span className="eq-slot">{e.slot}</span>
@@ -594,9 +657,60 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
     );
   }
 
+  /** «Buscar en el Mercado»: lo abre en grande con el nombre buscado. */
+  const findInMarket = (name: string) => {
+    setMarketSearch((s) => ({ q: name, n: (s?.n ?? 0) + 1 }));
+    setMarketOpen(true);
+  };
+
+  /**
+   * El clic derecho. Con IA: preguntar (en este chat o en uno nuevo) y, tras una raya, lo que no necesita la IA.
+   * Sin IA, solo eso: en misiones, el /way de entrega, Wowhead y copiar el nombre; en objetos, el Mercado, Wowhead y
+   * copiar el nombre (para pegarlo en el buscador de la subasta).
+   */
   const menuItems = (m: MenuState): MenuItem[] => {
+    const kind = m.attachment.kind;
+    const name = m.name || m.attachment.label;
+    const tools: MenuItem[] = [];
+    if (kind === 'quest') {
+      tools.push(
+        {
+          label: t('panel.menuCopyWay'),
+          hint: m.way ? t('panel.menuCopyWayHint') : t('panel.menuCopyWayMissing'),
+          icon: 'pin',
+          disabled: !m.way,
+          onSelect: async () => {
+            if (!m.way) return;
+            const ok = await window.arky.copyWay(m.way);
+            if (ok) toast(t('way.copied').replace(/^✓\s*/, ''), { code: m.way });
+            else toast(t('panel.copyFailed'), { ok: false });
+          },
+        },
+        {
+          label: t('panel.openWowhead'),
+          hint: t('panel.menuWowheadQuest'),
+          icon: 'external',
+          disabled: !m.id,
+          onSelect: () => m.id && openWowhead(`quest=${m.id}`),
+        },
+        { label: t('panel.copyName'), hint: t('panel.menuCopyNameQuest'), icon: 'copy', onSelect: () => void copyName(t, name, false) },
+      );
+    } else if (kind === 'item' || kind === 'equipment') {
+      tools.push(
+        { label: t('panel.menuFindMarket'), hint: t('panel.menuFindMarketHint'), icon: 'search', onSelect: () => findInMarket(name) },
+        {
+          label: t('panel.openWowhead'),
+          hint: t('panel.menuWowheadItem'),
+          icon: 'external',
+          disabled: !m.id,
+          onSelect: () => m.id && openWowhead(`item=${m.id}`),
+        },
+        { label: t('panel.copyName'), hint: t('panel.menuCopyNameItem'), icon: 'copy', onSelect: () => void copyName(t, name, true) },
+      );
+    }
+    if (noAi) return tools;
     const attached = attachedKeys.has(m.attachment.key);
-    const items: MenuItem[] = [
+    return [
       {
         label: attached ? t('panel.menuAttached') : t('panel.menuAsk'),
         hint: t('panel.menuAskHint'),
@@ -610,29 +724,58 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
         icon: 'newchat',
         onSelect: () => onAttachNewChat(m.attachment),
       },
+      ...tools.map((it, i) => (i === 0 ? { ...it, separator: true } : it)),
     ];
-    if (m.attachment.kind === 'quest') {
-      items.push({
-        label: t('panel.menuCopyWay'),
-        hint: m.way ? t('panel.menuCopyWayHint') : t('panel.menuCopyWayMissing'),
-        icon: 'pin',
-        separator: true,
-        disabled: !m.way,
-        onSelect: async () => {
-          if (!m.way) return;
-          const ok = await window.arky.copyWay(m.way);
-          if (ok) toast(t('way.copied').replace(/^✓\s*/, ''), { code: m.way });
-          else toast(t('panel.copyFailed'), { ok: false });
-        },
-      });
-    }
-    return items;
   };
+  const shownMenu = menu ? menuItems(menu) : [];
+  // Sin IA, la ficha de la misión elegida al lado de la lista (con datos y sin el esqueleto de carga).
+  const questCard = noAi && shown === 'quests' && details && !loading && questShown ? questShown : null;
+  const marketTipLines = [marketTip, marketGain ? t('market.railGain', { n: marketGain }) : ''];
 
   return (
     <>
-      <aside className={`panel ${open ? 'open' : ''}`} aria-label={shown ? t(`panel.${shown}` as TKey) : undefined} aria-hidden={!open}>
-        {open ? (
+      {/* Sin IA: pestañas de carpeta bajo el personaje y, aparte, el botón que abre el Mercado en grande */}
+      {noAi ? (
+        <nav className="ptabs" role="tablist" aria-label={t('panel.tabs')}>
+          {NOAI_TABS.map((id) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              className="ptab"
+              aria-selected={open === id}
+              data-tip={railTip[id]}
+              onClick={() => onToggle(id)}
+            >
+              <Ico name={PANELS.find((p) => p.id === id)!.icon} px={22} />
+              {t(`panel.${id}` as TKey)}
+              {railCount[id] ? <span className="ptab-n">{railCount[id]}</span> : null}
+            </button>
+          ))}
+          <span className="ptabs-sep" aria-hidden />
+          <button
+            type="button"
+            className="ptab-market"
+            aria-haspopup="dialog"
+            data-tip={[...marketTipLines, t('market.tabOpen')].filter(Boolean).join('\n')}
+            onClick={() => setMarketOpen(true)}
+          >
+            <Ico name="inv_misc_coin_02" px={22} />
+            {t('market.title')}
+            {marketGain ? <span className="ptab-n">{marketGain}</span> : null}
+            <Icon name="expand" />
+          </button>
+        </nav>
+      ) : null}
+
+      <aside
+        // Sin IA va a lo ancho, debajo de las pestañas (wide: sin el marco del registro de misiones del tema Juego)
+        className={`panel ${open ? 'open' : ''} ${noAi ? 'wide' : ''}`}
+        role={noAi ? 'tabpanel' : undefined}
+        aria-label={shown ? t(`panel.${shown}` as TKey) : undefined}
+        aria-hidden={!open}
+      >
+        {open && !noAi ? (
           <div
             className="splitter"
             role="separator"
@@ -644,7 +787,17 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
           />
         ) : null}
         {shown ? (
-          <div className="panel-inner">
+          <div className={`panel-inner ${questCard ? 'has-card' : ''}`} data-panel={shown}>
+            {noAi ? (
+              // Sin IA el título ya está en la pestaña: en el Diario se queda el selector del día (y lo nuevo).
+              shown === 'huellas' && hDay ? (
+                <div className="p-head">
+                  <HuellasDayNav days={hDays} day={hDay} onDay={setHDate} />
+                  <HuellasFreshBadge fresh={hFresh} onDay={setHDate} />
+                </div>
+              ) : null
+            ) : (
+            <>
             {/* Solo en el tema «Juego»: el icono del panel en el hueco redondo del marco */}
             <span className="p-crest" aria-hidden>
               <Ico name={PANELS.find((p) => p.id === shown)?.icon ?? 'inv_misc_note_01'} px={56} />
@@ -661,6 +814,8 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
                 <Icon name="x" />
               </button>
             </div>
+            </>
+            )}
             {(details || shown === 'professions') && SEARCH_PLACEHOLDER[shown] ? (
               <div className="p-tools">
                 <label className="search">
@@ -738,10 +893,12 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
                 body
               )}
             </div>
+            {questCard ? <QuestCard key={questAttachment(t, questCard).key} q={questCard} color={questColor(questCard.level, playerLevel)} /> : null}
           </div>
         ) : null}
       </aside>
 
+      {noAi ? null : (
       <nav className="rail" ref={railRef} aria-label={t('panel.hint')}>
         <span className="rail-ind" ref={indRef} aria-hidden />
         {PANELS.map((p) => (
@@ -769,7 +926,7 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
           data-id="market"
           className="rbtn rb-end"
           aria-pressed={marketOpen}
-          data-tip={[marketTip, marketGain ? t('market.railGain', { n: marketGain }) : '', t('market.railOpen')].filter(Boolean).join('\n')}
+          data-tip={[...marketTipLines, t('market.railOpen')].filter(Boolean).join('\n')}
           onClick={() => setMarketOpen(true)}
         >
           <Ico name="inv_misc_coin_02" px={32} alt={t('market.title')} />
@@ -781,23 +938,99 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
           <span className="rlabel">{t('market.title')}</span>
         </button>
       </nav>
+      )}
 
       <Market
         open={marketOpen}
         onClose={() => setMarketOpen(false)}
         updatedAt={game?.updatedAt ?? 0}
-        onAsk={(a) => {
-          setMarketOpen(false);
-          onAttachNewChat(a);
-        }}
+        search={marketSearch}
+        // Sin IA, su clic derecho no pregunta a Arky
+        onAsk={
+          noAi
+            ? undefined
+            : (a) => {
+                setMarketOpen(false);
+                onAttachNewChat(a);
+              }
+        }
       />
 
-      {menu ? (
-        <ContextMenu x={menu.x} y={menu.y} title={menu.attachment.label} onClose={() => setMenu(null)} items={menuItems(menu)} />
+      {menu && shownMenu.length ? (
+        <ContextMenu x={menu.x} y={menu.y} title={menu.attachment.label} onClose={() => setMenu(null)} items={shownMenu} />
       ) : null}
 
       {/* Tooltip del juego del objeto bajo el ratón (fuera del panel: sus animaciones moverían la referencia) */}
       {hover && open && (shown === 'items' || shown === 'equipment') ? <ItemCard hover={hover} labels={game?.stats?.labels ?? {}} /> : null}
     </>
+  );
+}
+
+/**
+ * Sin IA, al lado de la lista de Misiones: la ficha de la elegida. El título en su color de dificultad; el nivel, la
+ * zona y si está lista; los objetivos; a quién se entrega (con el /way para copiar); y abrirla en Wowhead o copiar
+ * su nombre.
+ */
+function QuestCard({ q, color }: { q: QuestDetail; color: string }) {
+  const t = useT();
+  const ti = q.turnIn;
+  return (
+    <section className="qcard" aria-label={t('panel.questCard')}>
+      <h3 className="qcard-title" style={{ color }}>
+        {q.title}
+      </h3>
+      <div className="qcard-sub">
+        {q.level ? (
+          <span>
+            {t('panel.levelN', { n: q.level })}
+            {q.group ? '+' : ''}
+          </span>
+        ) : null}
+        {q.zone ? <span>{q.zone}</span> : null}
+        {q.complete ? (
+          <span className="tag-ready">{t('panel.questReady')}</span>
+        ) : q.failed ? (
+          <span className="tag-failed">{t('panel.failedTag')}</span>
+        ) : (
+          <span className="qcard-tag">{t('panel.questInProgress')}</span>
+        )}
+      </div>
+
+      <div className="grp static">{t('panel.objectives')}</div>
+      {q.objectives.length ? (
+        q.objectives.map((o, i) => (
+          <div key={i} className={`qcard-obj ${o.done ? 'done' : ''}`}>
+            <i aria-hidden />
+            <span>{o.text}</span>
+          </div>
+        ))
+      ) : (
+        <div className="qcard-none">{t('panel.noObjectives')}</div>
+      )}
+
+      <div className="grp static">{t('panel.turnInHead')}</div>
+      {ti ? (
+        <>
+          <div className="qcard-npc" data-tip={t('panel.turnInSource')}>
+            <b>{ti.name}</b>
+            {ti.sub || ti.zone ? <span>{[ti.sub, ti.zone].filter(Boolean).join(', ')}</span> : null}
+          </div>
+          {ti.way ? <WayBlock command={ti.way} /> : null}
+        </>
+      ) : (
+        <div className="qcard-none">{t('panel.noTurnIn')}</div>
+      )}
+
+      <div className="qcard-acts">
+        <button type="button" className="qcard-btn" disabled={!q.id} onClick={() => q.id && openWowhead(`quest=${q.id}`)}>
+          <Icon name="external" />
+          {t('panel.openWowhead')}
+        </button>
+        <button type="button" className="qcard-btn" onClick={() => void copyName(t, q.title, false)}>
+          <Icon name="copy" />
+          {t('panel.copyName')}
+        </button>
+      </div>
+    </section>
   );
 }

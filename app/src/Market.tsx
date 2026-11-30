@@ -41,8 +41,10 @@ interface Props {
   onClose(): void;
   /** Cuándo cambiaron los datos del juego (para volver a pedir). */
   updatedAt: number;
-  /** Abre un chat nuevo con este objeto adjunto. */
-  onAsk(a: Attachment): void;
+  /** Abre un chat nuevo con este objeto adjunto. Sin él (sin IA), el clic derecho no pregunta a Arky. */
+  onAsk?(a: Attachment): void;
+  /** «Buscar en el Mercado» desde otro sitio: al abrirse, Explorar con este nombre buscado (n cambia en cada búsqueda). */
+  search?: { q: string; n: number } | null;
 }
 
 const localeOf = (lang: Lang) => (lang === 'es' ? 'es-ES' : 'en-US');
@@ -681,7 +683,7 @@ const CAT_ICONS: Record<string, string> = {
 
 /* ---------- La ventana ---------- */
 
-export default function Market({ open, onClose, updatedAt, onAsk }: Props) {
+export default function Market({ open, onClose, updatedAt, onAsk, search }: Props) {
   const t = useT();
   const f = useFmt();
   const [view, setView] = useState<View>('ex');
@@ -720,6 +722,19 @@ export default function Market({ open, onClose, updatedAt, onAsk }: Props) {
     const id = setTimeout(() => setQ(qLive.trim()), 180);
     return () => clearTimeout(id);
   }, [qLive]);
+
+  // «Buscar en el Mercado» (clic derecho en un objeto): Explorar con ese nombre buscado y el primero elegido.
+  useEffect(() => {
+    if (!search) return;
+    setView('ex');
+    setCat('');
+    setSub('');
+    setSlot('');
+    setQLive(search.q);
+    setQ(search.q);
+    setPage(1);
+    setSel(null);
+  }, [search?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!open) return;
@@ -881,6 +896,7 @@ export default function Market({ open, onClose, updatedAt, onAsk }: Props) {
   };
   /** Abre un chat nuevo con el objeto adjunto (con su precio, su media y quién lo lleva). */
   const ask = async (key: string) => {
+    if (!onAsk) return;
     const item = key === sel && itemRef.current?.key === key ? itemRef.current : await window.arky.marketItem(key);
     if (!item || !item.name) return;
     const lastDay = item.hist.length ? item.hist[item.hist.length - 1][0] : 0;
@@ -1212,7 +1228,7 @@ export default function Market({ open, onClose, updatedAt, onAsk }: Props) {
           title={menu.title}
           onClose={() => setMenu(null)}
           items={[
-            { label: t('market.ask'), icon: 'chat', disabled: !menu.title, onSelect: () => void ask(menu.key) },
+            ...(onAsk ? [{ label: t('market.ask'), icon: 'chat' as const, disabled: !menu.title, onSelect: () => void ask(menu.key) }] : []),
             { label: watch.includes(menu.key) ? t('market.unwatch') : t('market.watchTip'), icon: 'star', onSelect: () => toggleWatch(menu.key) },
           ]}
         />

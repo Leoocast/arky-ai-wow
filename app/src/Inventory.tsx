@@ -13,8 +13,11 @@ import type { Attachment, ContextSummary, EquipmentDetail, GearFields, ItemDetai
 /** El objeto que estás mirando y dónde está (para poner su tooltip al lado). */
 export type ItemHover = { kind: 'bag'; item: ItemDetail; rect: DOMRect } | { kind: 'equip'; item: EquipmentDetail; rect: DOMRect };
 
-/** Lo que hace cada ranura: clic adjunta, clic derecho abre el menú (los pone el panel). */
-type SlotProps = (a: Attachment) => {
+/**
+ * Lo que hace cada ranura: clic adjunta, clic derecho abre el menú (los pone el panel). Con el número y el nombre
+ * del objeto, el menú puede abrirlo en Wowhead y copiar el nombre.
+ */
+type SlotProps = (a: Attachment, of?: { id?: number | null; name?: string }) => {
   onClick(e: React.MouseEvent): void;
   onContextMenu(e: React.MouseEvent): void;
 };
@@ -54,7 +57,7 @@ export function Doll({
         className={`dslot ${attachedKeys.has(a.key) ? 'attached' : ''}`}
         style={{ '--q': ringColor(e.quality) } as React.CSSProperties}
         aria-label={e.name}
-        {...slotProps(a)}
+        {...slotProps(a, { id: e.id, name: e.name })}
         onPointerEnter={(ev) => onHover({ kind: 'equip', item: e, rect: ev.currentTarget.getBoundingClientRect() })}
         onPointerLeave={() => onHover(null)}
       >

@@ -62,6 +62,7 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
   const advanceTimer = useRef<number | undefined>(undefined);
 
   const account = settings.account;
+  const useAi = settings.useAi !== false;
   const addon = ctx?.addon;
   const wowFound = Boolean(addon?.wowFound);
   const addonReady = Boolean(addon?.installedVersion) && !addonNeedsInstall(addon);
@@ -131,7 +132,8 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
   const signIn = async (forceConsent: boolean) => {
     setBusy('signin');
     setNotice(null);
-    if (settings.authMode !== 'chatgpt') await window.arky.saveSettings({ authMode: 'chatgpt' });
+    // Conectar es querer el chat: vuelve a ser con IA aunque antes eligiera «Seguir sin IA».
+    if (settings.authMode !== 'chatgpt' || !useAi) await window.arky.saveSettings({ authMode: 'chatgpt', useAi: true });
     const res = await window.arky.signIn({ forceConsent });
     setBusy('');
     onSaved(res.settings);
@@ -147,7 +149,7 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
     if (!key) return;
     setBusy('groq');
     setNotice(null);
-    await window.arky.saveSettings({ authMode: 'groq', groqKey: key });
+    await window.arky.saveSettings({ authMode: 'groq', groqKey: key, useAi: true });
     // Se comprueba la clave pidiendo la lista de modelos.
     const check = await window.arky.listModels();
     const next = await window.arky.getSettings();
@@ -159,6 +161,14 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
     }
     setGroqKey('');
     advanceTimer.current = window.setTimeout(() => go(STEP.game), 900);
+  };
+
+  // «Seguir sin IA»: sin cuenta, sin chat; el resto de la bienvenida (addon y atajo) sigue igual.
+  const continueWithoutAi = async () => {
+    setNotice(null);
+    const { settings: next } = await window.arky.saveSettings({ useAi: false });
+    onSaved(next);
+    go(STEP.game);
   };
 
   const pickFolder = async () => {
@@ -333,17 +343,23 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
                   </button>
                 )}
                 {!(settings.ready && settings.authMode !== 'groq') ? (
-                  <button
-                    type="button"
-                    className="btn-secondary w-wide"
-                    onClick={() => {
-                      setNotice(null);
-                      setUseGroq(true);
-                    }}
-                    disabled={!!busy}
-                  >
-                    {t('welcome.useGroq')}
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className="btn-secondary w-wide"
+                      onClick={() => {
+                        setNotice(null);
+                        setUseGroq(true);
+                      }}
+                      disabled={!!busy}
+                    >
+                      {t('welcome.useGroq')}
+                    </button>
+                    {/* Sin cuenta: el Diario, las misiones y el Mercado, sin chat (se cambia luego en Ajustes) */}
+                    <button type="button" className="btn-secondary w-wide" onClick={continueWithoutAi} disabled={!!busy}>
+                      {t('welcome.noAi')}
+                    </button>
+                  </>
                 ) : null}
                 <p className="hint">
                   {t('welcome.privacy')}{' '}
@@ -442,14 +458,19 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
                 <span className="w-eyebrow">{t('welcome.allSet')}</span>
                 <h2>{t('welcome.seeYou', { name: gameChar.name })}</h2>
                 <CharCard c={gameChar} />
-                <p className="w-text">{t('welcome.tryAsk')}</p>
-                <div className="w-try">
-                  {TRY.map((key) => (
-                    <button key={key} type="button" onClick={() => finish(t(key))} disabled={!!busy}>
-                      {t(key)}
-                    </button>
-                  ))}
-                </div>
+                {/* Las preguntas para estrenar el chat, solo con IA */}
+                {useAi ? (
+                  <>
+                    <p className="w-text">{t('welcome.tryAsk')}</p>
+                    <div className="w-try">
+                      {TRY.map((key) => (
+                        <button key={key} type="button" onClick={() => finish(t(key))} disabled={!!busy}>
+                          {t(key)}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                ) : null}
                 {settings.canOpenAtLogin ? (
                   <SwitchRow title={t('welcome.openAtLogin')} checked={openAtLogin} onChange={setOpenAtLogin} />
                 ) : null}
@@ -504,7 +525,7 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
                 {t('welcome.begin')}
               </button>
             ) : step === STEP.account ? (
-              <button type="button" className="btn-primary" onClick={() => go(STEP.game)} disabled={!settings.ready || !!busy}>
+              <button type="button" className="btn-primary" onClick={() => go(STEP.game)} disabled={(useAi && !settings.ready) || !!busy}>
                 {t('welcome.next')}
               </button>
             ) : step === STEP.game || step === STEP.hotkey ? (
@@ -520,7 +541,7 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
               )
             ) : (
               <button type="button" className="btn-primary" onClick={() => finish()} disabled={!!busy}>
-                {t('welcome.start')}
+                {t(useAi ? 'welcome.start' : 'welcome.startNoAi')}
               </button>
             )}
           </div>

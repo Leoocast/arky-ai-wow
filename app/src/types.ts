@@ -71,6 +71,11 @@ export interface PublicSettings {
   effortSupport: string[] | null;
   /** Ya pasó por la bienvenida del primer arranque. */
   onboarded: boolean;
+  /**
+   * Con la IA (el chat). Sin ella, la app va sin cuenta: Diario y Misiones en pestañas y el Mercado, sin chat
+   * ni barra derecha. Sin valor (un proceso principal anterior al ajuste) cuenta como con IA.
+   */
+  useAi?: boolean;
   /** Se puede abrir con Windows (solo en la app instalada, no en desarrollo). */
   canOpenAtLogin: boolean;
   /** Se abre sola al iniciar Windows (en segundo plano). */
@@ -113,6 +118,7 @@ export interface SettingsPatch {
   clearTrustedSites?: boolean;
   reasoningEffort?: Effort;
   onboarded?: boolean;
+  useAi?: boolean;
   openAtLogin?: boolean;
   profile?: Partial<Profile>;
 }

@@ -130,8 +130,20 @@ function writeWidth(key: string, v: number) {
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, Math.max(lo, hi)));
 
+/** Sin IA: las dos pestañas que hay bajo el personaje (el Mercado va aparte, con su botón). */
+type NoAiTab = 'huellas' | 'quests';
+
+/**
+ * ¿Se puede salir de Ajustes? Con IA y sin cuenta, no (Ajustes se queda abierto hasta conectar); sin IA, o en la
+ * bienvenida (va encima), sí.
+ */
+const canLeaveSettings = (s: PublicSettings | null) => Boolean(s && (s.ready || !s.onboarded || s.useAi === false));
+
 export default function App() {
   const [settings, setSettings] = useState<PublicSettings | null>(null);
+  // Sin IA: sin chat ni barra derecha; el personaje, las pestañas Diario y Misiones y el botón del Mercado.
+  const noAi = settings?.useAi === false;
+  const [noAiTab, setNoAiTab] = useState<NoAiTab>('huellas');
   const [view, setView] = useState<'chat' | 'settings'>('chat');
   const [settingsFocus, setSettingsFocus] = useState<string | undefined>(undefined);
   // Esc dentro de una categoría de Ajustes: vuelve a su menú (Settings lo rellena).
@@ -244,7 +256,8 @@ export default function App() {
   }, []);
 
   const checkConnection = useCallback(async (s: PublicSettings) => {
-    if (!s.ready) {
+    // Sin IA no se pregunta por los modelos: no hay cuenta (o no se usa).
+    if (!s.ready || s.useAi === false) {
       setConnection('nokey');
       return;
     }
@@ -265,8 +278,8 @@ export default function App() {
   useEffect(() => {
     window.arky.getSettings().then((s) => {
       setSettings(s);
-      // La primera vez sale la bienvenida (encima del chat); después, si falta la cuenta, Ajustes.
-      if (!s.ready && s.onboarded) openSettings('ia');
+      // La primera vez sale la bienvenida (encima del chat); después, si falta la cuenta, Ajustes (sin IA no hace falta).
+      if (!s.ready && s.onboarded && s.useAi !== false) openSettings('ia');
       checkConnection(s);
     });
   }, [checkConnection]);
@@ -394,7 +407,7 @@ export default function App() {
       e.preventDefault();
       if (drawerOpen && chatsOverlay()) setDrawerOpen(false);
       else if (view === 'settings' && settingsBack.current?.()) return;
-      else if (view === 'settings' && (settings?.ready || !settings?.onboarded)) setView('chat');
+      else if (view === 'settings' && canLeaveSettings(settings)) setView('chat');
       else window.arky.hide();
     };
     window.addEventListener('keydown', onKey);
@@ -535,12 +548,13 @@ export default function App() {
     [t],
   );
 
-  // Ctrl+N: chat nuevo (como el botón +), desde cualquier sitio de la app.
-  const newChatRef = useRef(newChat);
-  newChatRef.current = newChat;
+  // Ctrl+N: chat nuevo (como el botón +), desde cualquier sitio de la app. Sin IA no hay chats.
+  const newChatRef = useRef<(() => void) | null>(newChat);
+  newChatRef.current = noAi ? null : newChat;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'n') return;
+      if (!newChatRef.current) return;
       e.preventDefault();
       newChatRef.current();
     };
@@ -778,42 +792,60 @@ export default function App() {
   const hideTip = `${t('titlebar.hide')}\n${t(settings.hotkeyActive ? 'footer.tipToggle' : 'footer.tipUnavailable', { hotkey: settings.hotkey })}`;
   const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
   const title = active ? displayTitle(active, t('chats.untitled')) : 'Arky AI';
+  // Sin IA no hay lista de chats (ni a la izquierda ni encima).
+  const chatsOpen = drawerOpen && !noAi;
 
   return (
     <LangContext.Provider value={lang}>
-      <div className={`app ${drawerOpen ? 'chats-open' : ''} ${chatsSide ? 'chats-side' : ''}`}>
+      <div className={`app ${chatsOpen ? 'chats-open' : ''} ${chatsSide ? 'chats-side' : ''} ${noAi ? 'noai' : ''}`}>
         <TooltipLayer />
         <Toasts />
         {lightbox ? <Lightbox image={lightbox} onClose={() => setLightbox(null)} /> : null}
 
         <header className="titlebar">
-          <button
-            type="button"
-            className="ib"
-            aria-label={t('chats.title')}
-            aria-expanded={drawerOpen}
-            data-tip={t('chats.title')}
-            onClick={() => setDrawerOpen((o) => !o)}
-          >
-            <Icon name="menu" />
-          </button>
-          <div className="brand">
-            <span className="chat-title swap" key={title}>
-              {title}
-            </span>
-          </div>
-          <button
-            type="button"
-            className={`status ${status.cls}`}
-            data-tip={statusTip}
-            onClick={() => (connection === 'ok' ? undefined : openSettings('ia'))}
-          >
-            <span className="pulse" aria-hidden />
-            <span className="status-text">{status.label}</span>
-          </button>
-          <button type="button" className="ib" aria-label={t('titlebar.newChat')} data-tip={t('titlebar.newChat')} onClick={newChat}>
-            <Icon name="plus" />
-          </button>
+          {noAi ? (
+            // Sin IA: sin chats ni chat nuevo; en el sitio del título, el nombre, y en el de «Conectado», el aviso
+            // discreto de que va sin IA (abre Ajustes, en la página de la IA).
+            <>
+              <div className="brand">
+                <span className="brand-name">Arky</span>
+              </div>
+              <button type="button" className="noai-chip" data-tip={t('titlebar.noAiTip')} onClick={() => openSettings('ia')}>
+                <span className="noai-dot" aria-hidden />
+                {t('titlebar.noAi')}
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="ib"
+                aria-label={t('chats.title')}
+                aria-expanded={drawerOpen}
+                data-tip={t('chats.title')}
+                onClick={() => setDrawerOpen((o) => !o)}
+              >
+                <Icon name="menu" />
+              </button>
+              <div className="brand">
+                <span className="chat-title swap" key={title}>
+                  {title}
+                </span>
+              </div>
+              <button
+                type="button"
+                className={`status ${status.cls}`}
+                data-tip={statusTip}
+                onClick={() => (connection === 'ok' ? undefined : openSettings('ia'))}
+              >
+                <span className="pulse" aria-hidden />
+                <span className="status-text">{status.label}</span>
+              </button>
+              <button type="button" className="ib" aria-label={t('titlebar.newChat')} data-tip={t('titlebar.newChat')} onClick={newChat}>
+                <Icon name="plus" />
+              </button>
+            </>
+          )}
           <button
             type="button"
             className="ib"
@@ -862,6 +894,9 @@ export default function App() {
               </div>
             ) : null}
 
+            {/* El chat y el cuadro de texto, solo con IA */}
+            {noAi ? null : (
+            <>
             <div
               className={`scroller ${scrolled ? 'shadow-top' : ''}`}
               ref={listRef}
@@ -1106,13 +1141,16 @@ export default function App() {
                 </div>
               </form>
             </div>
+            </>
+            )}
           </main>
 
           <GamePanel
             game={game}
             noAddon={addonMissing}
-            open={settings.rightPanel}
-            onToggle={toggleRightPanel}
+            noAi={noAi}
+            open={noAi ? noAiTab : settings.rightPanel}
+            onToggle={noAi ? (p) => setNoAiTab(p === 'quests' ? 'quests' : 'huellas') : toggleRightPanel}
             onAttach={attach}
             onAttachNewChat={attachInNewChat}
             attachedKeys={new Set(attachments.map((a) => a.key))}
@@ -1121,22 +1159,24 @@ export default function App() {
           />
         </div>
 
-        <ChatList
-          open={drawerOpen}
-          conversations={chats}
-          activeId={store.activeId}
-          busyId={streaming?.chatId ?? null}
-          onClose={() => setDrawerOpen(false)}
-          onSelect={selectChat}
-          onNew={newChat}
-          onRename={renameChat}
-          onDelete={deleteChat}
-        />
+        {noAi ? null : (
+          <ChatList
+            open={drawerOpen}
+            conversations={chats}
+            activeId={store.activeId}
+            busyId={streaming?.chatId ?? null}
+            onClose={() => setDrawerOpen(false)}
+            onSelect={selectChat}
+            onNew={newChat}
+            onRename={renameChat}
+            onDelete={deleteChat}
+          />
+        )}
 
         <div
           className={`modal-scrim ${view === 'settings' ? 'on' : ''}`}
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget && (settings.ready || !settings.onboarded)) setView('chat');
+            if (e.target === e.currentTarget && canLeaveSettings(settings)) setView('chat');
           }}
         >
           {view === 'settings' ? (
@@ -1150,7 +1190,7 @@ export default function App() {
                   setSettings(s);
                   checkConnection(s);
                 }}
-                onClose={settings.ready || !settings.onboarded ? () => setView('chat') : undefined}
+                onClose={canLeaveSettings(settings) ? () => setView('chat') : undefined}
                 onWelcome={async () => {
                   const { settings: next } = await window.arky.saveSettings({ onboarded: false });
                   setSettings(next);

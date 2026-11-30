@@ -1,0 +1,536 @@
+/* =====================================================================
+   Modo sin IA (Ajustes → La IA → «Usar la IA» apagado, o «Seguir sin IA» en la bienvenida).
+   Sin chat ni barra derecha: arriba el personaje; debajo, las pestañas Diario y Misiones y, aparte, el botón que
+   abre el Mercado en grande; y el contenido a lo ancho. Todo va bajo .app.noai (App.tsx y GamePanel.tsx).
+   Diseño: el mock aprobado de dev/mocks/sin-ia. Va después de los temas (main.tsx): con el mismo peso, gana.
+   ===================================================================== */
+
+/* ---------- El personaje, las pestañas y el contenido, uno debajo de otro ---------- */
+
+.app.noai .body {
+  flex-direction: column;
+}
+
+.app.noai .main {
+  flex: none;
+}
+
+/* El mismo margen a la izquierda y a la derecha en todo: personaje, pestañas y contenido */
+.app.noai .main > .char {
+  padding: 14px 24px 12px;
+}
+
+.app.noai .addon-missing {
+  margin: 0 24px 12px;
+}
+
+/* El contenido lleva su propio fondo: la pestaña elegida tiene el mismo y se une con él. Siempre en su sitio,
+   también en ventanas estrechas (con IA, el panel se pone encima del chat). */
+.app.noai .panel {
+  position: relative;
+  right: auto;
+  flex: 1;
+  min-height: 0;
+  width: auto;
+  transform: none;
+  border-left: 0;
+  background: var(--surface);
+  box-shadow: none;
+  transition: none;
+}
+
+.app.noai .panel-inner {
+  width: 100%;
+  padding: 18px 24px 0;
+  transform: none;
+  opacity: 1;
+}
+
+/* Dentro, sin el margen propio de cada bloque: ya lo pone el contenedor */
+.app.noai .panel-inner > .p-head {
+  padding: 0 0 14px;
+}
+
+.app.noai .panel-inner > .p-tools {
+  padding: 0 0 12px;
+}
+
+.app.noai .panel-inner > .p-body {
+  padding: 0 0 24px;
+}
+
+/* El Diario: el selector del día a la izquierda (el título ya lo dice la pestaña) */
+.app.noai .p-head .h-daynav {
+  margin-left: 0;
+}
+
+/* ---------- Pestañas de carpeta y el botón del Mercado ---------- */
+
+/* Las dos con su marco; la elegida, del color del contenido, tapa la línea de abajo y lleva el filo arriba. Esa
+   línea es la única entre el personaje y el contenido. */
+.ptabs {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  padding: 6px 24px 0;
+  border-bottom: 1px solid var(--border-2);
+}
+
+.ptab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 40px;
+  margin-bottom: -1px;
+  padding: 0 16px 0 11px;
+  border: 1px solid var(--border);
+  border-bottom-color: var(--border-2);
+  border-radius: 10px 10px 0 0;
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    background 0.15s,
+    border-color 0.15s;
+}
+
+.ptab:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.06);
+  border-color: var(--border-2);
+}
+
+.ptab[aria-selected='true'] {
+  z-index: 1;
+  height: 44px;
+  color: var(--text);
+  background: var(--surface);
+  border-color: var(--border-2);
+  border-bottom-color: var(--surface);
+  cursor: default;
+}
+
+/* En los temas de WoW, el texto dorado */
+[data-wow] .ptab[aria-selected='true'] {
+  color: #f3d79a;
+}
+
+/* El filo de la elegida */
+.ptab::before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: -1px;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+  opacity: 0;
+  transform: scaleX(0.5);
+  transition:
+    opacity 0.18s,
+    transform 0.25s var(--spring);
+}
+
+.ptab[aria-selected='true']::before {
+  opacity: 1;
+  transform: none;
+}
+
+.ptab:focus-visible,
+.ptab-market:focus-visible,
+.noai-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ptab .ico,
+.ptab-market .ico {
+  filter: saturate(0.75) brightness(0.85);
+  transition: filter 0.15s;
+}
+
+.ptab:hover .ico,
+.ptab[aria-selected='true'] .ico,
+.ptab-market:hover .ico {
+  filter: none;
+}
+
+.ptab-n {
+  min-width: 19px;
+  height: 18px;
+  padding: 0 6px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ptab[aria-selected='true'] .ptab-n {
+  background: rgba(var(--accent-rgb), 0.18);
+  color: var(--text);
+}
+
+/* El Mercado no es una pestaña: abre su ventana grande encima de todo */
+.ptabs-sep {
+  align-self: center;
+  flex: none;
+  width: 1px;
+  height: 22px;
+  margin: 0 10px 0 8px;
+  background: var(--border-2);
+}
+
+.ptab-market {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  margin-bottom: 4px;
+  padding: 0 10px 0 6px;
+  border: 1px solid var(--border-2);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+.ptab-market:hover {
+  background: var(--surface-2);
+  border-color: var(--faint);
+}
+
+.ptab-market > .i {
+  width: 14px;
+  height: 14px;
+  color: var(--muted);
+}
+
+/* ---------- Barra de título: el nombre y el aviso «Sin IA» ---------- */
+
+.app.noai .titlebar {
+  padding-left: 18px;
+}
+
+.brand-name {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  font-family: var(--f-quest, var(--f-ui, inherit));
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: var(--text);
+}
+
+[data-wow] .brand-name {
+  font-weight: 400;
+  color: #f3d79a;
+  text-shadow: 0 1px 0 #000;
+}
+
+/* Discreto, en el sitio de «Conectado»: abre Ajustes en la página de la IA */
+.noai-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 24px;
+  padding: 0 10px 0 8px;
+  margin-right: 2px;
+  border: 1px solid var(--border-2);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    color 0.15s,
+    border-color 0.15s;
+}
+
+.noai-chip:hover {
+  color: var(--text);
+  border-color: var(--faint);
+}
+
+.noai-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+
+/* En el tema Juego, con el borde de los tooltips del juego, como el resto de etiquetas */
+[data-skin='juego'] .noai-chip {
+  border-color: transparent;
+  border-radius: 5px;
+  border-image: url('arkytex://t/tooltip-border.png') 16 / 8px / 0 round;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+/* ---------- Diario: lo del día a la izquierda, «Dónde estuviste» y el mapa grande a la derecha ---------- */
+
+@media (min-width: 721px) {
+  .app.noai .p-body.fill > .huellas {
+    display: grid;
+    grid-template-columns: minmax(270px, 360px) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    column-gap: 28px;
+    height: 100%;
+    align-content: start;
+    padding: 0;
+  }
+
+  .app.noai .huellas > .h-trip {
+    grid-column: 1;
+    grid-row: 1 / 3;
+  }
+
+  .app.noai .huellas > .grp.static:not(.h-where) {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .app.noai .huellas > .h-kv {
+    grid-column: 1;
+    grid-row: 4;
+  }
+
+  .app.noai .huellas > .h-where {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+  }
+
+  .app.noai .huellas > .h-map,
+  .app.noai .huellas > .h-route {
+    grid-column: 2;
+    grid-row: 2 / 6;
+    height: auto;
+    min-height: 0;
+  }
+}
+
+/* ---------- Misiones: la lista y, al lado, la ficha de la elegida ---------- */
+
+.app.noai .panel-inner.has-card {
+  display: grid;
+  grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  column-gap: 24px;
+}
+
+.app.noai .panel-inner.has-card > .p-tools,
+.app.noai .panel-inner.has-card > .p-body {
+  grid-column: 1;
+}
+
+.qcard {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  overflow-y: auto;
+  margin-bottom: 24px;
+  padding: 18px 20px 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.22);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-2) transparent;
+  animation: rowIn 0.45s var(--out) both;
+}
+
+/* La elegida en la lista */
+.app.noai .qrow.sel {
+  background: rgba(var(--accent-rgb), 0.12);
+  box-shadow: inset 0 0 0 1px rgba(var(--accent-rgb), 0.35);
+}
+
+.qcard-title {
+  margin: 0;
+  font-family: var(--f-quest, var(--f-ui, inherit));
+  font-weight: 600;
+  font-size: 22px;
+  line-height: 1.15;
+  text-shadow: 0 1px 0 #000;
+}
+
+[data-wow] .qcard-title {
+  font-weight: 400;
+}
+
+.qcard-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.qcard-tag {
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.qcard .grp.static {
+  margin-top: 10px;
+  padding-left: 0;
+}
+
+.qcard-obj {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 3px 2px;
+  font-size: 13px;
+  line-height: 1.4;
+  user-select: text;
+}
+
+/* El círculo de hecho */
+.qcard-obj i {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  border-radius: 50%;
+  border: 1.5px solid var(--faint);
+}
+
+.qcard-obj.done {
+  color: var(--muted);
+}
+
+.qcard-obj.done i {
+  border-color: var(--ok);
+  background: var(--ok)
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23101318' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'><path d='m6 12.5 4 4 8-9'/></svg>")
+    center / 12px no-repeat;
+}
+
+.qcard-none {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* Quien la recibe, en verde (como los PNJ amistosos del juego), con su cargo y su zona debajo */
+.qcard-npc {
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 13px;
+}
+
+.qcard-npc b {
+  color: #3ccf72;
+  font-weight: 600;
+}
+
+.qcard-npc span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.qcard .way {
+  margin: 8px 0 0;
+  max-width: 460px;
+}
+
+.qcard-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.qcard-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--border-2);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  transition: background 0.15s;
+}
+
+.qcard-btn:hover:not(:disabled) {
+  background: var(--surface-3);
+}
+
+.qcard-btn:disabled {
+  opacity: 0.5;
+}
+
+.qcard-btn .i {
+  width: 15px;
+  height: 15px;
+  color: var(--accent);
+}
+
+/* ---------- Ventana estrecha: todo en una columna ---------- */
+
+/* Misiones: la lista arriba y la ficha debajo, como mucho la mitad del alto */
+@media (max-width: 720px) {
+  .app.noai .panel-inner.has-card {
+    display: flex;
+  }
+
+  .app.noai .panel-inner.has-card > .p-body {
+    min-height: 120px;
+    padding-bottom: 0;
+  }
+
+  .qcard {
+    flex: none;
+    max-height: 48%;
+    margin: 12px 0 16px;
+  }
+}
+
+@media (max-width: 560px) {
+  .app.noai .main > .char,
+  .ptabs,
+  .app.noai .panel-inner {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .app.noai .addon-missing {
+    margin: 0 14px 10px;
+  }
+}
