@@ -31,7 +31,7 @@ const MASCOT_HINT: Record<Mascot, Record<Skin, TKey>> = {
 
 // Ajustes se abre en un menú de categorías; cada una es una página con «volver» arriba.
 export type SettingsPage = 'ia' | 'memoria' | 'juego' | 'apariencia' | 'general';
-const PAGES: SettingsPage[] = ['ia', 'memoria', 'juego', 'apariencia', 'general'];
+const PAGES: SettingsPage[] = ['apariencia', 'juego', 'ia', 'memoria', 'general'];
 const PAGE_LABEL: Record<SettingsPage, TKey> = {
   ia: 'settings.aiTitle',
   memoria: 'memory.title',
@@ -40,7 +40,7 @@ const PAGE_LABEL: Record<SettingsPage, TKey> = {
   general: 'settings.pageGeneral',
 };
 // En el menú, el icono del juego de cada categoría (los de objetos y hechizos del CDN, como en el resto de la app).
-const PAGE_WOW_ICON: Record<SettingsPage, string> = { ia: 'spell_holy_magicalsentry', memoria: 'inv_misc_book_09', juego: 'inv_sword_04', apariencia: 'trade_tailoring', general: 'trade_engineering' };
+const PAGE_WOW_ICON: Record<SettingsPage, string> = { ia: 'spell_holy_magicalsentry', memoria: 'inv_misc_book_09', juego: 'inv_sword_04', apariencia: 'inv_misc_gem_variety_01', general: 'trade_engineering' };
 /** La página en la que está cada sitio al que se puede saltar al abrir Ajustes (`focus`). */
 const FOCUS_PAGE: Record<string, SettingsPage> = {
   ia: 'ia',
@@ -58,7 +58,6 @@ interface Props {
   ctx: ContextState | null;
   onCtx(c: ContextState): void;
   onSaved(s: PublicSettings): void;
-  onDone(): void;
   /** Cerrar Ajustes (sin él no hay ✕: falta conectar la IA). */
   onClose?(): void;
   /** Volver a mostrar la bienvenida del primer arranque. */
@@ -92,7 +91,7 @@ function baseUrlHost(raw: string): string {
   }
 }
 
-export default function Settings({ settings, models, ctx, onCtx, onSaved, onDone, onClose, onWelcome, focus, backRef }: Props) {
+export default function Settings({ settings, models, ctx, onCtx, onSaved, onClose, onWelcome, focus, backRef }: Props) {
   const t = useT();
   const [notice, setNotice] = useState<Notice>(null);
   const [page, setPage] = useState<SettingsPage | null>(focus ? (FOCUS_PAGE[focus] ?? null) : null);
@@ -211,7 +210,8 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onDone
     onSaved(next);
   };
 
-  const save = async (close: boolean) => {
+  // Guardar: se queda en Ajustes y dice cómo fue (y si aún falta algo para poder chatear). Se sale con la ✕.
+  const save = async () => {
     setBusy('save');
     const newGroqKey = groqKey.trim();
     const { settings: saved, warnings } = await window.arky.saveSettings({
@@ -253,8 +253,7 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onDone
       setNotice({ kind: 'warn', text: [...warnings, keyError].filter(Boolean).join(' ') });
       return;
     }
-    if (close && next.ready) onDone();
-    else if (close && !next.ready) {
+    if (!next.ready) {
       setNotice({
         kind: 'warn',
         text:
@@ -409,7 +408,7 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onDone
         className="settings"
         onSubmit={(e) => {
           e.preventDefault();
-          save(true);
+          void save();
         }}
       >
         <div key={page ?? 'menu'} className="s-page" data-dir={dir}>
@@ -786,7 +785,7 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onDone
                   <OptionCards
                     label={t('settings.mascotStyle')}
                     value={mascotStyle}
-                    disabled={mascot === 'original'}
+                    disabled={mascot === 'original' || mascot === 'oculta'}
                     onPick={(v) => void pickMascotStyle(v)}
                     options={(['auto', ...SKINS] as MascotStyle[])
                       .filter((v) => v !== 'juego' || settings.gameTextures || mascotStyle === 'juego')
@@ -839,6 +838,7 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onDone
                   <OptionCards
                     label={t('settings.bubbleShow')}
                     value={bubbleMode}
+                    disabled={mascot === 'oculta'}
                     onPick={pickBubble}
                     options={(['juego', 'siempre', 'oculto'] as BubbleMode[]).map((v) => ({
                       id: v,
@@ -856,7 +856,17 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onDone
                     }))}
                   />
                 </div>
-                <p className="hint">{t('settings.bubbleShowHint')}</p>
+                {/* Con la mascota oculta (Apariencia) no sale en ningún sitio, tampoco el botón flotante. */}
+                {mascot === 'oculta' ? (
+                  <p className="hint">
+                    {t('settings.bubbleMascotHidden')}{' '}
+                    <button type="button" className="link-btn" onClick={() => go('apariencia')}>
+                      {t('settings.bubbleMascotHiddenGo')}
+                    </button>
+                  </p>
+                ) : (
+                  <p className="hint">{t('settings.bubbleShowHint')}</p>
+                )}
               </section>
 
               <section>
@@ -898,11 +908,8 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onDone
         {notice ? <div className={`notice notice-${notice.kind}`}>{notice.text}</div> : null}
 
         <div className="settings-actions">
-          <button type="button" className="btn-secondary" onClick={() => save(false)} disabled={!!busy}>
-            {t('common.save')}
-          </button>
           <button type="submit" className="btn-primary" disabled={!!busy}>
-            {busy === 'save' ? t('common.saving') : t('settings.saveAndChat')}
+            {busy === 'save' ? t('common.saving') : t('common.save')}
           </button>
         </div>
       </form>

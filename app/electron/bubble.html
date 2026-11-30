@@ -116,10 +116,10 @@
         reduced = Boolean(s.reduceMotion);
         root.classList.toggle('rm', reduced);
         pal.title = s.tip || 'Arky AI';
-        // Mascota de Ajustes: vestida o un botón sin cara (también si está oculta en el chat), con su estilo
+        // Mascota de Ajustes: vestida o un botón sin cara, con su estilo (con «Oculta» el botón no sale)
         pal.dataset.style = s.style || 'default';
         pal.classList.toggle('v-tema', s.mascot === 'tema');
-        pal.classList.toggle('v-boton', s.mascot === 'boton' || s.mascot === 'oculta');
+        pal.classList.toggle('v-boton', s.mascot === 'boton');
         if (reduced) look(0, 0);
       });
 

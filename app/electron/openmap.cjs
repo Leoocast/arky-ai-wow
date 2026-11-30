@@ -308,6 +308,20 @@ function halve({ width, height, rgba }) {
   return { width: w, height: h, rgba: out };
 }
 
+/** El trozo de la imagen entre l y r (ancho) y t y b (alto), de 0 a 1; null si no queda nada. */
+function crop({ width, height, rgba }, l, r, t, b) {
+  const x0 = Math.max(0, Math.round(l * width));
+  const x1 = Math.min(width, Math.round(r * width));
+  const y0 = Math.max(0, Math.round(t * height));
+  const y1 = Math.min(height, Math.round(b * height));
+  const w = x1 - x0;
+  const h = y1 - y0;
+  if (w <= 0 || h <= 0) return null;
+  const out = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) out.set(rgba.subarray(((y0 + y) * width + x0) * 4, ((y0 + y) * width + x1) * 4), y * w * 4);
+  return { width: w, height: h, rgba: out };
+}
+
 /** Los cuadros del minimapa del juego (Data\Forever\Minimap.lua): Map(continente -> Map(x * 64 + y -> FileDataID)). */
 function readMinimap(dir) {
   let text;
@@ -475,6 +489,13 @@ function createOpenMap({ getWowPath, getMapFrame = () => null, cacheDir = '' }) 
   }
 
   function render(pathname) {
+    // Un trozo de una textura del juego (un «atlas»): el retrato nuevo de cada raza (addon 1.0.6). No necesita OpenMap.
+    const a = /^\/atlas\/(\d{1,9})\/(\d{1,6})_(\d{1,6})_(\d{1,6})_(\d{1,6})\.png$/.exec(pathname);
+    if (a) {
+      const img = gameBlp(Number(a[1]), 0);
+      const part = img ? crop(img, ...[a[2], a[3], a[4], a[5]].map((v) => Number(v) / 1e5)) : null;
+      return part ? encodePng(part) : null;
+    }
     const b = base();
     if (!b.info) return null;
     const tex = path.join(b.dir, ...TEX);
@@ -544,4 +565,4 @@ function createOpenMap({ getWowPath, getMapFrame = () => null, cacheDir = '' }) 
   };
 }
 
-module.exports = { createOpenMap, decodeBlp, readBlp, decodeTga, encodePng, readZoneArt, readMinimap };
+module.exports = { createOpenMap, decodeBlp, readBlp, decodeTga, encodePng, readZoneArt, readMinimap, crop };

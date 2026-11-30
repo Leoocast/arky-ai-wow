@@ -1,0 +1,138 @@
+/* ---------- Cambiar de personaje (desplegable del retrato, CharacterMenu.tsx) ---------- */
+
+.menu.char-menu {
+  min-width: 320px;
+  max-width: 360px;
+  transform-origin: var(--ox, 24px) 0;
+}
+
+.char-menu .cm-item {
+  gap: 10px;
+  padding: 6px 8px;
+}
+
+.char-menu .cm-item.on {
+  background: color-mix(in srgb, var(--cls) 12%, transparent);
+}
+
+.char-menu .cm-item.on:hover,
+.char-menu .cm-item.on:focus-visible {
+  background: color-mix(in srgb, var(--cls) 20%, #2b313c);
+}
+
+.cm-portrait {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 8px;
+  border: 2px solid var(--cls);
+  background: var(--surface-2, #262b35);
+}
+
+.cm-portrait img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cm-portrait .ico {
+  --ico-radius: 6px;
+}
+
+.cm-letter {
+  font-weight: 700;
+  color: var(--cls);
+}
+
+.char-menu .menu-text {
+  flex: 1;
+}
+
+.cm-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.cm-n {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cm-last {
+  flex: none;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  border-radius: 5px;
+  color: #7ee0a1;
+  background: rgba(126, 224, 161, 0.12);
+  border: 1px solid rgba(126, 224, 161, 0.28);
+}
+
+.char-menu .menu-hint {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cm-side {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  margin-left: 4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.cm-check {
+  width: 15px;
+  height: 15px;
+  color: var(--cls);
+}
+
+/* El nombre de la cabecera también abre el desplegable (con su flechita). */
+.pname-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.pname-btn > .i {
+  width: 15px;
+  height: 15px;
+  opacity: 0.55;
+  transition:
+    transform 0.2s,
+    opacity 0.2s;
+}
+
+.pname-btn:hover > .i,
+.pname-btn[aria-expanded='true'] > .i {
+  opacity: 1;
+}
+
+.pname-btn[aria-expanded='true'] > .i {
+  transform: rotate(180deg);
+}
+
+/* Personaje elegido que no es con el que se juega: sus datos son de la última vez. */
+.badges .b.away {
+  color: var(--muted);
+  border-style: dashed;
+}

@@ -1,5 +1,5 @@
 // Botón flotante de Arky AI encima del juego: un clic abre o cierra Arky AI (como el atajo) y se mueve
-// arrastrándolo. Solo se ve mientras WoW está delante y Arky AI está oculto.
+// arrastrándolo. Solo se ve mientras WoW está delante y Arky AI está oculto (y nunca con la mascota oculta).
 //
 // Es una ventana aparte, pequeña y transparente, que no toma el foco: al pulsarla WoW sigue activo
 // hasta que se abre Arky AI.
@@ -289,8 +289,10 @@ function createBubble({ getSettings, save, isOverlayVisible, onClick, tr, hotkey
     const s = getSettings();
     const front = isWowInFront();
     // Sin forma de saber si WoW está delante (fuera de Windows), se muestra siempre que Arky AI esté oculto.
-    // «Siempre» (Ajustes → General): aunque WoW no esté delante ni abierto.
-    const show = Boolean(s.bubble) && !isOverlayVisible() && (Boolean(s.bubbleAlways) || front !== false);
+    // «Siempre» (Ajustes → General): aunque WoW no esté delante ni abierto. Con la mascota oculta (Ajustes →
+    // Apariencia) no sale en ningún sitio, tampoco aquí.
+    const show =
+      Boolean(s.bubble) && s.mascot !== 'oculta' && !isOverlayVisible() && (Boolean(s.bubbleAlways) || front !== false);
     if (show && !win) create();
     if (!win || win.isDestroyed()) return;
     if (show && !win.isVisible()) {

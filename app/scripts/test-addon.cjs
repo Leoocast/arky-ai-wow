@@ -41,6 +41,12 @@ end
 timers = {}
 C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
 function RunTimers() local t = timers; timers = {}; for _, fn in ipairs(t) do fn() end end
+-- El resumen de muerte del juego: recap = { id, events } (el primero, el golpe final); nil si no hay.
+recap = nil
+C_DeathRecap = {
+  GetRecapLink = function() return recap and ("|cffff0000|Hdeath:" .. recap.id .. "|h[Has muerto]|h|r") end,
+  GetRecapEvents = function() return recap and recap.events end,
+}
 chat = {}
 DEFAULT_CHAT_FRAME = { AddMessage = function(_, m) chat[#chat + 1] = m end }
 reloaded = false
@@ -330,6 +336,50 @@ function GetItemInfo(item)
   return realGetItemInfo(item)
 end
 function ForgetName(id) NAMES[id] = nil end
+-- Mercado (addon 1.0.6): de cada objeto, GetItemInfo (si el juego lo tiene) y GetItemInfoInstant (siempre).
+C_Item.GetItemInfo = function(id)
+  local n = type(id) == "number" and NAMES[id]
+  if not n then return nil end
+  local cloak = id == 15000
+  return n, "|Hitem:" .. id .. "|h", cloak and 2 or 1, cloak and 22 or 5, cloak and 17 or 1, nil, nil, 20, "", 0, cloak and 1800 or 10
+end
+local realInstant = GetItemInfoInstant
+function GetItemInfoInstant(item)
+  if item == 2589 then return item, "Objetos comerciables", "Tela", "", 132889, 7, 5 end
+  if item == 15000 then return item, "Armadura", "Tela", "INVTYPE_CLOAK", 133762, 4, 1 end
+  return realInstant(item)
+end
+INVTYPE_CLOAK = "Espalda"
+-- Lo que sabe usar (addon 1.0.6): tela, cuero y dagas; y el retrato nuevo de su raza (un trozo de una textura).
+local KNOWN_SPELLS = { [9078] = true, [9077] = true, [1180] = true }
+function IsPlayerSpell(id) return KNOWN_SPELLS[id] == true end
+C_Texture = { GetAtlasInfo = function(name)
+  if name == "raceicon128-orc-female" then
+    return { file = 1662186, leftTexCoord = 0.25, rightTexCoord = 0.375, topTexCoord = 0.5, bottomTexCoord = 0.625, width = 128, height = 128 }
+  end
+end }
+-- El archivo de Auctionator (Auctionator.lua) con su tabla de precios sin comprimir (como las versiones antiguas).
+local function luaser(v, out)
+  if type(v) == "table" then
+    out[#out + 1] = "{\n"
+    for k, val in pairs(v) do
+      out[#out + 1] = type(k) == "string" and ("[" .. string.format("%q", k) .. "] = ") or ("[" .. tostring(k) .. "] = ")
+      luaser(val, out)
+      out[#out + 1] = ",\n"
+    end
+    out[#out + 1] = "}"
+  elseif type(v) == "string" then
+    out[#out + 1] = string.format("%q", v)
+  else
+    out[#out + 1] = tostring(v)
+  end
+end
+function AuctionatorSV()
+  local out = { "AUCTIONATOR_SAVEDVARS = {\n[\"TimeOfLastBrowseScan\"] = " .. os.time() .. ",\n}\nAUCTIONATOR_PRICE_DATABASE = {\n[\"__dbversion\"] = 8,\n[\"Shadowheart Horde\"] = " }
+  luaser(Auctionator.Database.db, out)
+  out[#out + 1] = ",\n}\n"
+  return table.concat(out)
+end
 local realBagInfo = C_Container.GetContainerItemInfo
 C_Container.GetContainerItemInfo = function(bag, slot)
   local info = realBagInfo(bag, slot)
@@ -461,6 +511,21 @@ function testHuellas() {
   assert.equal(get(`#${traza}`), '4', 'despegar y aterrizar empiezan línea');
   assert.equal(get(`string.sub(${traza}[3], 1, 1)`) + get(`string.sub(${traza}[4], 1, 1)`), 'vs', 'en vuelo y otra vez por tierra');
   assert.equal(get(`string.sub(${traza}[3], 2, 7)`), get(`string.sub(${traza}[2], -6)`), 'sin hueco entre una y otra');
+  // La hora del recorrido (1.0.6): una marca al empezar cada línea y, en marcha, cada 30 s.
+  const B64M = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const n64 = (s) => [...s].reduce((a, ch) => a * 64 + B64M.indexOf(ch), 0);
+  const marks = () => {
+    const raw = get(`${day}.trazaT`);
+    assert.equal(raw.length % 11, 0, 'marcas de 11 caracteres');
+    return (raw.match(/.{11}/g) || []).map((m) => ({ line: n64(m.slice(0, 2)), x: n64(m.slice(2, 5)) / 10, y: n64(m.slice(5, 8)) / 10, t: n64(m.slice(8)) }));
+  };
+  const m1 = marks();
+  assert.deepEqual([...new Set(m1.map((m) => m.line))], [1, 2, 3, 4], 'cada línea empieza con su marca');
+  assert.ok(m1[0].t >= 72000 && m1[0].t < 72010, 'la primera, a las 20:00');
+  assert.ok(m1.every((m, i) => i === 0 || m.t >= m1[i - 1].t), 'en orden');
+  assert.ok(m1.filter((m) => m.line === 1).length >= 2, '30 s por la primera línea: otra marca por el camino');
+  assert.ok(m1.filter((m) => m.line === 3).length <= 2, '8 s de vuelo: la del principio (parado ante el maestro de vuelo) y la de arrancar');
+  assert.ok(m1.every((m) => m.x > 0 && m.y > 0), 'con su sitio, como los puntos de la traza');
   // Saltos: en el aire no cuentan.
   runLua(H, 'hooks.JumpOrAscendStart(); hooks.JumpOrAscendStart(); falling = true; hooks.JumpOrAscendStart(); falling = false', 'h-jump');
   assert.equal(get(`${day}.saltos`), '2');
@@ -478,7 +543,7 @@ function testHuellas() {
   assert.equal(get(`${day}.caidas`), '1', 'en combate no cuenta: la vida baja por los golpes');
   runLua(H, 'hp = 100', 'h-hp');
   // Mazmorra: sin posición, la distancia sale de la velocidad; y una muerte dentro.
-  runLua(H, 'inInstance = true; posX = nil; FireEvent("ZONE_CHANGED_NEW_AREA"); Tick(2, 5); FireEvent("PLAYER_DEAD")', 'h-dungeon');
+  runLua(H, 'inInstance = true; posX = nil; FireEvent("ZONE_CHANGED_NEW_AREA"); Tick(2, 5); FireEvent("PLAYER_DEAD"); RunTimers()', 'h-dungeon');
   assert.equal(get(`${day}.ruta[3][2]`), 'Cuevas de los Lamentos');
   assert.equal(get(`${day}.ruta[3][4]`), 'm', 'mazmorra');
   assert.equal(get(`${day}.ruta[3][5]`), '1', 'y murió dentro');
@@ -498,7 +563,9 @@ function testHuellas() {
   assert.equal(get(`#${day}.presas`), '22', 'dos mobs con sitio');
   assert.equal(get(`${day}.presasN[1]`), 'Jabaespín');
   assert.equal(get(`string.sub(${day}.presas, 10, 11)`) + ' ' + get(`string.sub(${day}.presas, 21, 22)`), 'AA AB');
-  assert.equal(get(`#${day}.lapidas`), '0', 'la muerte en la mazmorra no tiene sitio');
+  assert.equal(get(`#${day}.lapidas`), '1', 'la muerte en la mazmorra tiene lápida...');
+  assert.equal(get(`${day}.lapidas[1][2]`) + ' ' + get(`${day}.lapidas[1][3]`), '0 0', '...pero sin sitio');
+  assert.equal(get(`${day}.lapidas[1][4]`), 'nil', 'sin resumen de muerte, no se sabe quién');
   // Oro, botín, peces, misiones y experiencia.
   runLua(H, [
     'money = 1500; FireEvent("PLAYER_MONEY"); money = 1200; FireEvent("PLAYER_MONEY")',
@@ -514,9 +581,17 @@ function testHuellas() {
   assert.equal(get(`${day}.misiones`), '1');
   assert.equal(get(`${day}.xp`), '300');
   // AFK y quieto (más de un minuto sin moverse).
+  // (la primera lectura fuera de la mazmorra empieza línea, con su marca)
+  runLua(H, 'Tick(2)', 'h-back');
+  const beforeStill = marks().length;
   runLua(H, 'afk = true; Tick(2, 10); afk = false; Tick(2, 40)', 'h-still');
   assert.equal(Math.round(Number(get(`${day}.afk`))), 20);
   assert.ok(Number(get(`${day}.quieto`)) >= 60, 'quieto más de un minuto');
+  assert.ok(marks().length - beforeStill <= 1, '100 s parado: una marca como mucho (al pararte), no una cada 30 s');
+  // Al arrancar, marca enseguida: así se sabe cuándo te fuiste.
+  runLua(H, 'posX = posX + 14; Tick(2)', 'h-go');
+  const go = marks().at(-1);
+  assert.equal(go.t, Number(runLua(H, 'local t = date("*t"); return tostring(t.hour * 3600 + t.min * 60 + t.sec)', 'h-now')), 'la marca de arrancar es de ahora');
   runLua(H, 'chat = {}; SlashCmdList.ARKY("estado")', 'h-status');
   assert.match(runLua(H, 'return table.concat(chat, "\\n")', 'h-chat'), /Diario de hoy: [\d.]+ m recorridos \([\d.]+ m a pie\), 3 sitios, 2 saltos\./);
 
@@ -526,8 +601,24 @@ function testHuellas() {
   assert.equal(get(`${next}.ses[1][1]`), '10');
   assert.ok(Number(get(`${next}.m.pie`)) > 10);
   assert.equal(get(`${next}.ruta[1][2]`), 'El Cruce');
-  runLua(H, 'FireEvent("PLAYER_DEAD")', 'h-dead-outside');
+  // Quién te mató (1.0.6): el golpe final del resumen de muerte, que el juego rellena un momento después.
+  runLua(H, [
+    'FireEvent("PLAYER_DEAD")',
+    'recap = { id = 7, events = { { timestamp = time(), sourceName = "Bastardo Putrepellejo", spellName = "Mordisco", amount = 23 }, { timestamp = time(), sourceName = "Otro", amount = 5 } } }',
+    'RunTimers()',
+  ].join('\n'), 'h-dead-outside');
   assert.equal(get(`#${next}.lapidas`), '1', 'fuera de la mazmorra, la muerte con su sitio');
+  const v1 = `${next}.lapidas[1][4]`;
+  assert.equal([get(`${v1}.quien`), get(`${v1}.golpe`), get(`${v1}.dano`), get(`${v1}.entorno`)].join(' | '), 'Bastardo Putrepellejo | Mordisco | 23 | nil');
+  // Otra muerte con el mismo resumen (el juego aún no tiene el nuevo): no se le echa al de antes.
+  runLua(H, 'FireEvent("PLAYER_DEAD"); RunTimers()', 'h-dead-stale');
+  assert.equal(get(`${next}.lapidas[2][4]`), 'nil', 'un resumen ya usado no vale para otra muerte');
+  // Una caída: no fue nadie.
+  runLua(H, 'recap = { id = 8, events = { { timestamp = time(), environmentalType = "Falling", amount = 340 } } }; FireEvent("PLAYER_DEAD"); RunTimers()', 'h-dead-fall');
+  assert.equal(get(`${next}.lapidas[3][4].entorno`) + ' ' + get(`${next}.lapidas[3][4].quien`) + ' ' + get(`${next}.lapidas[3][4].dano`), 'FALLING  340');
+  // Uno de hace minutos (de antes de un /reload) no es de esta muerte.
+  runLua(H, 'recap = { id = 9, events = { { timestamp = time() - 600, sourceName = "Viejo", amount = 1 } } }; FireEvent("PLAYER_DEAD"); RunTimers(); recap = nil', 'h-dead-old');
+  assert.equal(get(`${next}.lapidas[4][4]`), 'nil', 'un resumen viejo no cuenta');
   assert.equal(get(`#${traza}`), '5', 'al salir de la mazmorra, línea nueva');
   assert.equal(get(`#${next}.traza`), '1', 'el día nuevo tiene su propia traza');
   // Al cerrar sesión descansando: dónde dormiste, y los metros sin decimales.
@@ -571,7 +662,7 @@ function testHuellas() {
   assert.equal(d27.route[2].via, 'm');
   assert.equal(d27.route[2].died, true);
   assert.deepEqual(d27.flights, [['El Cruce', 'Orgrimmar']]);
-  assert.equal(d27.m.pie, 128 + 64, 'a pie, también lo estimado en la mazmorra');
+  assert.equal(d27.m.pie, 128 + 64 + 13, 'a pie, también lo estimado en la mazmorra (y las 14 yardas al arrancar)');
   assert.equal(d27.dungeons[0].name, 'Cuevas de los Lamentos');
   assert.equal(d27.mobs, 2);
   assert.equal(d27.goldIn, 500);
@@ -598,6 +689,11 @@ function testHuellas() {
   assert.deepEqual(h.days[1].pvp, []);
   const grave = h.days[1].deathsAt[0];
   assert.ok(grave && grave.t > 0 && grave.x > 100 && grave.y > 100, 'la muerte del día siguiente, con su sitio');
+  // Quién te mató: en cada muerte del mapa y en el sitio de la ruta donde fue (la de la mazmorra no va al mapa).
+  assert.deepEqual(grave.by, { name: 'Bastardo Putrepellejo', spell: 'Mordisco', amount: 23, env: '' });
+  assert.deepEqual(h.days[1].deathsAt.map((g) => (g.by ? g.by.name || g.by.env : null)), ['Bastardo Putrepellejo', null, 'FALLING', null]);
+  assert.deepEqual(h.days[1].route[0].causes.map((c) => c.name || c.env), ['Bastardo Putrepellejo', 'FALLING']);
+  assert.equal(d27.route[2].causes, undefined, 'en la mazmorra murió sin que se sepa quién');
   // Y dónde caen continentes y capitales.
   assert.deepEqual(summary.mapFrame.world, [1002, 668]);
   assert.deepEqual(summary.mapFrame.continents, [{ cont: 1, mapID: 1414, x0: 12800, y0: 17066, x1: -11733, y1: -19734, rect: [0.05, 0.45, 0.1, 0.9] }]);
@@ -611,6 +707,7 @@ function testHuellas() {
   assert.match(text, /- viernes 27 de noviembre \(2026-11-27\): /);
   assert.match(text, /20:00 El Cruce \(Los Baldíos\) \[primera vez\]; \d\d:\d\d Orgrimmar \[primera vez, llegó volando\]; \d\d:\d\d Cuevas de los Lamentos \[primera vez, mazmorra, murió aquí\]/);
   assert.match(text, /vuelos: El Cruce → Orgrimmar/);
+  assert.match(text, /El Cruce \(Los Baldíos\) \[murió aquí \(lo mató Bastardo Putrepellejo con Mordisco, 23 de daño; lo mató la caída\)\]/, 'la IA sabe quién lo mató');
   assert.match(text, /mobs que mató: Jabaespín ×1;/, 'la IA sabe qué mobs mató');
   assert.match(text, /PvP \(de Spy\): ganó a Seal-Bow, Karacha-Gb; perdió contra Morrigan-Noir/, 'y sus peleas');
   assert.match(text, /mazmorras: Cuevas de los Lamentos \(\d+ min, unos 64 m estimados\)/);
@@ -708,11 +805,14 @@ async function testAuction() {
   assert.equal(runLua(A, 'return ArkyDB.chars["Arky-Shadowheart"].auction.realm', 'a-realm'), 'Shadowheart Horde');
   assert.equal(runLua(A, 'return ArkyDB.auction == nil', 'a-not-yet'), true);
 
+  // Al entrar, lo que el juego aún no tiene en caché se le pide poco a poco (para el siguiente /reload).
+  assert.equal(runLua(A, 'return table.concat(requested, ",")', 'a-requested'), '777', 'el nombre que falta se pide al juego');
+
   runLua(A, 'chat = {}; SlashCmdList.ARKY("estado")', 'a-status');
-  assert.match(runLua(A, 'return table.concat(chat, "\\n")', 'a-chat'), /3 precios de la subasta \(Auctionator\) listos para la app/);
-  assert.equal(runLua(A, 'return table.concat(requested, ",")', 'a-requested'), '777', 'el nombre que falta se pide para la próxima');
-  assert.equal(runLua(A, 'return tostring(ArkyDB.auction["Shadowheart Horde"].unnamed)', 'a-unnamed'), '2');
-  // Si el juego ya no tiene un nombre en caché, se usa el de la vez anterior.
+  // 5 precios: los de objetos y variantes (no la mascota ni lo que no tiene precio).
+  assert.match(runLua(A, 'return table.concat(chat, "\\n")', 'a-chat'), /5 precios de la subasta \(Auctionator\) listos para la app/);
+  assert.equal(runLua(A, 'return tostring(ArkyDB.auction["Shadowheart Horde"].missing)', 'a-missing'), '1');
+  // Si el juego ya no tiene un nombre en caché, se usa lo de la vez anterior.
   runLua(A, 'ForgetName(2589); FireEvent("PLAYER_LOGOUT")', 'a-logout');
   const sv = runLua(A, 'return SerializeSavedVariables()', 'a-serialize');
 
@@ -720,12 +820,24 @@ async function testAuction() {
   const exported = db.auction['Shadowheart Horde'];
   assert.equal(exported.addon, 'Auctionator');
   assert.equal(exported.version, '354');
-  const byName = Object.fromEntries(exported.items.map((it) => [it.name, it]));
-  assert.deepEqual(Object.keys(byName).sort(), ['Capa de bandido del oso', 'Paño de lino', 'Tela de lino']);
+  assert.equal(exported.items, undefined, 'los precios ya no se copian: la app los lee de Auctionator');
+  assert.equal(exported.prices, 5);
+  // Nombre, calidad, clase, subclase, ranura, nivel, nivel para usarlo, tienda e icono de cada objeto con precio.
+  assert.deepEqual(exported.info, {
+    2: 'Paño de lino\t1\t7\t5\t\t5\t1\t10\t0',
+    2589: 'Tela de lino\t1\t7\t5\t\t5\t1\t10\t132889',
+    15000: 'Capa de bandido\t2\t4\t1\tINVTYPE_CLOAK\t22\t17\t1800\t133762',
+    777: '\t\t\t\t\t\t\t\t',
+  });
+  assert.deepEqual(exported.classes, { 4: 'Armadura', 7: 'Objetos comerciables' });
+  assert.deepEqual(exported.subclasses, { '4:1': 'Tela', '7:5': 'Tela' });
+  assert.deepEqual(exported.slots, { INVTYPE_CLOAK: 'Espalda' });
+  assert.deepEqual(exported.suffixes, { 7: 'del oso' });
+  assert.equal(exported.missing, 1);
+  const me = db.chars['Arky-Shadowheart'].character;
+  assert.equal(me.profs, '2:15,4:1,4:2', 'tela, cuero y dagas: lo que el juego dice que sabe usar');
+  assert.deepEqual(me.portrait, { atlas: 'raceicon128-orc-female', file: 1662186, l: 0.25, r: 0.375, t: 0.5, b: 0.625, w: 128, h: 128 });
   const today = runLua(A, 'return tostring(TODAY)', 'a-today');
-  assert.deepEqual(byName['Paño de lino'], { id: 2, name: 'Paño de lino', price: 120, qty: 340, day: Number(today) });
-  assert.equal(byName['Capa de bandido del oso'].key, 'gr:15000:7', 'las variantes guardan su clave');
-  assert.equal(byName['Capa de bandido del oso'].day, Number(today) - 1);
   const bag = db.chars['Arky-Shadowheart'].bags.items;
   assert.equal(bag.find((it) => it.name === 'Paño de lino').ah, 120);
   assert.equal(bag.find((it) => it.name === 'Paño de lino').ahDays, 1);
@@ -738,8 +850,17 @@ async function testAuction() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arky-ah-'));
   const file = path.join(dir, 'ArkyAI.lua');
   fs.writeFileSync(file, sv);
+  // Los precios salen del archivo de Auctionator, al lado del del addon.
+  fs.writeFileSync(path.join(dir, 'Auctionator.lua'), runLua(A, 'return AuctionatorSV()', 'a-auctionator-sv'));
   const ctx = wow.readContext(file);
-  assert.equal(ctx.auction.items.length, 3);
+  assert.equal(ctx.market.items.length, 5, 'el mercado tiene todos los precios, con nombre o sin él');
+  assert.equal(ctx.market.byKey.get('gr:15000:7').name, 'Capa de bandido del oso', 'las variantes con su sufijo');
+  assert.equal(ctx.market.byKey.get('gr:15000:7').day, Number(today) - 1);
+  assert.deepEqual(ctx.market.byKey.get('2').hist, [
+    [Number(today) - 1, 150, 150, 0],
+    [Number(today), 130, 130, 340],
+  ]);
+  assert.equal(ctx.auction.items.length, 3, 'para la IA y la mochila, lo que tiene nombre');
   const summary = wow.summarize(ctx, file, Date.now());
   assert.deepEqual(
     { ...summary.auction, newestAt: typeof summary.auction.newestAt },
@@ -854,7 +975,7 @@ try {
   runLua(L, 'SlashCmdList.ARKY("")', 'help');
   const help = runLua(L, 'return table.concat(chat, "\\n")', 'chat2');
   assert.match(help, /^\|cff7ea6ffArky AI\|r: /m, 'los mensajes llevan el nombre nuevo');
-  assert.match(help, /v1.0.5 — comandos:/);
+  assert.match(help, /v1.0.6 — comandos:/);
   assert.match(help, /\/arky sync/);
   assert.match(help, /\/arky estado/);
   assert.match(help, /Alt-Mayús-Q — lo mismo que \/arky sync/, 'la ayuda dice qué tecla tiene asignada');
@@ -1057,16 +1178,16 @@ try {
   fs.mkdirSync(svDir, { recursive: true });
 
   assert.deepEqual(wow.addonStatus(fakeWow, ADDON_DIR), {
-    wowFound: true, installedVersion: '', bundledVersion: '1.0.5',
+    wowFound: true, installedVersion: '', bundledVersion: '1.0.6',
   });
   const installed = wow.installAddon(fakeWow, ADDON_DIR);
-  assert.deepEqual(installed, { version: '1.0.5' });
+  assert.deepEqual(installed, { version: '1.0.6' });
   assert.equal(installed.version, wow.addonStatus(fakeWow, ADDON_DIR).bundledVersion);
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.lua')));
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc')));
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'Bindings.xml')));
   assert.deepEqual(wow.addonStatus(fakeWow, ADDON_DIR), {
-    wowFound: true, installedVersion: '1.0.5', bundledVersion: '1.0.5',
+    wowFound: true, installedVersion: '1.0.6', bundledVersion: '1.0.6',
   });
   assert.throws(() => wow.installAddon(path.join(fakeWow, 'no-existe'), ADDON_DIR), /No encuentro la carpeta/);
 
@@ -1085,7 +1206,7 @@ try {
   fs.mkdirSync(bare);
   fs.writeFileSync(path.join(bare, 'Wow.exe'), '');
   assert.equal(wow.isWowFolder(bare), true);
-  assert.equal(wow.installAddon(bare, ADDON_DIR).version, '1.0.5');
+  assert.equal(wow.installAddon(bare, ADDON_DIR).version, '1.0.6');
   assert.ok(fs.existsSync(path.join(bare, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc')));
   fs.rmSync(wowRoot, { recursive: true, force: true });
 

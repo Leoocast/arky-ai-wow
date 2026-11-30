@@ -79,6 +79,11 @@
   box-shadow: 0 30px 80px -20px #000;
 }
 
+/* Ajustes: algo más de margen a los lados, que el marco del diálogo es más grueso */
+[data-skin='juego'] .s-root {
+  --s-pad: 20px;
+}
+
 /* ---------- Estandartes de los títulos: la placa de los diálogos del juego ---------- */
 
 [data-skin='juego'] :is(.chat-title, .d-head h2, .m-head h2) {

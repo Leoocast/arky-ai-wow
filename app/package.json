@@ -18,7 +18,7 @@
     "start": "vite build && electron .",
     "icon": "electron scripts/gen-icon.cjs",
     "typecheck": "tsc --noEmit",
-    "test": "node scripts/test-chatgpt.cjs && node scripts/test-openai.cjs && node scripts/test-addon.cjs && node scripts/test-map.cjs && node scripts/test-memory.cjs && node scripts/test-video-check.cjs && node scripts/test-i18n.cjs && node scripts/test-links.cjs && node scripts/test-resumen.cjs",
+    "test": "node scripts/test-chatgpt.cjs && node scripts/test-openai.cjs && node scripts/test-addon.cjs && node scripts/test-characters.cjs && node scripts/test-market.cjs && node scripts/test-map.cjs && node --no-warnings scripts/test-replay.cjs && node scripts/test-memory.cjs && node scripts/test-video-check.cjs && node scripts/test-i18n.cjs && node scripts/test-links.cjs",
     "dist": "vite build && electron-builder --win nsis",
     "dist:portable": "vite build && electron-builder --win portable"
   },

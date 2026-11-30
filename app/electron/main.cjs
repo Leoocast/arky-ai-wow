@@ -28,12 +28,13 @@ const { createFocusKeeper, wowWindowRect } = require('./win-focus.cjs');
 const { createBubble } = require('./bubble.cjs');
 const { createVideoMini } = require('./video-mini.cjs');
 const { createItemIconCache } = require('./item-icons.cjs');
+const market = require('./market.cjs');
+const wowIcons = require('./wow-icons.cjs');
 const { createIconStore, iconProtocolHandler } = require('./icon-store.cjs');
 const { createGameTextures } = require('./game-textures.cjs');
 const { createOpenMap } = require('./openmap.cjs');
 const { createImageStore } = require('./images.cjs');
 const { createMemoryStore } = require('./memory.cjs');
-const { createResumen } = require('./resumen.cjs');
 const { createLinkOpener, createDialogHost, cleanSites } = require('./external-links.cjs');
 const i18n = require('./i18n.cjs');
 const { tr } = i18n;
@@ -88,7 +89,7 @@ const GROQ_IDS = GROQ_MODELS.map((m) => m.id);
 const MIN_WIDTH = 400;
 const RIGHT_PANEL_WIDTH = 344;
 const PUSH_MIN_WIDTH = 860;
-const RIGHT_PANELS = ['huellas', 'quests', 'items', 'equipment', 'professions', 'resumen'];
+const RIGHT_PANELS = ['huellas', 'quests', 'items', 'equipment', 'professions'];
 const MIN_HEIGHT = 420;
 // Tamaño de la letra (Ctrl + y Ctrl −): el zoom de la ventana, como en un navegador. Crece todo en proporción
 // (letra, iconos y márgenes), así que la interfaz se ve como en una ventana más pequeña, que ya está pensada
@@ -136,7 +137,8 @@ const DEFAULT_SETTINGS = {
   // Tema de la interfaz: 'default' (el azul de antes), 'moderno' o 'clasico' (menús de WoW) o 'juego'. Solo cambia
   // el aspecto. Por defecto, Moderno.
   skin: 'moderno',
-  // Cómo se ve la mascota, aparte del tema: 'original', 'tema' (vestida con el tema), 'boton' (sin cara) u 'oculta' (sin mascota en el chat).
+  // Cómo se ve la mascota, aparte del tema: 'original', 'tema' (vestida con el tema), 'boton' (sin cara) u 'oculta' (sin mascota: ni en el chat
+  // ni el botón flotante).
   // Por defecto, solo el botón (con el estilo del tema).
   mascot: 'boton',
   // Estilo de la mascota vestida o del botón: 'auto' (el del tema) o uno de los temas, aunque la interfaz lleve otro.
@@ -342,6 +344,8 @@ function loadSettings() {
     if (!AUTH_MODES.includes(settings.authMode)) settings.authMode = 'chatgpt';
     if (!GROQ_IDS.includes(settings.groqModel)) settings.groqModel = GROQ_IDS[0];
     if (!ZOOM_STEPS.includes(settings.zoom)) settings.zoom = 1;
+    // Un panel que ya no existe (el Resumen se quitó): se abre el Diario.
+    if (settings.rightPanel && !RIGHT_PANELS.includes(settings.rightPanel)) settings.rightPanel = 'huellas';
     settings.trustedSites = cleanSites(settings.trustedSites);
     // Claves guardadas antes de que existiera apiKeyHost: se dan por buenas para la Base URL que ya tenían.
     if (settings.apiKey && !settings.apiKeyHost) settings.apiKeyHost = openai.baseUrlHost(settings.baseUrl);
@@ -689,75 +693,6 @@ function fitWindowToZoom() {
   settings.bounds = win.getBounds();
 }
 
-// ---------- Resumen del día (electron/resumen.cjs) ----------
-
-let resumen = null;
-
-/** Lo que ve el panel Resumen del personaje de ahora, a la interfaz. */
-function pushResumen() {
-  if (resumen && win && !win.isDestroyed()) win.webContents.send('resumen:changed', resumen.view(contextWatcher?.summary()));
-}
-
-// El razonamiento para el resumen: bajo si el modelo lo admite (es un párrafo; no hace falta pensar mucho).
-function summaryEffort(modelId) {
-  const support = effortSupport(modelId);
-  return support && !support.includes('low') ? '' : 'low';
-}
-
-/**
- * Una petición corta a la IA, sin streaming a la interfaz, sin búsqueda web y sin el contexto del juego del
- * chat (el resumen manda sus propios datos): con el proveedor que tenga el jugador. → { ok, text, error }
- */
-async function askOnce(instructions, input) {
-  const messages = [{ role: 'user', content: input }];
-  const quiet = { onDelta: () => {}, onStatus: () => {} };
-  try {
-    if (settings.authMode === 'groq') {
-      if (!lastGroqIds.length) {
-        const listed = await listModels();
-        if (!listed.ok) return { ok: false, error: listed.error };
-      }
-      const chat = [{ role: 'system', content: instructions }, ...messages];
-      let res = null;
-      for (const model of [...new Set([settings.groqModel, ...GROQ_IDS])]) {
-        res = await openai.streamChat(groqSettings(model), chat, quiet);
-        if (!openai.isBusy(res)) return res;
-      }
-      return res;
-    }
-    if (settings.authMode === 'apikey') {
-      const blocked = apiKeyBlocked();
-      if (blocked) return { ok: false, error: blocked };
-      const chat = [{ role: 'system', content: instructions }, ...messages];
-      let res = await openai.streamChat(settings, chat, { ...quiet, effort: summaryEffort(settings.model) });
-      if (openai.isEffortUnsupported(res) && !res.text) res = await openai.streamChat(settings, chat, quiet);
-      return res;
-    }
-    if (!settings.planModel) {
-      const listed = await listModels();
-      if (!listed.ok) return { ok: false, error: listed.error };
-    }
-    let opts = { ...quiet, effort: summaryEffort(settings.planModel) };
-    const ask = async (refresh = false) =>
-      openai.streamPlanResponse(
-        planSettings(await auth.getAccessToken(refresh ? { forceRefresh: true } : undefined)),
-        instructions,
-        messages,
-        opts,
-      );
-    let res = await ask();
-    if (!res.ok && !res.text && opts.effort && openai.isEffortUnsupported(res)) {
-      opts = { ...quiet };
-      res = await ask();
-    }
-    // Un 401 antes de empezar suele ser un token caducado: renueva una vez y reintenta.
-    if (!res.ok && res.status === 401 && !res.text) res = await ask(true);
-    return res;
-  } catch (err) {
-    return { ok: false, error: err.message };
-  }
-}
-
 // Panel derecho (misiones, objetos, equipo): se abre dentro de la ventana empujando el chat, sin
 // cambiar su tamaño. Solo si la ventana es tan estrecha que el chat no cabría al lado, se ensancha una
 // vez (hacia la izquierda si no cabe en la pantalla) y ya se queda así.
@@ -947,7 +882,7 @@ async function sendChat(sender, payload) {
   // Guarda u olvida lo que la IA haya marcado con [[memoria: …]] / [[olvidar: …]] y quita las etiquetas
   // (solo si la pregunta del jugador tenía algo que recordar: un "Hola" no).
   if (memory && res && typeof res.text === 'string' && res.text) {
-    const applied = memory.applyFromReply(res.text, question, memoryChar());
+    const applied = memory.applyFromReply(res.text, question, memoryChar(payload.charKey));
     res.text = applied.text;
     if (applied.saved.length || applied.forgotten.length) {
       res.memory = { saved: applied.saved, forgotten: applied.forgotten };
@@ -957,7 +892,8 @@ async function sendChat(sender, payload) {
   return res;
 }
 
-async function sendChatRaw(sender, { requestId, messages }) {
+// charKey: el personaje del chat (los chats van por personaje): la IA lee sus datos aunque se vea otro.
+async function sendChatRaw(sender, { requestId, messages, charKey = '' }) {
   const controller = new AbortController();
   activeRequests.set(requestId, controller);
   bubble?.setThinking(true);
@@ -979,7 +915,8 @@ async function sendChatRaw(sender, { requestId, messages }) {
     .slice(-3)
     .map((m) => m.content)
     .join('\n');
-  const gameContext = settings.useGameContext && contextWatcher ? contextWatcher.contextFor(lastQuestion) : '';
+  const gameContext =
+    settings.useGameContext && contextWatcher ? contextWatcher.contextFor(lastQuestion, String(charKey || '')) : '';
   const instructions = buildSystemPrompt(settings.profile, gameContext, memory ? memory.promptText() : '', {
     waypointAddons: wow.waypointAddons(settings.wowPath),
   });
@@ -1075,11 +1012,12 @@ function pushMemory() {
   if (win && !win.isDestroyed()) win.webContents.send('memory:changed', memory.list());
 }
 
-/** El personaje de la última sincronización («Arky Shadowheart»; '' sin datos del juego): va con cada recuerdo. */
-function memoryChar() {
-  const s = settings.useGameContext && contextWatcher ? contextWatcher.summary() : null;
-  const c = s && s.available ? s.character : null;
-  return c ? [c.name, c.surname].filter(Boolean).join(' ') : '';
+/**
+ * El personaje del chat (`key`) o, sin él, el que se ve en la cabecera («Arky Shadowheart»; '' sin datos del
+ * juego): va con cada recuerdo.
+ */
+function memoryChar(key = '') {
+  return settings.useGameContext && contextWatcher ? contextWatcher.nameOf(String(key || '')) : '';
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1261,6 +1199,13 @@ function registerIpc() {
     contextWatcher?.refresh();
     return contextState();
   });
+  // Cambiar de personaje en la cabecera ('' = volver al último con el que se jugó).
+  ipcMain.handle('context:select', (_e, key) => {
+    contextWatcher?.select(String(key || ''));
+    return contextState();
+  });
+  // De qué personaje es cada chat de antes de que los chats fueran por personaje (ver characters.cjs).
+  ipcMain.handle('chats:assign', (_e, items) => (contextWatcher ? contextWatcher.assignChats(items) : null));
   ipcMain.handle('addon:install', async () => {
     try {
       // Si es la primera vez, el juego no lo ve hasta que se vuelva a abrir (con /reload no basta).
@@ -1373,6 +1318,19 @@ function registerIpc() {
   });
   ipcMain.handle('overlay:sidebar', (_e, open) => setSidebar(Boolean(open)));
   ipcMain.handle('icons:items', (_e, ids) => (itemIcons && Array.isArray(ids) ? itemIcons.get(ids) : {}));
+  // Mercado: la subasta entera de Auctionator (ver market.cjs). Se busca y se pagina aquí.
+  const mk = () => (contextWatcher ? contextWatcher.market() : { m: null, db: null });
+  ipcMain.handle('market:overview', () => market.overview(mk().m));
+  ipcMain.handle('market:query', (_e, opts) => market.query(mk().m, opts && typeof opts === 'object' ? opts : {}));
+  ipcMain.handle('market:rows', (_e, keys) => market.rows(mk().m, keys));
+  ipcMain.handle('market:item', (_e, key) => {
+    const { m, db } = mk();
+    return market.item(m, db, wowIcons, String(key || ''));
+  });
+  ipcMain.handle('market:mine', (_e, opts) => {
+    const { m, db } = mk();
+    return m || db ? market.mine(m, db, wowIcons, opts && typeof opts === 'object' ? opts : {}) : null;
+  });
   ipcMain.handle('items:tooltip', (_e, id, lang) => (itemIcons ? itemIcons.tooltip(id, lang) : null));
   ipcMain.handle('overlay:rightPanel', (_e, panel) => setRightPanel(String(panel || '')));
   // Vídeos minimizados junto al compañero (ver video-mini.cjs).
@@ -1380,14 +1338,6 @@ function registerIpc() {
   ipcMain.handle('video:closeMini', () => videoMini?.close());
   ipcMain.handle('video:restoreMini', () => videoMini?.pull());
   ipcMain.handle('video:miniSlot', () => videoMini?.current() ?? null);
-
-  // Resumen del día: lo que hay del personaje de ahora, y escribir ya lo que falte de un día.
-  ipcMain.handle('resumen:get', () => (resumen ? resumen.view(contextWatcher?.summary()) : null));
-  ipcMain.handle('resumen:write', async (_e, date) => {
-    if (!resumen) return null;
-    await resumen.write(contextWatcher?.summary(), String(date || ''));
-    return resumen.view(contextWatcher?.summary());
-  });
 }
 
 // ---------- Arranque ----------
@@ -1431,20 +1381,9 @@ if (!app.requestSingleInstanceLock()) {
     images = createImageStore({ dir: path.join(app.getPath('userData'), 'images') });
     images.prune(30);
     itemIcons = createItemIconCache({ file: path.join(app.getPath('userData'), 'item-icons.json') });
-    // Resumen del día: con cada /reload la IA añade lo nuevo (solo si el jugador deja usar los datos del juego).
-    resumen = createResumen({
-      file: path.join(app.getPath('userData'), 'resumen.json'),
-      ask: askOnce,
-      getLang: () => i18n.getLang(),
-      canRun: () => settings.useGameContext !== false,
-      onChange: pushResumen,
-    });
     contextWatcher = wow.createContextWatcher({
       getWowPath: () => settings.wowPath,
-      onChange: (summary) => {
-        pushContext();
-        void resumen.update(summary);
-      },
+      onChange: pushContext,
     });
     registerIpc();
     createWindow();

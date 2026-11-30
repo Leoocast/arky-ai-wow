@@ -1,11 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from './Icon';
-import { useT, type TKey } from './i18n';
+import { useLang, useT, type TKey } from './i18n';
 import { canDeepZoom, DEEP_MAX_SCALE, drawGameLayers, FLAT_MAX_SCALE, prefetchGameLayers } from './mapLayers';
 import { BASE, clamp, onLoaded, tile, tileAnyLevel, worldUrl, zoneUrl } from './mapTiles';
+import { blowText, causeTitle } from './deaths';
+import { Player, ReplayBar, ReplayFeed } from './Replay';
+import { buildTimeline } from './replayTimeline';
 import { decodeKills, decodeTrail, trailBounds, type Kill, type TrailLine, type TrailMode } from './trail';
-import type { OpenMapInfo, PvpFight } from './types';
+import type { HuellasDay, HuellasGrave, OpenMapInfo, PvpFight } from './types';
 
 // El mapa del Diario: el mapa del mundo de OpenMap (si está instalado; la app lo lee de su carpeta AddOns,
 // electron/openmap.cjs) con las rayas de por donde fuiste ese día encima. Se arrastra para moverlo y se
@@ -66,10 +69,10 @@ interface Hover extends MapTip {
 interface Props {
   trail: string[] | undefined;
   date: string;
-  /** Los mobs que mataste (tal como los guarda el addon) y sus nombres, y dónde moriste. */
+  /** Los mobs que mataste (tal como los guarda el addon) y sus nombres, y dónde moriste (y quién te mató). */
   kills?: string;
   killNames?: string[];
-  deaths?: { t: number; x: number; y: number }[];
+  deaths?: HuellasGrave[];
   /** Las peleas contra jugadores (Spy). */
   pvp?: PvpFight[];
   /** Qué dicen los puntos de inicio y de fin. */
@@ -80,6 +83,10 @@ interface Props {
   note?: string;
   /** Es el mapa en grande: en vez de «expandir», «cerrar». */
   onClose?: () => void;
+  /** El día entero: en grande, para repasarlo como un vídeo (Replay.tsx). */
+  day?: HuellasDay;
+  /** El repaso (solo el mapa en grande): se dibuja lo que había pasado en su momento. */
+  player?: Player;
 }
 
 const clockOf = (secs: number) => `${String(Math.floor(secs / 3600) % 24).padStart(2, '0')}:${String(Math.floor((secs % 3600) / 60)).padStart(2, '0')}`;
@@ -116,6 +123,13 @@ const CLASS_KEY: Record<string, TKey> = {
   WARLOCK: 'classes.WARLOCK',
   DRUID: 'classes.DRUID',
 };
+
+/** Lo que dice el tooltip de una muerte: quién te mató (si se supo), con qué y a qué hora. */
+function graveTip(tr: ReturnType<typeof useT>, g: HuellasGrave, locale: string): MapTip {
+  const at = tr('huellas.map.at', { time: clockOf(g.t) });
+  if (!g.by) return { title: tr('huellas.map.died'), text: at };
+  return { title: causeTitle(tr, g.by), text: [blowText(tr, g.by, locale), at].filter(Boolean).join('\n') };
+}
 
 /** Lo que dice el tooltip de una o varias peleas en el mismo sitio. */
 function pvpTip(tr: ReturnType<typeof useT>, near: PvpFight[]): MapTip {
@@ -162,11 +176,149 @@ function segDist(ax: number, ay: number, bx: number, by: number, px: number, py:
   return Math.hypot(px - (ax + k * dx), py - (ay + k * dy));
 }
 
-export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, marks, title, note, onClose }: Props) {
+/**
+ * Repasando el día (Replay.tsx): la raya hasta ese momento como siempre y lo que falta, tenue; los mobs, las muertes y
+ * las peleas que ya pasaron (lo recién pasado, con un destello) y dónde estabas, hacia dónde ibas (de fantasma, pálido).
+ */
+function drawReplay(ctx: CanvasRenderingContext2D, rp: Player, ox: number, oy: number, s: number, w: number, h: number) {
+  const tl = rp.tl;
+  const here = tl.posAt(rp.p);
+  if (!here) return;
+  const X = (x: number) => ox + x * s;
+  const Y = (y: number) => oy + y * s;
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  // Las líneas, cada una con los puntos de un lado u otro del momento (la de ahora, partida por el personaje).
+  type Run = { line: number; mode: TrailMode; pts: { x: number; y: number }[] };
+  const past: Run[] = [];
+  const future: Run[] = [{ line: here.line, mode: here.mode, pts: [here] }];
+  for (let i = 0; i < tl.pts.length; i++) {
+    const pt = tl.pts[i];
+    const into = i <= here.i ? past : future;
+    let cur = into[into.length - 1];
+    if (!cur || cur.line !== pt.line) {
+      cur = { line: pt.line, mode: pt.mode, pts: [] };
+      into.push(cur);
+    }
+    cur.pts.push(pt);
+    if (i === here.i && here.f > 0) cur.pts.push(here);
+  }
+  const stroke = (list: Run[], faint: boolean) => {
+    for (const pass of [0, 1]) {
+      for (const l of list) {
+        if (l.pts.length < 2) continue;
+        ctx.beginPath();
+        ctx.moveTo(X(l.pts[0].x), Y(l.pts[0].y));
+        for (let i = 1; i < l.pts.length; i++) ctx.lineTo(X(l.pts[i].x), Y(l.pts[i].y));
+        ctx.setLineDash(LINE[l.mode].dash);
+        if (faint) {
+          ctx.strokeStyle = pass ? 'rgba(244, 239, 226, 0.55)' : 'rgba(28, 16, 6, 0.35)';
+          ctx.lineWidth = pass ? 1.5 : 3.5;
+        } else {
+          ctx.strokeStyle = pass ? LINE[l.mode].color : 'rgba(28, 16, 6, 0.85)';
+          ctx.lineWidth = pass ? 2.5 : 5.5;
+        }
+        ctx.stroke();
+      }
+    }
+  };
+  stroke(future, true);
+  stroke(past, false);
+  ctx.setLineDash([]);
+
+  // Lo que ya pasó; lo recién pasado (en segundos de repaso), con un destello.
+  const tNow = tl.clockOf(rp.p);
+  const age = (t: number) => (rp.p - tl.playedOf(t)) / rp.speed;
+  const ring = (x: number, y: number, r: number, color: string, width: number) => {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  };
+  for (const k of tl.kills) {
+    if (k.t > tNow) break;
+    const x = X(k.x);
+    const y = Y(k.y);
+    if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
+    const a = age(k.t);
+    if (a < 0.6) ring(x, y, 4 + (a / 0.6) * 14, `rgba(255, 93, 77, ${0.75 * (1 - a / 0.6)})`, 2);
+    ctx.beginPath();
+    ctx.arc(x, y, KILL.r + (a < 0.3 ? 2.5 * (1 - a / 0.3) : 0), 0, Math.PI * 2);
+    ctx.fillStyle = KILL.color;
+    ctx.strokeStyle = 'rgba(28, 16, 6, 0.9)';
+    ctx.lineWidth = 1.5;
+    ctx.fill();
+    ctx.stroke();
+  }
+  for (const g of tl.graves) {
+    if (g.t > tNow) break;
+    const a = age(g.t);
+    if (a < 1.4) ring(X(g.x), Y(g.y), 8 + (a / 1.4) * 40, `rgba(255, 74, 58, ${0.9 * (1 - a / 1.4)})`, 3);
+    skull(ctx, X(g.x), Y(g.y));
+  }
+  for (const f of tl.fights) if (f.t <= tNow) skull(ctx, X(f.x), Y(f.y), PVP_COLOR[f.result]);
+
+  // Dónde empezaste y dónde estás: un punto claro (pálido de fantasma) con un halo y una flecha hacia donde vas.
+  const first = tl.pts[0];
+  ctx.beginPath();
+  ctx.arc(X(first.x), Y(first.y), 4, 0, Math.PI * 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(28, 16, 6, 0.9)';
+  ctx.stroke();
+  const ghost = here.mode === 'f';
+  const color = ghost ? '#e4ebf7' : '#fff6d6';
+  const x = X(here.x);
+  const y = Y(here.y);
+  const pulse = (Math.sin(performance.now() / 260) + 1) / 2;
+  ctx.beginPath();
+  ctx.arc(x, y, 11 + (rp.playing ? pulse * 5 : 2), 0, Math.PI * 2);
+  ctx.fillStyle = ghost ? 'rgba(228, 235, 247, 0.18)' : 'rgba(255, 207, 74, 0.28)';
+  ctx.fill();
+  const ahead = tl.posAt(rp.p + 20);
+  if (ahead && Math.hypot(ahead.x - here.x, ahead.y - here.y) * s > 2) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(Math.atan2(ahead.y - here.y, ahead.x - here.x));
+    ctx.beginPath();
+    ctx.moveTo(15, 0);
+    ctx.lineTo(8.5, -5);
+    ctx.lineTo(8.5, 5);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.strokeStyle = 'rgba(28, 16, 6, 0.9)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.beginPath();
+  ctx.arc(x, y, 6.5, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.globalAlpha = ghost ? 0.85 : 1;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = 'rgba(28, 16, 6, 0.9)';
+  ctx.stroke();
+}
+
+export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, marks, title, note, onClose, day, player }: Props) {
   const t = useT();
+  const lang = useLang();
   const [info, setInfo] = useState<OpenMapInfo | null | undefined>(undefined);
   const [hover, setHover] = useState<Hover | null>(null);
   const [big, setBig] = useState(false);
+  // En grande, el repaso del día (si tiene raya): uno nuevo cada vez que se abre.
+  const bigPlayer = useMemo(() => {
+    const tl = big && day ? buildTimeline(day) : null;
+    return tl ? new Player(tl) : null;
+  }, [big, day]);
+  useEffect(() => () => bigPlayer?.dispose(), [bigPlayer]);
+  const animating = useRef(false); // la vista va de un sitio a otro sola (animateTo): la cámara del repaso espera
+  const followS = useRef(0); // lo cerca que se ve al seguir al personaje, si el jugador lo cambió con la rueda o los botones
   const tipRef = useRef<HTMLDivElement>(null);
   const legendRef = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
@@ -214,8 +366,9 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
   }, [trail]);
 
   // Lo que se dibuja y cómo, en refs: la vista cambia muchas veces por segundo y no pasa por React.
-  const state = useRef({ info, lines, bounds, marks, t, hoverLine: -1, killList, graves, fights, legend });
-  state.current = { info, lines, bounds, marks, t, hoverLine: hover?.line ?? -1, killList, graves, fights, legend };
+  const locale = lang === 'es' ? 'es-ES' : 'en-US';
+  const state = useRef({ info, lines, bounds, marks, t, locale, hoverLine: -1, killList, graves, fights, legend, player });
+  state.current = { info, lines, bounds, marks, t, locale, hoverLine: hover?.line ?? -1, killList, graves, fights, legend, player };
 
   const minScale = () => Math.min(size.current.w / WORLD_W, size.current.h / WORLD_H) * 0.9;
   const maxScale = () => (state.current.info && canDeepZoom(state.current.info) ? DEEP_MAX_SCALE : FLAT_MAX_SCALE);
@@ -307,6 +460,13 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
       setDeep(isDeep);
     }
 
+    // Repasando el día: solo lo que había pasado hasta ese momento.
+    const rp = state.current.player;
+    if (rp?.live) {
+      drawReplay(ctx, rp, ox, oy, s, w, h);
+      return;
+    }
+
     // Las rayas: primero un filo oscuro y encima el color de cada forma de ir.
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
@@ -362,13 +522,15 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
     }
   }
 
-  function animateTo(target: View) {
+  function animateTo(target: View, ms = 260) {
     cancelAnimationFrame(anim.current);
     const from = { ...view.current };
     const to = settle(target);
     const start = performance.now();
+    animating.current = true;
     const step = (now: number) => {
-      const k = Math.min(1, (now - start) / 260);
+      const k = Math.min(1, (now - start) / ms);
+      if (k >= 1) animating.current = false;
       const e = 1 - (1 - k) ** 3;
       // La escala, en logaritmo: así el acercamiento se ve parejo.
       view.current = {
@@ -391,6 +553,9 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
     const s = clamp(v.s * f, minScale(), maxScale());
     const next = settle({ cx: wx - (px - w / 2) / s, cy: wy - (py - h / 2) / s, s });
     touched.current = true;
+    // (siguiendo al personaje en el repaso, ese acercamiento es el que se queda)
+    const rp = state.current.player;
+    if (rp?.live && rp.follow) followS.current = s;
     if (smooth) animateTo(next);
     else {
       view.current = next;
@@ -407,7 +572,10 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
     const oy = h / 2 - cy * s;
     const first = ls[0];
     const last = ls[ls.length - 1];
-    if (last && mk?.end) {
+    // Repasando el día, solo lo que ya había pasado (y sin el punto de fin).
+    const rp = state.current.player;
+    const tNow = rp?.live ? rp.tl.clockOf(rp.p) : Infinity;
+    if (last && mk?.end && tNow === Infinity) {
       const n = last.pts.length;
       const x = ox + last.pts[n - 2] * s;
       const y = oy + last.pts[n - 1] * s;
@@ -418,13 +586,16 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
       const y = oy + first.pts[1] * s;
       if (Math.hypot(px - x, py - y) <= HIT_DOT) return { ...mk.start, x, y };
     }
-    const { graves: gs, killList: kl, fights: fs } = state.current;
+    const past = <P extends { t: number }>(list: P[]) => (tNow === Infinity ? list : list.filter((p) => p.t <= tNow));
+    const gs = past(state.current.graves);
+    const kl = past(state.current.killList);
+    const fs = past(state.current.fights);
     const fight = fs.filter((p) => Math.hypot(px - (ox + p.x * s), py - (oy + p.y * s)) <= HIT_DOT);
     if (fight.length) return { ...pvpTip(tr, fight), x: ox + fight[0].x * s, y: oy + fight[0].y * s };
     for (const g of gs) {
       const x = ox + g.x * s;
       const y = oy + g.y * s;
-      if (Math.hypot(px - x, py - y) <= HIT_DOT) return { title: tr('huellas.map.died'), text: tr('huellas.map.at', { time: clockOf(g.t) }), x, y };
+      if (Math.hypot(px - x, py - y) <= HIT_DOT) return { ...graveTip(tr, g, state.current.locale), x, y };
     }
     const near = kl.filter((k) => Math.hypot(px - (ox + k.x * s), py - (oy + k.y * s)) <= HIT_DOT - 2);
     if (near.length) return { ...killTip(tr, near), x: ox + near[0].x * s, y: oy + near[0].y * s };
@@ -519,6 +690,7 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
     const down = (e: PointerEvent) => {
       if (e.button !== 0) return;
       cancelAnimationFrame(anim.current);
+      animating.current = false;
       drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
       c.setPointerCapture(e.pointerId);
       c.classList.add('drag');
@@ -533,6 +705,9 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
         return;
       }
       if (e.pointerId !== drag.id) return;
+      // Mover el mapa a mano en el repaso deja de seguir al personaje (con «Seguir» vuelve).
+      const rp = state.current.player;
+      if (rp?.live && rp.follow && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 2) rp.setFollow(false);
       const v = view.current;
       view.current = settle({ cx: v.cx - (e.clientX - drag.x) / v.s, cy: v.cy - (e.clientY - drag.y) / v.s, s: v.s });
       drag.x = e.clientX;
@@ -570,6 +745,59 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [info]);
 
+  // El repaso: con cada momento se vuelve a dibujar y, si sigue al personaje, la cámara va detrás de él (suave). Al
+  // empezar o saltar, va hasta él más de cerca; al acabar, se vuelve a ver el día entero.
+  useEffect(() => {
+    if (!player || !info) return;
+    let frame = 0;
+    let last = 0;
+    let cue = player.cue;
+    let wasLive = player.live;
+    const followScale = () => {
+      const fit = fitView().s;
+      return followS.current || clamp(fit * 2.4, fit, 18);
+    };
+    const step = (now: number) => {
+      frame = 0;
+      let again = player.playing;
+      if (player.live && player.follow && !animating.current) {
+        const here = player.tl.posAt(player.p);
+        if (here) {
+          const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
+          const k = 1 - Math.exp(-dt * 3.2);
+          const v = view.current;
+          view.current = settle({ cx: v.cx + (here.x - v.cx) * k, cy: v.cy + (here.y - v.cy) * k, s: v.s });
+          if (Math.abs(here.x - view.current.cx) + Math.abs(here.y - view.current.cy) > 0.05) again = true;
+        }
+      }
+      last = again ? now : 0;
+      draw();
+      if (again) frame = requestAnimationFrame(step);
+    };
+    const onChange = () => {
+      if (player.cue !== cue) {
+        cue = player.cue;
+        const here = player.tl.posAt(player.p);
+        if (here && player.follow && player.live) {
+          touched.current = true;
+          animateTo({ cx: here.x, cy: here.y, s: Math.max(view.current.s, followScale()) }, 650);
+        }
+      }
+      if (wasLive && !player.live && player.p >= player.tl.total) {
+        touched.current = false;
+        animateTo(fitView(), 650);
+      }
+      wasLive = player.live;
+      if (!frame) frame = requestAnimationFrame(step);
+    };
+    const off = player.subscribe(onChange);
+    return () => {
+      off();
+      cancelAnimationFrame(frame);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [player, info]);
+
   // En grande: Esc lo cierra (y no oculta Arky AI).
   useEffect(() => {
     if (!onClose) return;
@@ -602,25 +830,8 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
       <canvas ref={canvas} />
       {!lines.length && !killList.length && !graves.length && !fights.length ? <div className="h-map-note">{note || t('huellas.map.noTrail')}</div> : null}
       {deep && info.game && !info.frame?.continents.length ? <div className="h-map-note low">{t('huellas.map.needReload')}</div> : null}
+      {/* Expandir (en grande, cerrar), acercar y alejar; en grande, abajo, ver todo el recorrido. */}
       <div className="h-map-tools">
-        <button type="button" className="ib" aria-label={t('huellas.map.zoomIn')} data-tip={t('huellas.map.zoomIn')} onClick={() => zoomAt(2, center().x, center().y, true)}>
-          <Icon name="plus" />
-        </button>
-        <button type="button" className="ib" aria-label={t('huellas.map.zoomOut')} data-tip={t('huellas.map.zoomOut')} onClick={() => zoomAt(0.5, center().x, center().y, true)}>
-          <Icon name="minus" />
-        </button>
-        <button
-          type="button"
-          className="ib"
-          aria-label={t('huellas.map.fit')}
-          data-tip={t('huellas.map.fit')}
-          onClick={() => {
-            touched.current = false;
-            animateTo(fitView());
-          }}
-        >
-          <Icon name="fit" />
-        </button>
         <button
           type="button"
           className="ib"
@@ -630,6 +841,27 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
         >
           <Icon name={onClose ? 'collapse' : 'expand'} />
         </button>
+        <button type="button" className="ib" aria-label={t('huellas.map.zoomIn')} data-tip={t('huellas.map.zoomIn')} onClick={() => zoomAt(2, center().x, center().y, true)}>
+          <Icon name="plus" />
+        </button>
+        <button type="button" className="ib" aria-label={t('huellas.map.zoomOut')} data-tip={t('huellas.map.zoomOut')} onClick={() => zoomAt(0.5, center().x, center().y, true)}>
+          <Icon name="minus" />
+        </button>
+        {onClose ? (
+          <button
+            type="button"
+            className="ib"
+            aria-label={t('huellas.map.fit')}
+            data-tip={t('huellas.map.fit')}
+            onClick={() => {
+              touched.current = false;
+              player?.setFollow(false);
+              animateTo(fitView());
+            }}
+          >
+            <Icon name="fit" />
+          </button>
+        ) : null}
       </div>
       {hover ? (
         <div ref={tipRef} className="h-map-tip" role="tooltip">
@@ -656,12 +888,31 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
       <span className="h-map-credit" data-tip={t('huellas.map.credit', { version: info.version })}>
         OpenMap
       </span>
+      {player ? <ReplayFeed player={player} /> : null}
       {big
         ? createPortal(
             <div className="h-map-big" onPointerDown={(e) => e.target === e.currentTarget && setBig(false)}>
               <div className="h-map-big-box" role="dialog" aria-label={title || t('huellas.where')}>
-                {title ? <div className="h-map-big-h">{title}</div> : null}
-                <TrailMap trail={trail} date={date} kills={kills} killNames={killNames} deaths={deaths} pvp={pvp} marks={marks} title={title} note={note} onClose={() => setBig(false)} />
+                <div className="h-map-big-h">
+                  <span>{title}</span>
+                  <button type="button" className="ib close-btn" aria-label={t('huellas.map.collapse')} data-tip={t('huellas.map.collapse')} onClick={() => setBig(false)}>
+                    <Icon name="x" />
+                  </button>
+                </div>
+                <TrailMap
+                  trail={trail}
+                  date={date}
+                  kills={kills}
+                  killNames={killNames}
+                  deaths={deaths}
+                  pvp={pvp}
+                  marks={marks}
+                  title={title}
+                  note={note}
+                  onClose={() => setBig(false)}
+                  player={bigPlayer ?? undefined}
+                />
+                {bigPlayer ? <ReplayBar player={bigPlayer} /> : null}
               </div>
             </div>,
             document.body,

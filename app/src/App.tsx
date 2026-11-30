@@ -26,10 +26,14 @@ import { LangContext, resolveLang, translate, useT, type T, type TKey } from './
 import {
   autoTitle,
   displayTitle,
+  hasUnsettled,
+  isChatOf,
   loadChats,
   newConversation,
   newId,
+  pickActive,
   saveChats,
+  settleChats,
   type ChatStore,
   type Conversation,
 } from './conversations';
@@ -220,7 +224,19 @@ export default function App() {
   const sendRef = useRef<HTMLButtonElement>(null);
   const stickToBottom = useRef(true);
 
-  const active = store.conversations.find((c) => c.id === store.activeId) ?? store.conversations[0];
+  // El personaje que se ve: cada uno tiene sus chats. '' sin datos del juego (entonces salen todos). Mientras WoW
+  // está a mitad de escribir el archivo (no se puede leer) se queda el de antes.
+  const lastCharKey = useRef('');
+  const charKey = !ctx?.useGameContext
+    ? ''
+    : ctx.summary.available
+      ? ctx.summary.charKey || ''
+      : ctx.summary.error
+        ? lastCharKey.current
+        : '';
+  lastCharKey.current = charKey;
+  const chats = useMemo(() => store.conversations.filter((c) => isChatOf(c, charKey)), [store.conversations, charKey]);
+  const active = store.conversations.find((c) => c.id === store.activeId) ?? chats[0] ?? store.conversations[0];
   const messages = active?.messages ?? [];
 
   const updateChat = useCallback((id: string, fn: (c: Conversation) => Conversation) => {
@@ -263,6 +279,32 @@ export default function App() {
     window.arky.getContext().then(setCtx);
     return window.arky.onContext(setCtx);
   }, []);
+
+  // Al cambiar de personaje se abre su último chat (o uno nuevo).
+  useEffect(() => {
+    if (charKey) setStore((s) => pickActive(s, charKey));
+  }, [charKey]);
+
+  // Chats sin personaje: los empezados sin datos del juego pasan al que se ve, y los de antes de que los chats
+  // fueran por personaje se reparten por cuándo se empezaron (los que no se sabe de quién son se borran).
+  const settling = useRef(false);
+  const settleFailed = useRef('');
+  useEffect(() => {
+    if (!charKey || settling.current || settleFailed.current === charKey || !hasUnsettled(store.conversations)) return;
+    // Con un proceso principal anterior (hasta reiniciar la app en desarrollo) no se puede preguntar.
+    if (typeof window.arky.assignChats !== 'function') return;
+    const old = store.conversations.filter((c) => c.char === undefined);
+    settling.current = true;
+    (old.length ? window.arky.assignChats(old.map((c) => ({ id: c.id, at: c.createdAt }))) : Promise.resolve({}))
+      .catch(() => null)
+      .then((owners) => {
+        if (!owners) settleFailed.current = charKey;
+        setStore((s) => pickActive({ ...s, conversations: settleChats(s.conversations, charKey, owners) }, charKey));
+      })
+      .finally(() => {
+        settling.current = false;
+      });
+  }, [charKey, store.conversations]);
 
   // Ya llegan datos del juego: WoW cargó el addon, así que no hace falta volver a abrirlo.
   const gameAvailable = Boolean(ctx?.summary.available);
@@ -365,14 +407,15 @@ export default function App() {
 
   /** Pide la respuesta de Arky AI para `history` y la va escribiendo en el mensaje `assistant`. */
   const runChat = useCallback(
-    async (chatId: string, history: ChatMessage[], assistant: ChatMessage) => {
+    async (chatId: string, history: ChatMessage[], assistant: ChatMessage, char = '') => {
       const apiHistory: ApiMessage[] = history
         .filter((m) => !m.error && !m.pending && m.content.trim())
         .slice(-MAX_CONTEXT)
         .map(toApiMessage);
       setStreaming({ messageId: assistant.id, chatId });
 
-      const res = await window.arky.sendChat(assistant.id, apiHistory);
+      // Con los datos del personaje del chat (aunque mientras tanto se cambie a otro en la cabecera).
+      const res = await window.arky.sendChat(assistant.id, apiHistory, char);
 
       updateChat(chatId, (c) => ({
         ...c,
@@ -424,9 +467,9 @@ export default function App() {
       }));
       setInput('');
       setAttachments([]);
-      await runChat(chatId, [...active.messages, user], assistant);
+      await runChat(chatId, [...active.messages, user], assistant, active.char || charKey);
     },
-    [active, attachments, streaming, updateChat, runChat, t],
+    [active, attachments, streaming, updateChat, runChat, t, charKey],
   );
 
   /** Vuelve a pedir la última respuesta de Arky AI. */
@@ -438,7 +481,7 @@ export default function App() {
     const assistant: ChatMessage = { id: newId(), role: 'assistant', content: '', pending: true };
     stickToBottom.current = true;
     updateChat(active.id, (c) => ({ ...c, messages: [...history, assistant], updatedAt: Date.now() }));
-    runChat(active.id, history, assistant);
+    runChat(active.id, history, assistant, active.char || charKey);
   };
 
   const copyReply = async (text: string) => {
@@ -477,7 +520,7 @@ export default function App() {
       inputRef.current?.focus();
       return;
     }
-    const c = newConversation();
+    const c = newConversation(charKey);
     setStore((s) => ({ conversations: [c, ...s.conversations], activeId: c.id }));
   };
 
@@ -529,23 +572,20 @@ export default function App() {
           onClick: () =>
             setStore((s) => {
               if (s.conversations.some((c) => c.id === removed.id)) return s;
-              // Si al borrarlo quedó un chat nuevo vacío en su lugar, se quita.
-              const rest = s.conversations.filter((c) => c.messages.length > 0 || c.title || c.id === s.activeId);
-              const others = rest.length === 1 && !rest[0].messages.length && !rest[0].title ? [] : rest;
-              return { conversations: [removed, ...others], activeId: wasActive ? removed.id : s.activeId };
+              // Si al borrarlo quedó un chat nuevo vacío en su lugar (del mismo personaje), se quita.
+              const now = s.conversations.find((c) => c.id === s.activeId);
+              const filler =
+                wasActive && now && !now.messages.length && !now.title && now.char === removed.char ? now : null;
+              return {
+                conversations: [removed, ...s.conversations.filter((c) => c !== filler)],
+                activeId: filler ? removed.id : s.activeId,
+              };
             }),
         },
       });
     }
-    setStore((s) => {
-      const rest = s.conversations.filter((c) => c.id !== id);
-      if (!rest.length) {
-        const c = newConversation();
-        return { conversations: [c], activeId: c.id };
-      }
-      const activeId = s.activeId === id ? [...rest].sort((a, b) => b.updatedAt - a.updatedAt)[0].id : s.activeId;
-      return { conversations: rest, activeId };
-    });
+    // Si era el abierto, se abre el último del mismo personaje (o uno nuevo).
+    setStore((s) => pickActive({ ...s, conversations: s.conversations.filter((c) => c.id !== id) }, charKey));
   };
 
   const setEffort = async (effort: Effort) => {
@@ -806,6 +846,7 @@ export default function App() {
               ctx={ctx}
               onOpenSettings={() => openSettings('juego')}
               onRefresh={async () => setCtx(await window.arky.refreshContext())}
+              onSelectCharacter={async (key) => setCtx(await window.arky.selectCharacter(key))}
             />
 
             {addonMissing ? (
@@ -1082,7 +1123,7 @@ export default function App() {
 
         <ChatList
           open={drawerOpen}
-          conversations={store.conversations}
+          conversations={chats}
           activeId={store.activeId}
           busyId={streaming?.chatId ?? null}
           onClose={() => setDrawerOpen(false)}
@@ -1109,7 +1150,6 @@ export default function App() {
                   setSettings(s);
                   checkConnection(s);
                 }}
-                onDone={() => setView('chat')}
                 onClose={settings.ready || !settings.onboarded ? () => setView('chat') : undefined}
                 onWelcome={async () => {
                   const { settings: next } = await window.arky.saveSettings({ onboarded: false });

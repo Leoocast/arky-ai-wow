@@ -1,26 +1,44 @@
-import { useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import Icon from './Icon';
 import { Ico } from './WowIcon';
 import { CLASS_FILE_COLORS } from './wow';
 import { formatClock, timeAgo, useLang, useT, type TKey } from './i18n';
 import { toast } from './toast';
 import { replayClass } from './motion';
+import CharacterMenu from './CharacterMenu';
 import type { ContextState } from './types';
 
 interface Props {
   ctx: ContextState | null;
   onOpenSettings(): void;
   onRefresh(): Promise<void>;
+  /** Ver otro personaje (con sus chats). */
+  onSelectCharacter(key: string): Promise<void>;
 }
 
 const INSTANCES = ['party', 'raid', 'pvp', 'arena', 'scenario'];
 
-export default function CharacterHeader({ ctx, onOpenSettings, onRefresh }: Props) {
+export default function CharacterHeader({ ctx, onOpenSettings, onRefresh, onSelectCharacter }: Props) {
   const t = useT();
   const lang = useLang();
   const [loading, setLoading] = useState(false);
   const game = ctx?.useGameContext && ctx.summary.available ? ctx.summary : null;
   const gc = game?.character;
+  // El desplegable del retrato: tus personajes.
+  const portraitRef = useRef<HTMLButtonElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  const characters = game?.characters ?? [];
+  // Elegido en el desplegable sin ser con el que se juega: sus datos son de la última vez.
+  const away = game?.latest === false;
+  const lastChar = away ? characters.find((c) => c.last) : null;
+  const lastName = lastChar ? [lastChar.name, lastChar.surname].filter(Boolean).join(' ') : '';
+  const when = (ms?: number) =>
+    ms ? new Date(ms).toLocaleString(lang, { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '';
+  // El retrato nuevo, recortado del juego (addon 1.0.6); si no carga, el icono de siempre.
+  const [artFailed, setArtFailed] = useState<string | null>(null);
+  const art = gc?.portraitArt && artFailed !== gc.portraitArt ? gc.portraitArt : null;
 
   // El personaje sale solo del addon (ya en el idioma del cliente de WoW). Sin addon no hay cabecera:
   // el aviso de instalarlo va en el chat.
@@ -63,18 +81,25 @@ export default function CharacterHeader({ ctx, onOpenSettings, onRefresh }: Prop
   return (
     <section className={`char ${loading ? 'loading' : ''}`} aria-label={t('header.character')}>
       <button
+        ref={portraitRef}
         type="button"
         className="portrait"
         style={{ '--cls': classColor } as React.CSSProperties}
-        onClick={onOpenSettings}
-        data-tip={gc ? `${avatarTip}\n${t('header.fromGame')}` : avatarTip}
+        onClick={() => (characters.length ? setMenuOpen((o) => !o) : onOpenSettings())}
+        aria-haspopup={characters.length ? 'menu' : undefined}
+        aria-expanded={characters.length ? menuOpen : undefined}
+        data-tip={menuOpen ? undefined : gc ? `${avatarTip}\n${t('header.switchCharacter')}` : avatarTip}
       >
-        {gc?.portrait || classIcon ? (
+        {art ? (
+          <span className="ico portrait-art" aria-hidden style={{ '--ico': '46px' } as React.CSSProperties}>
+            <img src={`arkymap://t/${art}`} alt="" draggable={false} onError={() => setArtFailed(art)} />
+          </span>
+        ) : gc?.portrait || classIcon ? (
           <Ico name={gc?.portrait || classIcon} px={46} />
         ) : (
           <span className="portrait-letter">{(className || '?').slice(0, 1)}</span>
         )}
-        {gc?.portrait && classIcon ? (
+        {(art || gc?.portrait) && classIcon ? (
           <span className="cls-badge" data-tip={className}>
             <Ico name={classIcon} px={20} />
           </span>
@@ -85,7 +110,21 @@ export default function CharacterHeader({ ctx, onOpenSettings, onRefresh }: Prop
 
       <div className="char-info">
         <div className="line1">
-          <span className="pname">{name || t('header.yourCharacter')}</span>
+          {characters.length ? (
+            <button
+              type="button"
+              className="pname-btn"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              data-tip={menuOpen ? undefined : t('header.switchCharacter')}
+              onClick={() => setMenuOpen((o) => !o)}
+            >
+              <span className="pname">{name || t('header.yourCharacter')}</span>
+              <Icon name="chev" />
+            </button>
+          ) : (
+            <span className="pname">{name || t('header.yourCharacter')}</span>
+          )}
           {level ? (
             <span className="lvl" data-tip={t('header.level')}>
               {t('header.levelShort', { level })}
@@ -105,6 +144,14 @@ export default function CharacterHeader({ ctx, onOpenSettings, onRefresh }: Prop
 
         {zone || gc ? (
           <div className="badges">
+            {away ? (
+              <span
+                className="b away"
+                data-tip={t('header.awayTip', { name: lastName || t('header.anotherCharacter'), when: when(game?.updatedAt) })}
+              >
+                {t('header.away')}
+              </span>
+            ) : null}
             {continent ? (
               <span className="b zone" data-tip={t('header.continent')}>
                 <Icon name="pin" />
@@ -178,12 +225,29 @@ export default function CharacterHeader({ ctx, onOpenSettings, onRefresh }: Prop
           type="button"
           className="refresh"
           onClick={refresh}
-          data-tip={`${t('header.refresh')}\n${t('header.syncTip', { time: formatClock(lang, game.updatedAt) })}`}
+          data-tip={`${t('header.refresh')}\n${
+            away ? t('header.awaySyncTip', { when: when(game.updatedAt) }) : t('header.syncTip', { time: formatClock(lang, game.updatedAt) })
+          }`}
         >
           <Icon name="refresh" />
           <span className="ago">{timeAgo(t, game.updatedAt)}</span>
         </button>
       ) : null}
+
+      {menuOpen && portraitRef.current && characters.length
+        ? createPortal(
+            <CharacterMenu
+              anchor={portraitRef.current}
+              characters={characters}
+              current={game?.charKey || ''}
+              onSelect={(key) => {
+                onSelectCharacter(key);
+              }}
+              onClose={closeMenu}
+            />,
+            document.body,
+          )
+        : null}
     </section>
   );
 }

@@ -6,6 +6,11 @@ const { parseSavedVariables } = require('./lua-sv.cjs');
 const icons = require('./wow-icons.cjs');
 const { tr } = require('./i18n.cjs');
 const auctionData = require('./auction.cjs');
+const marketData = require('./market.cjs');
+const characters = require('./characters.cjs');
+
+// El mercado se lee del archivo de Auctionator solo cuando cambia (ver market.cjs).
+const readMarket = marketData.createMarketReader();
 
 const { money } = auctionData;
 
@@ -145,11 +150,20 @@ function findSavedVariables(wowPath) {
   return files.sort((a, b) => b.mtimeMs - a.mtimeMs);
 }
 
-function readContext(file) {
+/**
+ * Los datos de un personaje del archivo: `wanted` (su clave en ArkyDB.chars) o, si no se pide ninguno o ya no
+ * está, el último con el que se jugó (el del último /reload).
+ */
+function readContext(file, wanted = '') {
   const vars = parseSavedVariables(fs.readFileSync(file, 'utf8'));
-  const db = vars.ArkyDB;
-  if (!db || typeof db !== 'object' || !db.chars) return null;
-  const key = db.last && db.chars[db.last] ? db.last : Object.keys(db.chars)[0];
+  return contextOf(vars.ArkyDB, file, wanted);
+}
+
+/** Como readContext, con los datos ya leídos (al cambiar de personaje no se vuelve a leer el archivo). */
+function contextOf(db, file, wanted = '') {
+  if (!db || typeof db !== 'object' || !db.chars || typeof db.chars !== 'object') return null;
+  const last = characters.lastKeyOf(db);
+  const key = wanted && db.chars[wanted] && typeof db.chars[wanted] === 'object' ? wanted : last;
   const snap = key ? db.chars[key] : null;
   if (!snap) return null;
   // Precios de la subasta (addon 1.0.2, con Auctionator): van por reino, no por personaje.
@@ -157,7 +171,19 @@ function readContext(file) {
   // Si el addon ve Auctionator pero aún no ha guardado sus precios (se guardan al cerrar sesión o con
   // /reload), se trata como Auctionator sin precios.
   const saved = realm && db.auction && typeof db.auction === 'object' ? db.auction[realm] : null;
-  const auction = realm ? auctionData.normalizeAuction(saved && typeof saved === 'object' ? saved : { items: [] }, realm) : null;
+  // Mercado (addon 1.0.6): los precios, enteros y con su historial, del archivo de Auctionator. Si no se puede
+  // leer, la lista que guardaba el addon hasta la 1.0.5.
+  let market = null;
+  try {
+    market = realm ? readMarket(file, db, realm) : null;
+  } catch {
+    market = null;
+  }
+  const auction = realm
+    ? market
+      ? marketData.toAuction(market, saved)
+      : auctionData.normalizeAuction(saved && typeof saved === 'object' ? saved : { items: [] }, realm)
+    : null;
   // Huellas (addon 1.0.4): lo que hace cada día, por personaje.
   const huellas = db.huellas && typeof db.huellas === 'object' ? db.huellas[key] || null : null;
   // Dónde caen continentes y capitales en el mapa del mundo (addon 1.0.4): igual para todos los personajes.
@@ -168,7 +194,7 @@ function readContext(file) {
   const name = typeof c.name === 'string' ? c.name : '';
   const who = name && typeof c.surname === 'string' && c.surname ? `${name}-${c.surname}` : name;
   const spy = readSpyEncounters(spyFileFor(file, who));
-  return { key, snap, auction, huellas, mapa, spy };
+  return { key, last, snap, auction, huellas, mapa, spy, db, market };
 }
 
 /**
@@ -413,6 +439,29 @@ const TRAIL_LINE = /^[svf](?:[A-Za-z0-9+/]{6})+$/;
 // Los mobs matados: 11 caracteres de base 64 cada uno (sitio, segundo y nombre).
 const KILLS = /^(?:[A-Za-z0-9+/]{11})*$/;
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+// Lo que mata sin que sea nadie (el resumen de muerte del juego lo llama así).
+const DEATH_ENVS = new Set(['FALLING', 'DROWNING', 'FATIGUE', 'FIRE', 'LAVA', 'SLIME']);
+
+/**
+ * Quién o qué te mató (addon 1.0.6, el verdugo de cada lápida): { name, spell, amount, env } o null si no se
+ * supo. name: el mob o jugador ('' si fue el entorno); spell: el ataque ('' cuerpo a cuerpo); env: DEATH_ENVS o ''.
+ */
+function deathCause(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const name = typeof v.quien === 'string' ? v.quien : '';
+  const env = typeof v.entorno === 'string' && DEATH_ENVS.has(v.entorno) ? v.entorno : '';
+  if (!name && !env) return null;
+  return { name, spell: typeof v.golpe === 'string' ? v.golpe : '', amount: Math.max(0, Math.round(finite(v.dano))), env };
+}
+
+const ENV_TEXT = { FALLING: 'la caída', FATIGUE: 'la fatiga', FIRE: 'el fuego', LAVA: 'la lava', SLIME: 'el limo' };
+/** Cómo murió, para la IA: «lo mató X con Y» o qué del entorno. */
+const causeText = (c) =>
+  c.name
+    ? `lo mató ${c.name}${c.spell ? ` con ${c.spell}` : ''}${c.amount ? `, ${c.amount} de daño` : ''}`
+    : c.env === 'DROWNING'
+      ? 'se ahogó'
+      : `lo mató ${ENV_TEXT[c.env]}`;
 
 /** Cuántos de cada mob (los que tienen nombre), de más a menos: [[nombre, cuántos], ...]. */
 function killCounts(kills, names) {
@@ -455,6 +504,21 @@ function summarizeHuellas(book) {
         });
         seen.add(place);
       }
+      // Las muertes (addon 1.0.4), con quién te mató (1.0.6): las que tienen sitio van al mapa; las de una
+      // mazmorra (sin sitio, 0 y 0) solo dicen quién. Cada una se apunta también en el sitio de la ruta donde fue.
+      const graves = asList(d.lapidas)
+        .map(asList)
+        .map(([t, x, y, by]) => {
+          const g = { t: finite(t), x: finite(x), y: finite(y) };
+          const cause = deathCause(by);
+          return cause ? { ...g, by: cause } : g;
+        });
+      for (const g of graves) {
+        if (!g.by) continue;
+        let stop = null;
+        for (const r of route) if (r.t <= g.t) stop = r;
+        if (stop) (stop.causes ??= []).push(g.by);
+      }
       const gold = asList(d.oro);
       const lv = asList(d.nv);
       const mz = d.mz && typeof d.mz === 'object' && !Array.isArray(d.mz) ? d.mz : {};
@@ -493,11 +557,10 @@ function summarizeHuellas(book) {
         slept: typeof d.durmio === 'string' && d.durmio ? d.durmio : null,
         // La traza (addon 1.0.4): las líneas tal cual, para dibujarlas en el mapa (src/trail.ts las lee).
         trail: asList(d.traza).filter((s) => typeof s === 'string' && TRAIL_LINE.test(s)),
+        // La hora del recorrido (addon 1.0.6): sus marcas tal cual, 11 caracteres cada una (src/replay.ts las lee).
+        trailTimes: typeof d.trazaT === 'string' && KILLS.test(d.trazaT) ? d.trazaT : '',
         // Dónde moriste y qué mataste (addon 1.0.4): las muertes con su sitio, y los mobs tal cual (src/trail.ts).
-        deathsAt: asList(d.lapidas)
-          .map(asList)
-          .map(([t, x, y]) => ({ t: finite(t), x: finite(x), y: finite(y) }))
-          .filter((g) => g.x > 0 && g.y > 0),
+        deathsAt: graves.filter((g) => g.x > 0 && g.y > 0),
         kills: typeof d.presas === 'string' && KILLS.test(d.presas) ? d.presas : '',
         killNames: asList(d.presasN).map((n) => (typeof n === 'string' ? n : '')),
       };
@@ -555,7 +618,7 @@ function huellasText(h, question = '', now = new Date()) {
     parts.push(`recorrió ${km(d.total)}${modes.length ? ` (${modes.join(', ')})` : ''}`);
     if (d.route.length) {
       const stops = d.route.slice(0, 30).map((r) => {
-        const marks = [r.first ? 'primera vez' : '', r.via === 'v' ? 'llegó volando' : '', r.via === 'm' ? 'mazmorra' : '', r.died ? 'murió aquí' : ''].filter(Boolean);
+        const marks = [r.first ? 'primera vez' : '', r.via === 'v' ? 'llegó volando' : '', r.via === 'm' ? 'mazmorra' : '', r.died ? `murió aquí${r.causes ? ` (${r.causes.map(causeText).join('; ')})` : ''}` : ''].filter(Boolean);
         return `${clock(r.t)} ${r.place}${r.zone && r.zone !== r.place ? ` (${r.zone})` : ''}${marks.length ? ` [${marks.join(', ')}]` : ''}`;
       });
       parts.push(`sitios: ${stops.join('; ')}${d.route.length > 30 ? '; …' : ''}`);
@@ -611,13 +674,18 @@ function summarize(ctx, file, mtimeMs) {
   const c = snap.character || {};
   const loc = snap.location || {};
   const quests = asList(snap.quests && snap.quests.list);
+  // ¿Es el último personaje con el que se jugó? Si no (elegido en la cabecera), sus datos son de cuando se guardaron.
+  const latest = !ctx.last || ctx.key === ctx.last;
   return {
     available: true,
     file,
-    updatedAt: Math.round(mtimeMs),
+    updatedAt: latest || !Number(snap.updated) ? Math.round(mtimeMs) : Number(snap.updated) * 1000,
     addonVersion: snap.addonVersion || '',
     locale: snap.locale || '',
     charKey: ctx.key || '',
+    latest,
+    // Todos los personajes del archivo, para cambiar de uno a otro en la cabecera.
+    characters: characters.characterList(ctx.db),
     character: {
       name: c.name || '',
       surname: c.surname || '',
@@ -636,6 +704,8 @@ function summarize(ctx, file, mtimeMs) {
       instance: loc.instance || '',
       classIcon: icons.classIcon(c.classFile),
       portrait: icons.racePortrait(c.raceFile, c.sex),
+      // El retrato nuevo (addon 1.0.6), recortado de los archivos del juego: ruta para arkymap://t/…, o null.
+      portraitArt: marketData.portraitArt(c.portrait),
       // Experiencia (xpMax 0 = nivel máximo o sin dato).
       xp: Number(c.xp) || 0,
       xpMax: Number(c.xpMax) || 0,
@@ -713,6 +783,14 @@ function summarize(ctx, file, mtimeMs) {
     questieDB: Boolean(snap.quests && snap.quests.questieDB),
     // Precios de la subasta (Auctionator): cuántos hay y de cuándo es el último escaneo.
     auction: auction ? { addon: auction.addon, realm: auction.realm, count: auction.items.length, newestAt: auction.newestAt } : null,
+    // Mercado (addon 1.0.6): cuántos precios hay en el archivo de Auctionator y de cuándo es el último escaneo.
+    market: ctx.market
+      ? {
+          total: ctx.market.items.length,
+          lastAt: ctx.market.lastDay != null ? (ctx.market.day0 + ctx.market.lastDay * 86400) * 1000 : null,
+          scanAt: ctx.market.scanAt,
+        }
+      : null,
     huellas: withPvp(summarizeHuellas(ctx.huellas), ctx.spy, parseMapFrame(ctx.mapa)),
     mapFrame: parseMapFrame(ctx.mapa),
     errors: asList(snap.errors),
@@ -780,17 +858,34 @@ function isUnloadedSnapshot(snap) {
   return Boolean(snap && snap.bags && Number(snap.bags.slots) === 0);
 }
 
-function buildContextText(snapshot, question = '', { updatedAt, auction = null, huellas = null } = {}) {
+/** «hace 12 min», «hace 3 h», «hace 2 días» (para la IA). */
+function agoText(ms) {
+  const min = Math.max(0, Math.round((Date.now() - ms) / 60000));
+  if (min < 120) return `hace ${min} min`;
+  const h = Math.round(min / 60);
+  return h < 48 ? `hace ${h} h` : `hace ${Math.round(h / 24)} días`;
+}
+
+/**
+ * away: el personaje no es el último con el que se jugó (el jugador lo eligió en la cabecera para mirarlo):
+ * { last: nombre del último con el que se jugó }.
+ */
+function buildContextText(snapshot, question = '', { updatedAt, auction = null, huellas = null, away = null } = {}) {
   const snap = snapshot || {};
   const c = snap.character || {};
   const loc = snap.location || {};
   const out = [];
   const unloaded = isUnloadedSnapshot(snap);
 
-  const minutes = updatedAt ? Math.max(0, Math.round((Date.now() - updatedAt) / 60000)) : null;
-  out.push(
-    `Datos del juego leídos por el addon Arky AI${minutes !== null ? ` (última sincronización hace ${minutes} min; pueden haber cambiado desde entonces)` : ''}.`,
-  );
+  if (away) {
+    out.push(
+      `Datos del juego leídos por el addon Arky AI. Ojo: el jugador ha elegido en la app este personaje, pero no es con el que está jugando ahora${away.last ? ` (el último con el que jugó es ${away.last})` : ''}. Estos datos son de la última vez que jugó con él${updatedAt ? ` (${agoText(updatedAt)})` : ''}: háblale de él tal como lo dejó, sin dar por hecho que está conectado ni dónde está ahora.`,
+    );
+  } else {
+    out.push(
+      `Datos del juego leídos por el addon Arky AI${updatedAt ? ` (última sincronización ${agoText(updatedAt)}; pueden haber cambiado desde entonces)` : ''}.`,
+    );
+  }
 
   const who = [c.name, c.surname, c.realm ? `de ${c.realm}` : ''].filter(Boolean).join(' ');
   const identity = [c.race, c.class].filter(Boolean).join(' ');
@@ -948,6 +1043,10 @@ function buildContextText(snapshot, question = '', { updatedAt, auction = null, 
 function createContextWatcher({ getWowPath, onChange, intervalMs = 2500 }) {
   let current = { file: '', mtimeMs: 0, ctx: null, summary: { available: false } };
   let timer = null;
+  // El personaje elegido en la cabecera ('' = el último con el que se jugó). Si en el juego se entra con otro
+  // (cambia el del último /reload), se vuelve a seguir al juego.
+  let picked = '';
+  let gameLast = '';
 
   function check(force = false) {
     const wowPath = getWowPath();
@@ -962,7 +1061,13 @@ function createContextWatcher({ getWowPath, onChange, intervalMs = 2500 }) {
     }
     if (!force && latest.file === current.file && latest.mtimeMs === current.mtimeMs) return;
     try {
-      const ctx = readContext(latest.file);
+      let ctx = readContext(latest.file, picked);
+      if (ctx && picked && gameLast && ctx.last !== gameLast) {
+        picked = '';
+        ctx = contextOf(ctx.db, latest.file);
+      }
+      if (ctx) gameLast = ctx.last;
+      if (ctx && ctx.key === ctx.last) picked = '';
       current = { file: latest.file, mtimeMs: latest.mtimeMs, ctx, summary: summarize(ctx, latest.file, latest.mtimeMs) };
     } catch (err) {
       // WoW puede estar a mitad de escribir: se reintenta en la siguiente vuelta.
@@ -981,14 +1086,37 @@ function createContextWatcher({ getWowPath, onChange, intervalMs = 2500 }) {
     },
     refresh: () => check(true),
     summary: () => current.summary,
-    contextFor: (question) =>
-      current.ctx
-        ? buildContextText(current.ctx.snap, question, {
-            updatedAt: current.mtimeMs,
-            auction: current.ctx.auction,
-            huellas: current.summary.huellas || null,
-          })
-        : '',
+    /** El mercado (market.cjs) y los datos del addon, para las consultas del Mercado. */
+    market: () => (current.ctx ? { m: current.ctx.market, db: current.ctx.db } : { m: null, db: null }),
+    /** Cambia al personaje `key` (de ArkyDB.chars; '' o el último con el que se jugó = seguir al juego). */
+    select(key) {
+      const base = current.ctx;
+      if (!base) return current.summary;
+      const wanted = typeof key === 'string' && base.db.chars[key] && typeof base.db.chars[key] === 'object' ? key : '';
+      picked = wanted === base.last ? '' : wanted;
+      const ctx = contextOf(base.db, current.file, picked);
+      if (ctx) current = { ...current, ctx, summary: summarize(ctx, current.file, current.mtimeMs) };
+      onChange(current.summary);
+      return current.summary;
+    },
+    /** «Arky Shadowheart» del personaje `key` (o del que se ve), '' sin datos. */
+    nameOf: (key = '') => (current.ctx ? characters.charName(current.ctx.db, key || current.ctx.key) : ''),
+    /** De qué personaje es cada chat antiguo (ver characters.cjs), o null sin datos del juego. */
+    assignChats: (items) => (current.ctx ? characters.assignChats(current.ctx.db, current.file, items) : null),
+    /** El texto para la IA del personaje `key` (el del chat) o, sin él, del que se ve en la cabecera. */
+    contextFor(question, key = '') {
+      const base = current.ctx;
+      if (!base) return '';
+      const other = key && key !== base.key && base.db.chars[key] ? contextOf(base.db, current.file, key) : null;
+      const ctx = other || base;
+      const summary = other ? summarize(other, current.file, current.mtimeMs) : current.summary;
+      return buildContextText(ctx.snap, question, {
+        updatedAt: summary.updatedAt || current.mtimeMs,
+        auction: ctx.auction,
+        huellas: summary.huellas || null,
+        away: summary.latest === false ? { last: characters.charName(base.db, base.last) } : null,
+      });
+    },
   };
 }
 

@@ -4,7 +4,7 @@
 --
 -- El addon solo LEE información del juego: no automatiza nada ni envía nada a internet.
 
-local VERSION = "1.0.5"
+local VERSION = "1.0.6"
 local SCHEMA = 1
 local DEBOUNCE_SECONDS = 3
 
@@ -90,6 +90,58 @@ end
 -- esta versión del juego, esa sección se omite y el resto sigue funcionando.
 -- ---------------------------------------------------------------------------
 
+-- Retrato de la raza con los modelos nuevos (addon 1.0.6): el icono redondo de la pantalla de creación de
+-- personaje. Es un trozo de una textura del juego (un «atlas»); la app lo recorta de los archivos del juego con
+-- estos datos. { atlas, file (número de archivo), l, r, t, b (coordenadas de 0 a 1), w, h }; nil si no está.
+local function racePortraitAtlas(raceFile, sex)
+  if not (C_Texture and C_Texture.GetAtlasInfo and type(raceFile) == "string") then return nil end
+  local race = raceFile:lower()
+  local gender = sex == 3 and "female" or "male"
+  local names = { "raceicon128-" .. race .. "-" .. gender, "raceicon-" .. race .. "-" .. gender }
+  if race == "scourge" then
+    names[#names + 1] = "raceicon128-undead-" .. gender
+    names[#names + 1] = "raceicon-undead-" .. gender
+  end
+  for _, atlas in ipairs(names) do
+    local ok, info = pcall(C_Texture.GetAtlasInfo, atlas)
+    if ok and type(info) == "table" and info.file then
+      return {
+        atlas = atlas,
+        file = info.file,
+        l = info.leftTexCoord, r = info.rightTexCoord, t = info.topTexCoord, b = info.bottomTexCoord,
+        w = info.width, h = info.height,
+      }
+    end
+  end
+end
+
+-- Qué armaduras y armas sabe usar el personaje (addon 1.0.6), para que el Mercado diga quién puede ponerse cada
+-- pieza. En Forever no hay habilidades de armas: se mira si conoce el hechizo pasivo de cada una. Va como texto con
+-- "clase:subclase" de objeto separados por comas ("4:1,4:2,2:15"); nil si el juego no lo dice (ni la tela, que la
+-- llevan todos).
+local PROFICIENCY_SPELLS = {
+  ["4:1"] = 9078, ["4:2"] = 9077, ["4:3"] = 8737, ["4:4"] = 750, ["4:6"] = 9116,
+  ["2:0"] = 196, ["2:1"] = 197, ["2:2"] = 264, ["2:3"] = 266, ["2:4"] = 198, ["2:5"] = 199, ["2:6"] = 200,
+  ["2:7"] = 201, ["2:8"] = 202, ["2:10"] = 227, ["2:13"] = 15590, ["2:15"] = 1180, ["2:16"] = 2567,
+  ["2:18"] = 5011, ["2:19"] = 5009,
+}
+
+local function proficiencies()
+  local known = IsPlayerSpell or IsSpellKnown
+  if not known then return nil end
+  local out, cloth = {}, false
+  for key, spell in pairs(PROFICIENCY_SPELLS) do
+    local ok, yes = pcall(known, spell)
+    if ok and yes then
+      out[#out + 1] = key
+      if key == "4:1" then cloth = true end
+    end
+  end
+  if not cloth then return nil end
+  table.sort(out)
+  return table.concat(out, ",")
+end
+
 local function collectCharacter()
   local className, classFile = UnitClass("player")
   local raceName, raceFile = UnitRace("player")
@@ -105,6 +157,8 @@ local function collectCharacter()
     race = raceName,
     raceFile = raceFile,
     sex = UnitSex("player"), -- 2 = masculino, 3 = femenino (para el retrato de raza)
+    portrait = racePortraitAtlas(raceFile, UnitSex("player")),
+    profs = proficiencies(),
     faction = factionName,
     factionFile = factionFile,
     level = UnitLevel("player"),
@@ -432,8 +486,6 @@ end
 -- ---------------------------------------------------------------------------
 
 local AUCTIONATOR_CALLER = "Arky AI"
--- Tope de precios que se guardan (los más recientes), para que el archivo no crezca sin límite.
-local MAX_AUCTION_ITEMS = 20000
 
 local function auctionator()
   local a = _G.Auctionator
@@ -467,30 +519,6 @@ local function addPrices(entry, link)
   entry.vendor = vendorPrice(link)
 end
 
--- Nombre de un objeto por su ID (si el juego no lo tiene en caché, se pide para la próxima vez).
-local function itemNameByID(id)
-  if C_Item and C_Item.GetItemNameByID then
-    local ok, name = pcall(C_Item.GetItemNameByID, id)
-    if ok and type(name) == "string" and name ~= "" then return name end
-  end
-  if GetItemInfo then
-    local ok, name = pcall(GetItemInfo, id)
-    if ok and type(name) == "string" and name ~= "" then return name end
-  end
-  if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
-end
-
-local function latestDay(days)
-  local best
-  if type(days) == "table" then
-    for day in pairs(days) do
-      local d = tonumber(day)
-      if d and (not best or d > best) then best = d end
-    end
-  end
-  return best
-end
-
 -- Qué guarda Auctionator de cada objeto: "123" (normal), "gr:123:7" (variante con sufijo, WoW Forever)
 -- o "g:123:250" (por nivel de objeto, otras versiones). Las mascotas ("p:…") no se exportan.
 local function parseAuctionKey(key)
@@ -514,65 +542,98 @@ local function collectAuction()
   if realm then return { addon = "Auctionator", realm = realm } end
 end
 
--- Todos los precios que tiene Auctionator del reino actual, con su nombre, para que la app pueda
--- responder "¿cuánto vale…?" aunque no lo lleves encima. Va en ArkyDB.auction[reino], no en cada
--- personaje. Devuelve el reino y cuántos precios guardó (nil si no hay Auctionator).
-local function exportAuction()
+-- Mercado (addon 1.0.6): los precios ya no se copian. La app los lee enteros, con su historial por días, del
+-- archivo de Auctionator (Auctionator.lua, junto a este). Aquí va lo que Auctionator no guarda: de cada objeto que
+-- tiene precio, su nombre, calidad, clase, subclase, ranura, nivel de objeto, nivel para usarlo, precio en la
+-- tienda e icono (número de archivo), y los nombres de las clases, subclases, ranuras y sufijos en el idioma del
+-- juego. Va en ArkyDB.auction[reino] (los personajes del mismo reino y facción comparten la subasta):
+--   { updated, addon, version, day0, prices = cuántos precios tiene Auctionator,
+--     info = { [id] = "nombre\tcalidad\tclase\tsubclase\tranura\tnivel\tnivel para usarlo\ttienda\ticono" },
+--     classes = { [clase] = nombre }, subclasses = { ["clase:subclase"] = nombre },
+--     slots = { [ranura] = nombre }, suffixes = { [número] = "del oso" }, missing = sin nombre todavía }
+-- Un campo que el juego aún no sabe va vacío. El nombre de lo que el juego no tiene en caché se pide en segundo
+-- plano mientras juegas (missingNames) y se guarda en el siguiente /reload; mientras, vale el de la vez anterior.
+
+local function itemInstant(id)
+  local fn = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+  if not fn then return nil end
+  local ok, _, itemType, itemSubType, equipLoc, icon, classID, subclassID = pcall(fn, id)
+  if ok then return itemType, itemSubType, equipLoc, icon, classID, subclassID end
+end
+
+local function itemFull(id)
+  local fn = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  if not fn then return nil end
+  local ok, name, _, quality, ilvl, reqLevel, _, _, _, _, _, sellPrice = pcall(fn, id)
+  if ok and type(name) == "string" and name ~= "" then return name, quality, ilvl, reqLevel, sellPrice end
+end
+
+local function field(v)
+  if v == nil then return "" end
+  return (tostring(v):gsub("[\t\n]", " "))
+end
+
+-- Los ids de objeto con precio en Auctionator (una vez cada uno, aunque tenga variantes).
+local function auctionIDs(db)
+  local ids, n = {}, 0
+  for key, data in pairs(db) do
+    if type(key) == "string" and type(data) == "table" and type(data.m) == "number" and data.m > 0 then
+      local id = parseAuctionKey(key)
+      if id then
+        ids[id] = true
+        n = n + 1
+      end
+    end
+  end
+  return ids, n
+end
+
+local function auctionDB()
   local a = auctionator()
-  local realm = auctionRealm()
-  -- Auctionator.Database.db es su tabla de precios del reino actual (al cerrar sesión, Auctionator
-  -- comprime AUCTIONATOR_PRICE_DATABASE, pero esta tabla sigue igual).
   local db = a and type(a.Database) == "table" and a.Database.db
-  if not realm or type(db) ~= "table" then return nil end
+  if type(db) == "table" then return a, db end
+end
+
+-- Guarda lo de cada objeto con precio en Auctionator. Devuelve el reino y cuántos precios tiene Auctionator
+-- (nil si no hay Auctionator).
+local function exportAuction()
+  local a, db = auctionDB()
+  local realm = auctionRealm()
+  if not realm or not db then return nil end
 
   ArkyDB = ArkyDB or {}
   ArkyDB.auction = ArkyDB.auction or {}
   local previous = ArkyDB.auction[realm]
-  -- Nombres de la vez anterior, por si alguno ya no está en la caché del juego.
-  local known = {}
-  if type(previous) == "table" and type(previous.items) == "table" then
-    for _, it in ipairs(previous.items) do
-      if type(it) == "table" and it.name then known[it.key or tostring(it.id)] = it.name end
+  -- Lo de la vez anterior, para los objetos que el juego ya no tiene en caché.
+  local before = type(previous) == "table" and type(previous.info) == "table" and previous.info or {}
+
+  -- Las claves van como texto ("2589"): con números sueltos, al guardarse podrían salir como lista con huecos.
+  local ids, prices = auctionIDs(db)
+  local info, classes, subclasses, slots, missing = {}, {}, {}, {}, 0
+  for id in pairs(ids) do
+    local key = tostring(id)
+    local itemType, itemSubType, equipLoc, icon, classID, subclassID = itemInstant(id)
+    if classID and itemType then classes[tostring(classID)] = itemType end
+    if classID and subclassID and itemSubType then subclasses[classID .. ":" .. subclassID] = itemSubType end
+    if type(equipLoc) == "string" and equipLoc ~= "" and type(_G[equipLoc]) == "string" then slots[equipLoc] = _G[equipLoc] end
+    local name, quality, ilvl, reqLevel, sellPrice = itemFull(id)
+    if name then
+      info[key] = table.concat({
+        field(name), field(quality), field(classID), field(subclassID), field(equipLoc),
+        field(ilvl), field(reqLevel), field(sellPrice), field(icon),
+      }, "\t")
+    elseif type(before[key]) == "string" and before[key]:sub(1, 1) ~= "\t" then
+      info[key] = before[key]
+    else
+      missing = missing + 1
+      info[key] = table.concat({ "", "", field(classID), field(subclassID), field(equipLoc), "", "", "", field(icon) }, "\t")
     end
   end
   -- Sufijos de las variantes en el idioma del juego ("del oso"): Auctionator guarda su número.
   local suffixes = {}
   local toLabel = type(a.Utilities) == "table" and a.Utilities.SuffixesToLabel
   if type(toLabel) == "table" then
-    for text, index in pairs(toLabel) do suffixes[index] = text end
-  end
-
-  local items, unnamed = {}, 0
-  for key, data in pairs(db) do
-    if type(key) == "string" and type(data) == "table" and type(data.m) == "number" and data.m > 0 then
-      local id, suffix, ilvl = parseAuctionKey(key)
-      if id then
-        local name = itemNameByID(id)
-        if name and suffix then
-          name = suffixes[suffix] and (name .. " " .. suffixes[suffix]) or nil
-        end
-        name = name or known[key]
-        if name then
-          local day = latestDay(data.h)
-          local qty = day and type(data.a) == "table" and (data.a[tostring(day)] or data.a[day]) or nil
-          items[#items + 1] = {
-            key = (suffix or ilvl) and key or nil,
-            id = id,
-            name = name,
-            ilvl = ilvl,
-            price = data.m,
-            qty = type(qty) == "number" and qty or nil,
-            day = day,
-          }
-        else
-          unnamed = unnamed + 1
-        end
-      end
-    end
-  end
-  if #items > MAX_AUCTION_ITEMS then
-    table.sort(items, function(x, y) return (x.day or 0) > (y.day or 0) end)
-    for i = #items, MAX_AUCTION_ITEMS + 1, -1 do items[i] = nil end
+    for text, index in pairs(toLabel) do suffixes[tostring(index)] = text end
   end
 
   ArkyDB.auction[realm] = {
@@ -581,10 +642,39 @@ local function exportAuction()
     version = type(a.State) == "table" and a.State.CurrentVersion or nil,
     -- Auctionator cuenta los días desde aquí (hora local): día de cada precio = day0 + day * 86400.
     day0 = type(a.Constants) == "table" and a.Constants.SCAN_DAY_0 or nil,
-    items = items,
-    unnamed = unnamed > 0 and unnamed or nil,
+    prices = prices,
+    info = info,
+    classes = classes,
+    subclasses = subclasses,
+    slots = slots,
+    suffixes = suffixes,
+    missing = missing > 0 and missing or nil,
   }
-  return realm, #items
+  return realm, prices
+end
+
+-- Pide al juego, poco a poco, los objetos con precio que aún no tiene en caché, para que en el siguiente /reload
+-- tengan nombre. MISSING_PER_STEP cada MISSING_STEP segundos; se empieza un rato después de entrar.
+local MISSING_START, MISSING_STEP, MISSING_PER_STEP = 20, 0.25, 8
+
+local function missingNames()
+  if not (C_Timer and C_Timer.After) then return end
+  local _, db = auctionDB()
+  if not db then return end
+  local request = (C_Item and C_Item.RequestLoadItemDataByID) or nil
+  local queue = {}
+  for id in pairs((auctionIDs(db))) do
+    if not itemFull(id) then queue[#queue + 1] = id end
+  end
+  local function step()
+    for _ = 1, MISSING_PER_STEP do
+      local id = table.remove(queue)
+      if not id then return end
+      if request then pcall(request, id) else itemFull(id) end
+    end
+    C_Timer.After(MISSING_STEP, step)
+  end
+  step()
 end
 
 local function collectEquipment()
@@ -913,7 +1003,8 @@ end
 --       ruta = { { segundo, sitio, zona, marca, moriste } } (marca: "v" llegaste volando, "m" mazmorra;
 --         moriste: 1 si moriste allí),
 --       vuelos = { { desde, hasta } }, mz = { [mazmorra] = { segundos, metros } }, durmio = sitio,
---       traza = { línea, ... }, lapidas = { { segundo, x, y } }, presas = texto, presasN = { nombre, ... } } } }
+--       traza = { línea, ... }, trazaT = texto, lapidas = { { segundo, x, y, verdugo } }, presas = texto,
+--       presasN = { nombre, ... } } } }
 --
 -- Cada TICK segundos se mira cómo te mueves y cuánto: la diferencia de posición (UnitPosition o, si no,
 -- el mapa) o, donde no se puede leer la posición (mazmorras), la velocidad por el tiempo. Todo se lee
@@ -926,11 +1017,15 @@ end
 -- donde OpenMap coloca cada zona con C_Map.GetMapRectOnMap. Un teletransporte, una pantalla de carga o una
 -- mazmorra cortan la línea; los tramos rectos se guardan con dos puntos.
 --
+-- La hora del recorrido (addon 1.0.6), para repasar el día en la app: trazaT, marcas de 11 caracteres en la misma
+-- base 64: la línea de la traza (2, desde 1), dónde estabas (x e y, 3 y 3, como sus puntos) y el segundo del día (3).
+-- Ver markTime.
+--
 -- Muertes y mobs en el mapa (addon 1.0.4): lapidas, dónde moriste (x, y en unidades del mundo, como la traza; en
--- una mazmorra no hay posición y solo se cuenta). presas, los mobs que mataste, 11 caracteres cada uno en la misma
--- base 64: x e y (3 y 3, en décimas de unidad; tu posición al matarlo), el segundo del día (3) y su nombre (2: su
--- número en presasN, desde 1; 0 si no se supo). El nombre sale de tu objetivo, el de tu mascota, el ratón o las
--- placas de nombre, o de cuando lo tuviste de objetivo.
+-- una mazmorra no hay posición: 0 y 0) y, desde la 1.0.6, quién te mató (verdugo: ver deathBlow). presas, los
+-- mobs que mataste, 11 caracteres cada uno en la misma base 64: x e y (3 y 3, en décimas de unidad; tu posición al
+-- matarlo), el segundo del día (3) y su nombre (2: su número en presasN, desde 1; 0 si no se supo). El nombre sale
+-- de tu objetivo, el de tu mascota, el ratón o las placas de nombre, o de cuando lo tuviste de objetivo.
 -- ---------------------------------------------------------------------------
 
 local TICK = 2             -- segundos entre lecturas
@@ -954,6 +1049,7 @@ local TRAIL = {
   MAX_POINTS = 4000, MAX_LINES = 300, -- por día
   KEEP_DAYS = 120, -- días que guardan su traza y sus mobs (lo demás de cada día dura los KEEP_DAYS de arriba)
   MAX_KILLS = 3000, MAX_GRAVES = 100, -- mobs y muertes con sitio, por día
+  MARK_EVERY = 30, MAX_MARKS = 3000, -- la hora del recorrido: cada cuántos segundos en marcha, y cuántas por día
   B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
 }
 
@@ -1025,7 +1121,7 @@ local function dayRecord(book, key)
     -- La traza pesa más: solo la de los últimos TRAIL.KEEP_DAYS días.
     for i = 1, #keys - TRAIL.KEEP_DAYS do
       local old = book.dias[keys[i]]
-      if type(old) == "table" then old.traza, old.presas, old.presasN = nil, nil, nil end
+      if type(old) == "table" then old.traza, old.trazaT, old.presas, old.presasN = nil, nil, nil, nil end
     end
   end
   for _, f in ipairs(DAY_FIELDS) do d[f] = tonumber(d[f]) or 0 end
@@ -1037,6 +1133,7 @@ local function dayRecord(book, key)
   end
   if type(d.mz) ~= "table" then d.mz = {} end
   if type(d.presas) ~= "string" then d.presas = "" end
+  if type(d.trazaT) ~= "string" then d.trazaT = "" end
   if type(d.nv) ~= "table" then
     local level = safe(UnitLevel, "player") or 0
     d.nv = { level, level }
@@ -1240,6 +1337,26 @@ local function trailMode()
   return "s"
 end
 
+-- La hora del recorrido (addon 1.0.6): una marca en trazaT (línea, x, y, segundo del día) al empezar cada línea
+-- (force), cada TRAIL.MARK_EVERY segundos mientras te mueves y, parado, una al pararte y otra al arrancar: así la
+-- app sabe por dónde ibas a cada hora sin una marca cada pocos segundos. En T va la última (mt) y si estabas parado.
+local function markTime(d, T, x, y, force)
+  local now = secOfDay()
+  local still = T.px ~= nil and math.abs(x - T.px) + math.abs(y - T.py) < 0.02
+  T.px, T.py = x, y
+  local due
+  if force or not T.mt or now < T.mt then
+    due = true -- línea nueva (o pasó la medianoche)
+  elseif still then
+    due = not T.stopped -- te acabas de parar
+  else
+    due = T.stopped or now - T.mt >= TRAIL.MARK_EVERY -- arrancas, o ya toca
+  end
+  if not due or #d.trazaT >= TRAIL.MAX_MARKS * 11 then return end
+  d.trazaT = d.trazaT .. b64(T.line, 2) .. trailPoint(x, y) .. b64(now, 3)
+  T.mt, T.stopped = now, still
+end
+
 -- Apunta dónde estás en la traza del día. jumped: desde la lectura anterior hubo un salto (teletransporte,
 -- pantalla de carga) y la línea se corta; nil si no se sabe (se mira lo que te moviste en el mapa en dt
 -- segundos). En memoria (T) va lo del tramo en curso: su primer punto (cx, cy),
@@ -1270,12 +1387,16 @@ local function noteTrail(d, key, jumped, dt)
     d.traza[#d.traza + 1] = mode .. trailPoint(T.lx, T.ly)
     T.line, T.mode, T.cx, T.cy, T.run, T.tentative = #d.traza, mode, T.lx, T.ly, {}, false
     T.count = T.count + 1
+    markTime(d, T, x, y, true)
   elseif not going then
     if #d.traza >= TRAIL.MAX_LINES then return end
     d.traza[#d.traza + 1] = mode .. trailPoint(x, y)
     T.line, T.mode, T.cx, T.cy, T.lx, T.ly, T.run, T.tentative = #d.traza, mode, x, y, x, y, {}, false
     T.count = T.count + 1
+    markTime(d, T, x, y, true)
     return
+  else
+    markTime(d, T, x, y, false)
   end
   if math.sqrt((x - T.lx) ^ 2 + (y - T.ly) ^ 2) < TRAIL.STEP then return end
   local line = d.traza[T.line]
@@ -1664,13 +1785,70 @@ local function onLevelUp(level)
   if level then d.nv[2] = level end
 end
 
+-- Quién te mató (addon 1.0.6): el golpe final del resumen de muerte del juego, la ventana con los últimos golpes
+-- que sale al morir. En Forever el registro de combate está cerrado a los addons, pero el resumen se puede leer (Spy
+-- lo usa para saber qué jugador te mató). El juego lo rellena un momento después de PLAYER_DEAD: se mira a los
+-- RECAP_DELAYS segundos. Queda en la lápida como verdugo = { quien, golpe, dano, entorno }: quien, el mob o jugador
+-- ("" si no fue nadie); golpe, el ataque o hechizo ("" cuerpo a cuerpo); dano, lo que quitó; entorno, solo si te mató
+-- el entorno: FALLING (la caída), DROWNING (ahogado), FATIGUE, FIRE, LAVA o SLIME.
+local RECAP_DELAYS = { 0.5, 2 }
+
+local function recapID()
+  if not (C_DeathRecap and C_DeathRecap.GetRecapLink) then return nil end
+  local link = safe(C_DeathRecap.GetRecapLink)
+  return type(link) == "string" and tonumber(link:match("death:(%d+)")) or nil
+end
+
+local function secretTable(v) return issecrettable ~= nil and issecrettable(v) == true end
+
+-- El golpe final del último resumen, o nil si aún no está, no se puede leer o es de una muerte anterior (cada
+-- resumen se usa una vez: H.recap).
+local function deathBlow()
+  if not (C_DeathRecap and C_DeathRecap.GetRecapEvents) then return nil end
+  local id = recapID()
+  if id and H.recap and id == H.recap.id then return nil end
+  local ok, events = pcall(C_DeathRecap.GetRecapEvents)
+  if not ok or type(events) ~= "table" or secretTable(events) then return nil end
+  local e = events[1]
+  if type(e) ~= "table" or secretTable(e) then return nil end
+  -- La hora de los golpes es la del reloj (segundos desde 1970): uno de hace minutos es de antes de un /reload.
+  local stamp = tonumber(readable(e.timestamp))
+  if stamp and stamp > 1000000000 and math.abs(time() - stamp) > 60 then return nil end
+  if not id and stamp and H.recap and stamp == H.recap.stamp then return nil end
+  H.recap = { id = id, stamp = stamp }
+  local who = not readable(e.hideCaster) and readable(e.sourceName) or nil
+  local spell = readable(e.spellName)
+  local env = readable(e.environmentalType)
+  local blow = {
+    quien = type(who) == "string" and who or "",
+    golpe = type(spell) == "string" and spell or "",
+    dano = math.max(0, math.floor(tonumber(readable(e.amount)) or 0)),
+  }
+  if type(env) == "string" and env ~= "" then blow.entorno = string.upper(env) end
+  if blow.quien == "" and not blow.entorno then return nil end
+  return blow
+end
+
 local function onDead()
   local d = today()
   d.muertes = d.muertes + 1
   local x, y = worldPoint()
-  if x and #d.lapidas < TRAIL.MAX_GRAVES then d.lapidas[#d.lapidas + 1] = { secOfDay(), round(x, 1), round(y, 1) } end
+  local grave
+  if #d.lapidas < TRAIL.MAX_GRAVES then
+    grave = { secOfDay(), x and round(x, 1) or 0, y and round(y, 1) or 0 }
+    d.lapidas[#d.lapidas + 1] = grave
+  end
   local last = d.ruta[#d.ruta]
   if type(last) == "table" then last[5] = 1 end
+  if grave and C_Timer and C_Timer.After then
+    for _, delay in ipairs(RECAP_DELAYS) do
+      C_Timer.After(delay, function()
+        if grave[4] then return end
+        local ok, blow = pcall(deathBlow)
+        if ok and blow then grave[4] = blow end
+      end)
+    end
+  end
 end
 
 -- Al cerrar sesión (o /reload): dónde te quedaste si es una posada o una capital, y los metros redondos.
@@ -1687,6 +1865,8 @@ end
 local function startHuellas()
   local book = huellasBook()
   H.dayKey = dayKey()
+  -- El resumen de muerte que ya hubiera es de antes: no se le echa a la próxima muerte.
+  H.recap = { id = recapID() }
   H.money = safe(GetMoney)
   H.xp, H.xpMax, H.level = safe(UnitXP, "player"), safe(UnitXPMax, "player"), safe(UnitLevel, "player")
   local d = dayRecord(book)
@@ -1874,6 +2054,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
       pcall(frame.RegisterEvent, frame, ev)
     end
     pcall(startHuellas)
+    if auctionator() and C_Timer and C_Timer.After then C_Timer.After(MISSING_START, function() pcall(missingNames) end) end
     scheduleSnapshot("login")
     if firstTime then say(L.firstLogin) end
     pcall(ensureDefaultKey)

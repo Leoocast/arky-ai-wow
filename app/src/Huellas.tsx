@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import Icon from './Icon';
 import { Coins } from './prices';
 import Seg from './Seg';
+import { blowText, causeTitle } from './deaths';
 import TrailMap, { type MapTip } from './TrailMap';
 import { decodeKills } from './trail';
 import { Ico } from './WowIcon';
@@ -559,6 +560,7 @@ export function HuellasPanel({ h, day, fresh, noAddon, faction }: PanelProps) {
           marks={mapMarks(t, day)}
           title={`${cap(fmtDay(day.date, lang, 'long'))}: ${fmtKm(day.total, lang)}`}
           note={noTrailNote(t, day, lang)}
+          day={day}
         />
       ) : null}
       <div className="h-route" hidden={view === 'map'}>
@@ -635,17 +637,29 @@ function pvpTip(t: T, day: HuellasDay) {
     .join('\n');
 }
 
-/** «Muertes»: dónde (los sitios de la bitácora en que moriste). */
+/** «Muertes»: dónde (los sitios de la bitácora en que moriste) y quién te mató (addon 1.0.6). */
 function deathsTip(t: T, day: HuellasDay, lang: Lang) {
   const places = [...new Set(day.route.filter((r) => r.died).map((r) => r.place))];
-  return places.length ? t('huellas.diedIn', { list: listText(places, lang) }) : undefined;
+  if (!places.length) return undefined;
+  const count = new Map<string, number>();
+  for (const c of day.route.flatMap((r) => r.causes ?? [])) if (c.name) count.set(c.name, (count.get(c.name) || 0) + 1);
+  const who = [...count].sort((a, b) => b[1] - a[1]).map(([n, c]) => (c > 1 ? `${n} ×${c}` : n));
+  return [t('huellas.diedIn', { list: listText(places, lang) }), who.length ? t('huellas.killedByList', { list: who.join(', ') }) : '']
+    .filter(Boolean)
+    .join('\n');
 }
 
-/** Cómo llegaste a cada sitio: a pie, en vuelo, a una mazmorra o muriendo allí. */
+/** Cómo llegaste a cada sitio: a pie, en vuelo, a una mazmorra o muriendo allí (y quién te mató). */
 function StopIcon({ r, faction }: { r: HuellasStop; faction?: string }) {
   const t = useT();
+  const lang = useLang();
   const [name, tip] = r.died
-    ? [GAME_ICON.muerte, t('huellas.died')]
+    ? [
+        GAME_ICON.muerte,
+        r.causes?.length
+          ? r.causes.map((c) => [causeTitle(t, c), blowText(t, c, localeOf(lang))].filter(Boolean).join('\n')).join('\n')
+          : t('huellas.died'),
+      ]
     : r.via === 'v'
       ? [flightIcon(faction), t('huellas.viaFlight')]
       : r.via === 'm'

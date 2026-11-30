@@ -1,0 +1,381 @@
+/* =====================================================================
+   El repaso del día en el mapa grande del Diario (Replay.tsx): la barra de abajo y lo último que pasó
+   ===================================================================== */
+
+.rp-bar {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 2px 4px 0;
+  user-select: none;
+}
+
+/* La línea del tiempo: solo el rato jugado (los huecos entre sesiones se juntan) */
+.rp-track {
+  position: relative;
+  height: 30px;
+  margin: 0 7px;
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+}
+
+.rp-hist {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 9px;
+  width: 100%;
+  height: 16px;
+  pointer-events: none;
+}
+
+.rp-rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface-2);
+  overflow: hidden;
+  transition:
+    height 0.12s,
+    bottom 0.12s;
+}
+
+.rp-track:hover .rp-rail,
+.rp-track.drag .rp-rail {
+  height: 6px;
+  bottom: 5px;
+}
+
+.rp-fill {
+  height: 100%;
+  background: #ffcf4a;
+}
+
+.rp-gap {
+  position: absolute;
+  bottom: 3px;
+  width: 3px;
+  height: 10px;
+  margin-left: -1.5px;
+  background: var(--bg);
+  pointer-events: none;
+}
+
+.rp-thumb {
+  position: absolute;
+  bottom: 8px;
+  width: 13px;
+  height: 13px;
+  margin: 0 0 -6.5px -6.5px;
+  border-radius: 50%;
+  background: #ffcf4a;
+  border: 2px solid #1c1006;
+  box-shadow: 0 0 0 3px rgba(255, 207, 74, 0.18);
+  pointer-events: none;
+}
+
+/* Lo que pasó, encima de la línea: rombos (sitios nuevos) y calaveras (muertes) */
+.rp-mk {
+  position: absolute;
+  pointer-events: none;
+}
+
+.rp-mk.first {
+  bottom: 14px;
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  background: #f2b84b;
+  border: 1.5px solid #1c1006;
+  transform: rotate(45deg);
+}
+
+.rp-mk.death {
+  bottom: 14px;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  fill: #f4efe2;
+  stroke: #1c1006;
+  stroke-width: 1.4;
+}
+
+.rp-mk.death circle {
+  fill: #1c1006;
+  stroke: none;
+}
+
+.rp-hover {
+  position: absolute;
+  bottom: 28px;
+  transform: translateX(-50%);
+  max-width: 320px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #0c0f14;
+  border: 1px solid #343a47;
+  color: #eef1f6;
+  font: 500 11.5px/1.35 'Inter Variable', Inter, 'Segoe UI', sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.rp-ctl {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding-bottom: 2px;
+}
+
+.rp-btns {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.rp-btns .ib {
+  width: 30px;
+  height: 30px;
+}
+
+.rp-btns .i,
+.rp-place .i,
+.rp-follow .i {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.rp-btns .ib .i {
+  width: 16px;
+  height: 16px;
+}
+
+.rp-btns .rp-play {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #ffcf4a;
+  color: #1c1006;
+}
+
+.rp-btns .rp-play:hover:not(:disabled) {
+  background: #ffd968;
+  color: #1c1006;
+}
+
+.rp-clock {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rp-clock b {
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.rp-clock span {
+  color: var(--faint);
+  font-size: 11.5px;
+}
+
+.rp-approx {
+  font-family: var(--f-ui, inherit);
+  font-style: normal;
+  font-size: 10.5px;
+  color: var(--muted);
+  border-bottom: 1px dotted var(--faint);
+  cursor: help;
+}
+
+.rp-place {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.rp-place .i {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--faint);
+}
+
+.rp-place b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #f3d79a;
+  font-weight: 600;
+}
+
+.rp-place > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rp-place .new {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(242, 184, 75, 0.16);
+  color: #f2b84b;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.rp-place .ghost {
+  flex: none;
+  color: #c9d6ee;
+  font-size: 11.5px;
+}
+
+.rp-stats {
+  display: flex;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rp-speed button {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11.5px;
+  padding: 3px 8px;
+}
+
+.rp-follow {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg-2);
+  color: var(--faint);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.rp-follow .i {
+  width: 14px;
+  height: 14px;
+}
+
+.rp-follow:hover {
+  color: var(--muted);
+}
+
+.rp-follow[aria-pressed='true'] {
+  color: #ffcf4a;
+  border-color: rgba(255, 207, 74, 0.35);
+  background: rgba(255, 207, 74, 0.08);
+}
+
+/* En ventanas estrechas, el sitio va debajo */
+@media (max-width: 860px) {
+  .rp-ctl {
+    flex-wrap: wrap;
+    row-gap: 4px;
+  }
+  .rp-place {
+    order: 5;
+    flex-basis: 100%;
+  }
+  .rp-stats {
+    margin-left: auto;
+  }
+}
+
+/* ---- Encima del mapa: lo último que pasó, como el chat del juego ---- */
+.rp-feed {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  max-width: min(360px, calc(100% - 120px));
+  pointer-events: none;
+}
+
+.rp-ev {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  padding: 3px 8px;
+  border-radius: 7px;
+  background: rgba(16, 14, 10, 0.78);
+  color: #e9e2cf;
+  font-size: 12px;
+  line-height: 1.35;
+  animation: rp-in 0.25s ease-out;
+}
+
+.rp-ev time {
+  flex: none;
+  color: #9aa4b5;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px;
+}
+
+.rp-ev .pl {
+  color: #ffd884;
+  font-weight: 600;
+}
+
+.rp-ev .mob {
+  color: #ff9c8f;
+}
+
+.rp-ev .foe {
+  color: #ff7a6b;
+  font-weight: 600;
+}
+
+.rp-ev .new {
+  margin-left: 6px;
+  color: #f2b84b;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.rp-ev.death {
+  background: rgba(70, 12, 8, 0.85);
+}
+
+.rp-ev .dead {
+  color: #ff9a8d;
+  font-weight: 600;
+}
+
+@keyframes rp-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}

@@ -206,15 +206,12 @@ kbd {
   -webkit-app-region: no-drag;
 }
 
-/* En grande (mapa y resumen), la cabecera sí mueve la ventana, como la barra que tapan; lo que se pulsa
-   en ella (el tamaño de la letra, la X) no. */
-.h-map-big-h,
-.res-big-head {
+/* El mapa en grande: su cabecera sí mueve la ventana, como la barra que tapa (su X no). */
+.h-map-big-h {
   -webkit-app-region: drag;
 }
 
-.res-big-head .res-font,
-.res-big-head button {
+.h-map-big-h .ib {
   -webkit-app-region: no-drag;
 }
 
@@ -3704,17 +3701,22 @@ li > .way {
   }
 }
 
+/* Cabecera de Ajustes: volver, el título a su tamaño y la ✕ a la derecha, con el mismo margen que la página. */
 .m-head {
   display: flex;
   align-items: center;
-  padding: 16px 12px 6px 20px;
+  padding: 14px var(--s-pad) 8px;
   flex: none;
 }
 
 .m-head h2 {
   margin: 0;
   font-size: 17px;
-  flex: 1;
+  min-width: 0;
+}
+
+.m-head .close-btn {
+  margin-left: auto;
 }
 
 .settings {
@@ -3724,14 +3726,16 @@ li > .way {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
-  padding: 4px 20px 0;
+  padding: 4px var(--s-pad) 0;
   user-select: text;
   scrollbar-width: thin;
   scrollbar-color: var(--border-2) transparent;
 }
 
-/* Settings pinta su cabecera (volver, título y ✕) y debajo la página que se desplaza. */
+/* Settings pinta su cabecera (volver, título y ✕) y debajo la página que se desplaza. --s-pad: el margen de los lados
+   (cabecera, página y botones de guardar), que ya pone el ancho el diálogo. */
 .s-root {
+  --s-pad: 16px;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -3751,12 +3755,10 @@ li > .way {
   animation: titleSwap 0.4s var(--out);
 }
 
-/* Cada página (el menú o una categoría): una columna centrada, que entra desde el lado hacia el que vas. */
+/* Cada página (el menú o una categoría): todo el ancho del diálogo, y entra desde el lado hacia el que vas. */
 .s-page {
   flex: 1 0 auto;
   width: 100%;
-  max-width: 760px;
-  margin: 0 auto;
   padding-top: 4px;
   animation: sPageIn 0.32s var(--out) both;
 }
@@ -3786,10 +3788,11 @@ li > .way {
   flex-direction: column;
 }
 
+/* Dos columnas (una si es estrecho): con tres, las dos filas que salen serían tarjetas altísimas. */
 .s-menu {
   flex: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
   grid-auto-rows: minmax(104px, 1fr);
   gap: 12px;
   max-height: 500px;
@@ -3959,10 +3962,10 @@ li > .way {
 }
 
 /* Tarjetas de opciones (OptionCards.tsx): el tema, la mascota y su estilo, y el botón flotante. Una por opción, con
-   su vista previa, su nombre y una línea. */
+   su vista previa, su nombre y una línea. Si caben todas en una fila, llenan el ancho (sin un hueco al final). */
 .opt-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 8px;
   margin-top: 2px;
 }
@@ -4471,8 +4474,7 @@ input[type='range'] {
 }
 
 .settings > .notice {
-  max-width: 760px;
-  margin: 4px auto 10px;
+  margin: 4px 0 10px;
 }
 
 .settings-actions {
@@ -4482,8 +4484,8 @@ input[type='range'] {
   justify-content: flex-end;
   gap: 8px;
   flex-wrap: wrap;
-  margin: 0 -20px;
-  padding: 12px max(20px, calc(20px + (100% - 760px) / 2)) 16px;
+  margin: 0 calc(-1 * var(--s-pad));
+  padding: 12px var(--s-pad) 16px;
   background: linear-gradient(transparent, var(--surface) 30%);
 }
 
@@ -5189,19 +5191,27 @@ a.btn-secondary {
 /* ---------- Bienvenida (primer arranque) ---------- */
 
 /* Mientras dura la bienvenida no hay barra de título: el fondo alrededor de la tarjeta arrastra la
-   ventana (y la franja de arriba de la tarjeta también); el resto de la tarjeta, no. */
+   ventana; la tarjeta, no. Arriba, una franja como la barra de título con maximizar y cerrar. */
 .welcome-scrim {
   -webkit-app-region: drag;
   position: absolute;
   inset: 0;
   z-index: 45;
-  display: grid;
-  place-items: center;
-  padding: 14px;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
   background:
     radial-gradient(120% 70% at 50% 0%, rgba(var(--accent-strong-rgb), 0.16), transparent 60%),
     var(--bg);
+}
+
+/* La tarjeta, centrada en lo que queda debajo de la franja (y con su propio scroll si no cabe). */
+.w-center {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 14px 14px;
+  overflow-y: auto;
 }
 
 .welcome {
@@ -5219,16 +5229,18 @@ a.btn-secondary {
   animation: modalIn 0.45s var(--spring) both;
 }
 
-/* Franja superior para mover la ventana (no hay barra de título mientras dura la bienvenida). */
+/* Franja superior de la ventana: mismo alto y márgenes que la barra de título, con los botones a la derecha. */
 .w-top {
   -webkit-app-region: drag;
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 44px;
+  flex: none;
+  height: 48px;
   display: flex;
+  align-items: center;
   justify-content: flex-end;
-  gap: 2px;
-  padding: 6px;
+  gap: 6px;
+  padding: 0 8px;
+  /* la barra de título tiene borde abajo: sin él, los botones bajarían medio píxel */
+  border-bottom: 1px solid transparent;
 }
 
 .w-top button {
@@ -6275,11 +6287,28 @@ html.rm *::after {
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
 }
 
+/* El día a la izquierda y la X de la app a la derecha */
 .h-map-big-h {
-  padding: 2px 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 0 0 4px;
   color: var(--text);
   font-size: 13px;
   font-weight: 600;
+}
+
+.h-map-big-h > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.h-map-big-h .ib {
+  margin: -4px -2px -4px 0;
 }
 
 .h-map-big-box > .h-map {
@@ -6549,240 +6578,3 @@ button.h-cd:hover {
   color: var(--muted);
   font-size: 12.5px;
 }
-
-
-/* =====================================================================
-   Resumen: la crónica del día que va escribiendo la IA (Resumen.tsx)
-   ===================================================================== */
-
-/* En la barra, abajo del todo, separado de los demás paneles */
-.rbtn.rb-end {
-  margin-top: auto;
-}
-
-/* El panel no se desplaza entero: el relato se desplaza por dentro */
-.res {
-  flex: 1 1 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 2px 0 0;
-}
-
-.res-title,
-.res-read h3 {
-  margin: 2px 0 0;
-  font-family: var(--f-quest, var(--f-ui, inherit));
-  font-weight: 400;
-  font-size: 20px;
-  line-height: 1.15;
-  color: #f3d79a;
-  text-shadow: 0 1px 0 #000;
-}
-
-/* El título y, a su derecha, el tamaño de la letra del relato y «Ver en grande» */
-.res-top {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-
-.res-title {
-  flex: 1;
-  min-width: 0;
-}
-
-.res-top .res-font {
-  margin-top: 5px;
-}
-
-.res-top .ib {
-  margin: -2px -4px 0 0;
-}
-
-.res-font {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--faint);
-}
-
-.res-font input[type='range'] {
-  width: 64px;
-}
-
-.res-a {
-  font-family: var(--f-ui, inherit);
-  font-size: 11px;
-  line-height: 1;
-}
-
-.res-a.big {
-  font-size: 16px;
-}
-
-/* Palabras clave del relato (sitios y mobs llevan los colores de los enlaces del chat: .gl-place y .gl-npc) */
-.kw-time {
-  color: #8fc8ff;
-  font-variant-numeric: tabular-nums;
-}
-
-.kw-death {
-  color: #ff7a6b;
-}
-
-.kw-num {
-  color: #fff;
-  font-weight: 600;
-}
-
-.kw-who {
-  font-weight: 600;
-}
-
-.res-scroll {
-  flex: 1 1 0;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-2) transparent;
-  padding-right: 6px;
-}
-
-/* Un trozo: el rato que cuenta y el texto; el nuevo, con la raya dorada */
-.frag {
-  margin: 0 0 12px;
-  padding: 1px 0 1px 10px;
-  border-left: 2px solid var(--border-2);
-}
-
-.frag.nw {
-  border-left-color: var(--gold, var(--accent));
-}
-
-.frag-k {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 3px;
-  color: var(--faint);
-  font-size: 11px;
-}
-
-.frag p {
-  margin: 0;
-  color: var(--text);
-  /* --res-font: el deslizador de la letra del resumen (1 = normal) */
-  font-size: calc(13px * var(--res-font, 1));
-  line-height: 1.55;
-  white-space: pre-line;
-}
-
-
-
-.res-busy {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 4px 0 10px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.res-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--gold, var(--accent));
-  animation: res-pulse 1.2s ease-in-out infinite;
-}
-
-@keyframes res-pulse {
-  50% {
-    opacity: 0.3;
-  }
-}
-
-.res-err,
-.res-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 6px 0 10px;
-  color: var(--muted);
-  font-size: 12.5px;
-  line-height: 1.5;
-}
-
-.res-err p,
-.res-empty p {
-  margin: 0;
-}
-
-/* En grande, encima de toda la app y a todo lo ancho, como el mapa con «Ver en grande» (.h-map-big) */
-.res-big {
-  padding: 12px 6px 6px 22px;
-}
-
-.res-big-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 2px 10px 8px 0;
-  border-bottom: 1px solid var(--sep, var(--border));
-  font-family: var(--f-ui, inherit);
-  color: var(--gold, var(--accent));
-  font-size: 12.5px;
-  font-weight: 700;
-}
-
-.res-big-head .res-font {
-  margin-left: 10px;
-  font-weight: 400;
-}
-
-.res-big-head .res-font input[type='range'] {
-  width: 96px;
-}
-
-.res-big-date {
-  margin-left: auto;
-  color: var(--faint);
-  font-family: var(--f-body, inherit);
-  font-weight: 400;
-  font-size: 11.5px;
-}
-
-.res-big-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-2) transparent;
-  padding: 14px 16px 10px 0;
-}
-
-.res-read h3 {
-  margin: 0 0 14px;
-  font-size: 26px;
-}
-
-.res-read .frag {
-  margin-bottom: 16px;
-  padding-left: 14px;
-}
-
-.res-read .frag-k {
-  font-size: 12px;
-}
-
-.res-read .frag p {
-  font-size: calc(15px * var(--res-font, 1));
-  line-height: 1.7;
-}
-

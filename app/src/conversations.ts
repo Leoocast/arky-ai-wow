@@ -10,6 +10,12 @@ export interface Conversation {
   messages: ChatMessage[];
   createdAt: number;
   updatedAt: number;
+  /**
+   * El personaje del chat (su clave en ArkyDB: «Arky-Shadowheart»): cada personaje tiene sus chats. '' si se
+   * empezó sin datos del juego (pasa al primer personaje que se vea). Sin el campo: chat de antes de que los
+   * chats fueran por personaje, que se reparte con settleChats.
+   */
+  char?: string;
 }
 
 export interface ChatStore {
@@ -19,6 +25,7 @@ export interface ChatStore {
 
 const KEY = 'arky.chats.v2';
 const OLD_KEY = 'arky.chat.v1'; // versión anterior: un solo chat
+// Por personaje.
 const MAX_CONVERSATIONS = 50;
 const MAX_MESSAGES = 100;
 // Solo un tope para preguntas muy largas: el título se recorta al mostrarlo (con «…», según el sitio que
@@ -29,9 +36,44 @@ const OLD_TITLE_LENGTH = 40;
 
 export const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
-export function newConversation(): Conversation {
+export function newConversation(char = ''): Conversation {
   const now = Date.now();
-  return { id: newId(), title: '', messages: [], createdAt: now, updatedAt: now };
+  return { id: newId(), title: '', messages: [], createdAt: now, updatedAt: now, char };
+}
+
+/**
+ * ¿Sale este chat con el personaje `key`? Sin personaje (sin datos del juego) salen todos; los de antes, aún
+ * sin repartir, salen con cualquiera.
+ */
+export function isChatOf(c: Conversation, key: string): boolean {
+  return !key || c.char === key || c.char === undefined;
+}
+
+/** ¿Hay chats por repartir entre los personajes? */
+export const hasUnsettled = (list: Conversation[]) => list.some((c) => c.char === undefined || c.char === '');
+
+/**
+ * Reparte los chats sin personaje: los empezados sin datos del juego ('') pasan al que se ve (`key`); los de
+ * antes, al que diga `owners` (por cuándo se empezaron, ver electron/characters.cjs), y los vacíos o de los
+ * que no se sabe de quién son se borran. Sin `owners`, los de antes se quedan como están.
+ */
+export function settleChats(list: Conversation[], key: string, owners: Record<string, string> | null): Conversation[] {
+  return list.flatMap((c) => {
+    if (c.char === '') return [{ ...c, char: key }];
+    if (c.char !== undefined || !owners) return [c];
+    const owner = c.messages.length ? owners[c.id] : '';
+    return owner ? [{ ...c, char: owner }] : [];
+  });
+}
+
+/** El chat abierto con el personaje `key`: el de ahora si es suyo; si no, su último chat o uno nuevo. */
+export function pickActive(store: ChatStore, key: string): ChatStore {
+  const cur = store.conversations.find((c) => c.id === store.activeId);
+  if (cur && isChatOf(cur, key)) return store;
+  const mine = store.conversations.filter((c) => isChatOf(c, key)).sort((a, b) => b.updatedAt - a.updatedAt);
+  if (mine.length) return { ...store, activeId: mine[0].id };
+  const c = newConversation(key);
+  return { conversations: [c, ...store.conversations], activeId: c.id };
 }
 
 /** Nombre automático a partir de la primera pregunta. */
@@ -85,7 +127,10 @@ export function loadChats(): ChatStore {
     const oldMessages = old ? clean(JSON.parse(old)) : [];
     if (oldMessages.length) {
       const first = oldMessages.find((m) => m.role === 'user');
-      const c: Conversation = { ...newConversation(), messages: oldMessages, title: first ? autoTitle(first.content) : '' };
+      // Sin personaje: se reparte como los demás chats de antes.
+      const now = Date.now();
+      const title = first ? autoTitle(first.content) : '';
+      const c: Conversation = { id: newId(), title, messages: oldMessages, createdAt: now, updatedAt: now };
       return { conversations: [c], activeId: c.id };
     }
   } catch {
@@ -97,9 +142,14 @@ export function loadChats(): ChatStore {
 
 export function saveChats(store: ChatStore) {
   try {
+    const kept = new Map<string, number>();
     const conversations = [...store.conversations]
       .sort((a, b) => b.updatedAt - a.updatedAt)
-      .slice(0, MAX_CONVERSATIONS)
+      .filter((c) => {
+        const k = c.char ?? '\0';
+        kept.set(k, (kept.get(k) ?? 0) + 1);
+        return kept.get(k)! <= MAX_CONVERSATIONS;
+      })
       .map((c) => ({ ...c, messages: c.messages.filter((m) => !m.pending).slice(-MAX_MESSAGES) }));
     localStorage.setItem(KEY, JSON.stringify({ conversations, activeId: store.activeId }));
     localStorage.removeItem(OLD_KEY);

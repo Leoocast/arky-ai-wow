@@ -198,29 +198,26 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
   if (!langChosen) {
     return (
       <div className="welcome-scrim">
-        <div className="welcome" role="dialog" aria-modal="true" aria-label={t('welcome.langTitle')}>
-          <div className="w-top">
-            <MaximizeButton />
-            <button type="button" className="ib" aria-label={t('titlebar.hide')} data-tip={t('titlebar.hide')} onClick={() => window.arky.hide()}>
-              <Icon name="x" />
-            </button>
-          </div>
-          <div className="w-hero">
-            <Companion size={72} mood="idle" className="w-pal" />
-            <h1>{t('welcome.langTitle')}</h1>
-            <p className="muted">
-              {t('welcome.langText')}
-              <br />
-              {t('welcome.langText2')}
-            </p>
-          </div>
-          <div className="w-langs">
-            {/* English primero, luego Español (en Ajustes se queda el orden de LANGS). */}
-            {[...LANGS].sort((a, b) => Number(b.id === 'en') - Number(a.id === 'en')).map((l) => (
-              <button key={l.id} type="button" className="btn-secondary w-lang" lang={l.id} onClick={() => chooseLang(l.id)}>
-                {l.label}
-              </button>
-            ))}
+        <WindowBar />
+        <div className="w-center">
+          <div className="welcome" role="dialog" aria-modal="true" aria-label={t('welcome.langTitle')}>
+            <div className="w-hero">
+              <Companion size={72} mood="idle" className="w-pal" />
+              <h1>{t('welcome.langTitle')}</h1>
+              <p className="muted">
+                {t('welcome.langText')}
+                <br />
+                {t('welcome.langText2')}
+              </p>
+            </div>
+            <div className="w-langs">
+              {/* English primero, luego Español (en Ajustes se queda el orden de LANGS). */}
+              {[...LANGS].sort((a, b) => Number(b.id === 'en') - Number(a.id === 'en')).map((l) => (
+                <button key={l.id} type="button" className="btn-secondary w-lang" lang={l.id} onClick={() => chooseLang(l.id)}>
+                  {l.label}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       </div>
@@ -240,299 +237,311 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
 
   return (
     <div className="welcome-scrim">
-      <div className="welcome" role="dialog" aria-modal="true" aria-label={t('welcome.title')}>
-        <div className="w-top">
-          <MaximizeButton />
-          <button type="button" className="ib" aria-label={t('titlebar.hide')} data-tip={t('titlebar.hide')} onClick={() => window.arky.hide()}>
-            <Icon name="x" />
-          </button>
-        </div>
+      <WindowBar />
+      <div className="w-center">
+        <div className="welcome" role="dialog" aria-modal="true" aria-label={t('welcome.title')}>
+          <div className="w-hero">
+            <Companion size={step === STEP.intro ? 72 : 52} mood={mood} className="w-pal" />
+            {step === STEP.intro ? (
+              <>
+                <h1>{t('welcome.hello')}</h1>
+                <p className="muted">{t('welcome.intro')}</p>
+              </>
+            ) : null}
+          </div>
 
-        <div className="w-hero">
-          <Companion size={step === STEP.intro ? 72 : 52} mood={mood} className="w-pal" />
-          {step === STEP.intro ? (
-            <>
-              <h1>{t('welcome.hello')}</h1>
-              <p className="muted">{t('welcome.intro')}</p>
-            </>
-          ) : null}
-        </div>
+          {/* Pasos: puntos unidos por una línea que se va llenando. */}
+          <ol
+            className="w-steps"
+            aria-label={t('welcome.title')}
+            style={{ '--n': STEP_LABELS.length, '--p': step / (STEP_LABELS.length - 1) } as CSSProperties}
+          >
+            {STEP_LABELS.map((key, i) => (
+              <li key={key} data-state={i < step ? 'done' : i === step ? 'on' : 'next'} aria-current={i === step ? 'step' : undefined}>
+                <span className="w-num">{i < step ? <Icon name="check" size={12} /> : i + 1}</span>
+                <span className="w-lbl">{t(key)}</span>
+              </li>
+            ))}
+          </ol>
 
-        {/* Pasos: puntos unidos por una línea que se va llenando. */}
-        <ol
-          className="w-steps"
-          aria-label={t('welcome.title')}
-          style={{ '--n': STEP_LABELS.length, '--p': step / (STEP_LABELS.length - 1) } as CSSProperties}
-        >
-          {STEP_LABELS.map((key, i) => (
-            <li key={key} data-state={i < step ? 'done' : i === step ? 'on' : 'next'} aria-current={i === step ? 'step' : undefined}>
-              <span className="w-num">{i < step ? <Icon name="check" size={12} /> : i + 1}</span>
-              <span className="w-lbl">{t(key)}</span>
-            </li>
-          ))}
-        </ol>
-
-        {/* El primer paso es solo el saludo de arriba y el botón de empezar. */}
-        {step === STEP.intro ? null : (
-        <div className="w-card" key={step}>
-          {step === STEP.account && useGroq ? (
-            <>
-              {eyebrow}
-              <h2>{t('welcome.groqTitle')}</h2>
-              {settings.ready && settings.authMode === 'groq' ? (
-                <StatusRow ok title={t('welcome.groqConnected')} />
-              ) : (
-                <>
-                  <ol className="key-steps">
-                    <li>{t('settings.groqStep1')}</li>
-                    <li>{t('settings.groqStep2')}</li>
-                    <li>{t('settings.groqStep3')}</li>
-                  </ol>
-                  <a className="btn-secondary btn-link" href={GROQ_KEY_URL} target="_blank" rel="noreferrer" onClick={openGroqKeys}>
-                    {t('settings.groqGetKey')}
-                  </a>
-                  <div className="field">
-                    <form
-                      className="field-with-btn"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        connectGroq();
-                      }}
-                    >
-                      <input
-                        type="password"
-                        autoComplete="off"
-                        spellCheck={false}
-                        value={groqKey}
-                        onChange={(e) => setGroqKey(e.target.value)}
-                        placeholder="gsk_…"
-                        aria-label={t('settings.groqKey')}
-                      />
-                      <button type="submit" className="btn-primary btn-small" disabled={!groqKey.trim() || !!busy}>
-                        {busy === 'groq' ? t('welcome.keyChecking') : t('welcome.keyConnect')}
-                      </button>
-                    </form>
-                  </div>
-                </>
-              )}
-              <p className="hint">
-                <button type="button" className="link-btn" onClick={() => setUseGroq(false)} disabled={!!busy}>
-                  {t('welcome.useChatgpt')}
-                </button>
-              </p>
-            </>
-          ) : step === STEP.account ? (
-            <>
-              {eyebrow}
-              <h2>{t('welcome.accountTitle')}</h2>
-              <p className="w-text">{t('welcome.accountText')}</p>
-              {settings.ready && settings.authMode !== 'groq' ? (
-                <StatusRow ok title={t('welcome.connectedAs', { email: account.email || account.name || t('settings.yourAccount') })} />
-              ) : account.signedIn && !account.planUsage ? (
-                <>
-                  <StatusRow title={t('welcome.needPlan')} />
-                  <button type="button" className="btn-primary w-wide" onClick={() => signIn(true)} disabled={!!busy}>
-                    {busy === 'signin' ? t('welcome.waiting') : t('welcome.givePermission')}
+          {/* El primer paso es solo el saludo de arriba y el botón de empezar. */}
+          {step === STEP.intro ? null : (
+          <div className="w-card" key={step}>
+            {step === STEP.account && useGroq ? (
+              <>
+                {eyebrow}
+                <h2>{t('welcome.groqTitle')}</h2>
+                {settings.ready && settings.authMode === 'groq' ? (
+                  <StatusRow ok title={t('welcome.groqConnected')} />
+                ) : (
+                  <>
+                    <ol className="key-steps">
+                      <li>{t('settings.groqStep1')}</li>
+                      <li>{t('settings.groqStep2')}</li>
+                      <li>{t('settings.groqStep3')}</li>
+                    </ol>
+                    <a className="btn-secondary btn-link" href={GROQ_KEY_URL} target="_blank" rel="noreferrer" onClick={openGroqKeys}>
+                      {t('settings.groqGetKey')}
+                    </a>
+                    <div className="field">
+                      <form
+                        className="field-with-btn"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          connectGroq();
+                        }}
+                      >
+                        <input
+                          type="password"
+                          autoComplete="off"
+                          spellCheck={false}
+                          value={groqKey}
+                          onChange={(e) => setGroqKey(e.target.value)}
+                          placeholder="gsk_…"
+                          aria-label={t('settings.groqKey')}
+                        />
+                        <button type="submit" className="btn-primary btn-small" disabled={!groqKey.trim() || !!busy}>
+                          {busy === 'groq' ? t('welcome.keyChecking') : t('welcome.keyConnect')}
+                        </button>
+                      </form>
+                    </div>
+                  </>
+                )}
+                <p className="hint">
+                  <button type="button" className="link-btn" onClick={() => setUseGroq(false)} disabled={!!busy}>
+                    {t('welcome.useChatgpt')}
                   </button>
-                </>
-              ) : (
-                <button type="button" className="btn-chatgpt" onClick={() => signIn(false)} disabled={!!busy}>
-                  {busy === 'signin' ? t('welcome.waiting') : t('welcome.signIn')}
-                </button>
-              )}
-              {!(settings.ready && settings.authMode !== 'groq') ? (
-                <button
-                  type="button"
-                  className="btn-secondary w-wide"
-                  onClick={() => {
-                    setNotice(null);
-                    setUseGroq(true);
-                  }}
-                  disabled={!!busy}
-                >
-                  {t('welcome.useGroq')}
-                </button>
-              ) : null}
-              <p className="hint">
-                {t('welcome.privacy')}{' '}
-                <button type="button" className="link-btn" onClick={() => onOpenSettings('avanzado')}>
-                  {t('welcome.apiKey')}
-                </button>
-              </p>
-            </>
-          ) : step === STEP.game ? (
-            <>
-              {eyebrow}
-              <h2>{t('welcome.gameTitle')}</h2>
-              <p className="w-text">{t('welcome.gameText')}</p>
-              {wowFound ? (
-                <StatusRow
-                  ok
-                  title={t('welcome.wowFound')}
-                  sub={<span className="w-path">{ctx?.wowPath}</span>}
-                  action={
-                    <button type="button" className="link-btn" onClick={pickFolder} disabled={!!busy}>
-                      {t('welcome.change')}
+                </p>
+              </>
+            ) : step === STEP.account ? (
+              <>
+                {eyebrow}
+                <h2>{t('welcome.accountTitle')}</h2>
+                <p className="w-text">{t('welcome.accountText')}</p>
+                {settings.ready && settings.authMode !== 'groq' ? (
+                  <StatusRow ok title={t('welcome.connectedAs', { email: account.email || account.name || t('settings.yourAccount') })} />
+                ) : account.signedIn && !account.planUsage ? (
+                  <>
+                    <StatusRow title={t('welcome.needPlan')} />
+                    <button type="button" className="btn-primary w-wide" onClick={() => signIn(true)} disabled={!!busy}>
+                      {busy === 'signin' ? t('welcome.waiting') : t('welcome.givePermission')}
                     </button>
-                  }
-                />
-              ) : (
-                <StatusRow
-                  title={t('welcome.wowNotFound')}
-                  sub={t('welcome.wowNotFoundHint')}
-                  action={
-                    <button type="button" className="btn-secondary btn-small" onClick={pickFolder} disabled={!!busy}>
-                      {t('settings.pickFolder')}
-                    </button>
-                  }
-                />
-              )}
-              {addonReady ? (
-                <StatusRow ok title={t('welcome.installed')} sub={t('welcome.installedVersion', { version: addon?.installedVersion ?? '' })} />
-              ) : (
-                <button type="button" className="btn-primary w-wide" onClick={install} disabled={!wowFound || !!busy}>
-                  {busy === 'install'
-                    ? t('settings.installing')
-                    : addon?.installedVersion
-                      ? t('settings.updateTo', { version: addon.bundledVersion })
-                      : t('welcome.install')}
-                </button>
-              )}
-            </>
-          ) : step === STEP.hotkey ? (
-            <>
-              {eyebrow}
-              <h2>{t('welcome.hotkeyTitle', { key: settings.hotkey })}</h2>
-              <p className="w-text">{t('welcome.hotkeyText')}</p>
-              <div className="w-caps" aria-hidden="true">
-                {keys.map((k, i) => (
-                  <Fragment key={k}>
-                    {i ? <span className="w-plus">+</span> : null}
-                    <span
-                      className="w-cap"
-                      data-down={(altDown && /^alt$/i.test(k)) || undefined}
-                      data-hit={(hotkeyDone && settings.hotkeyActive) || undefined}
-                    >
-                      {k}
-                    </span>
-                  </Fragment>
-                ))}
-              </div>
-              {!settings.hotkeyActive ? (
-                <StatusRow
-                  title={t('welcome.hotkeyUnavailable', { key: settings.hotkey })}
-                  action={
-                    <button type="button" className="btn-secondary btn-small" onClick={() => onOpenSettings('ventana')}>
-                      {t('welcome.change')}
-                    </button>
-                  }
-                />
-              ) : hotkeyDone ? (
-                <StatusRow ok title={t('welcome.hotkeyDone')} />
-              ) : (
-                <StatusRow waiting title={t('welcome.hotkeyWait')} />
-              )}
-              <ul className="w-tips">
-                {settings.bubble ? (
-                  <li>
-                    <Companion size={18} still className="w-tip-pal" />
-                    <span>{t('welcome.tipBubble')}</span>
-                  </li>
+                  </>
+                ) : (
+                  <button type="button" className="btn-chatgpt" onClick={() => signIn(false)} disabled={!!busy}>
+                    {busy === 'signin' ? t('welcome.waiting') : t('welcome.signIn')}
+                  </button>
+                )}
+                {!(settings.ready && settings.authMode !== 'groq') ? (
+                  <button
+                    type="button"
+                    className="btn-secondary w-wide"
+                    onClick={() => {
+                      setNotice(null);
+                      setUseGroq(true);
+                    }}
+                    disabled={!!busy}
+                  >
+                    {t('welcome.useGroq')}
+                  </button>
                 ) : null}
-                <li>
-                  <Icon name="expand" />
-                  <span>{t('welcome.tipWindowed')}</span>
-                </li>
-              </ul>
-            </>
-          ) : gameChar ? (
-            <>
-              <span className="w-eyebrow">{t('welcome.allSet')}</span>
-              <h2>{t('welcome.seeYou', { name: gameChar.name })}</h2>
-              <CharCard c={gameChar} />
-              <p className="w-text">{t('welcome.tryAsk')}</p>
-              <div className="w-try">
-                {TRY.map((key) => (
-                  <button key={key} type="button" onClick={() => finish(t(key))} disabled={!!busy}>
-                    {t(key)}
+                <p className="hint">
+                  {t('welcome.privacy')}{' '}
+                  <button type="button" className="link-btn" onClick={() => onOpenSettings('avanzado')}>
+                    {t('welcome.apiKey')}
                   </button>
-                ))}
-              </div>
-              {settings.canOpenAtLogin ? (
-                <SwitchRow title={t('welcome.openAtLogin')} checked={openAtLogin} onChange={setOpenAtLogin} />
-              ) : null}
-            </>
-          ) : (
-            <>
-              {eyebrow}
-              <h2>{t('welcome.readyTitle')}</h2>
-              {addon?.installedVersion ? (
-                <StatusRow
-                  waiting
-                  title={t('welcome.waitingTitle')}
-                  sub={
-                    wowOpen === null ? null : (
-                      <>
-                        {wowOpen ? t('welcome.waitingOpen') : t('welcome.waitingClosed')}
-                        <span className="w-cmds">
-                          {(wowOpen ? ['/reload', '/arky sync'] : ['/arky sync']).map((cmd, i, all) => (
-                            <span key={cmd} className="way w-cmd">
-                              {all.length > 1 ? <span className="w-cmd-n">{i + 1}</span> : null}
-                              <code>{cmd}</code>
-                              <CopyButton text={cmd} tip={t('welcome.copyCmd')} onCopy={() => copyText(cmd)} />
-                            </span>
-                          ))}
-                        </span>
-                      </>
-                    )
-                  }
-                />
-              ) : (
-                <p className="hint">{t('welcome.noAddon')}</p>
-              )}
-              {settings.canOpenAtLogin ? (
-                <SwitchRow title={t('welcome.openAtLogin')} checked={openAtLogin} onChange={setOpenAtLogin} />
-              ) : null}
-            </>
+                </p>
+              </>
+            ) : step === STEP.game ? (
+              <>
+                {eyebrow}
+                <h2>{t('welcome.gameTitle')}</h2>
+                <p className="w-text">{t('welcome.gameText')}</p>
+                {wowFound ? (
+                  <StatusRow
+                    ok
+                    title={t('welcome.wowFound')}
+                    sub={<span className="w-path">{ctx?.wowPath}</span>}
+                    action={
+                      <button type="button" className="link-btn" onClick={pickFolder} disabled={!!busy}>
+                        {t('welcome.change')}
+                      </button>
+                    }
+                  />
+                ) : (
+                  <StatusRow
+                    title={t('welcome.wowNotFound')}
+                    sub={t('welcome.wowNotFoundHint')}
+                    action={
+                      <button type="button" className="btn-secondary btn-small" onClick={pickFolder} disabled={!!busy}>
+                        {t('settings.pickFolder')}
+                      </button>
+                    }
+                  />
+                )}
+                {addonReady ? (
+                  <StatusRow ok title={t('welcome.installed')} sub={t('welcome.installedVersion', { version: addon?.installedVersion ?? '' })} />
+                ) : (
+                  <button type="button" className="btn-primary w-wide" onClick={install} disabled={!wowFound || !!busy}>
+                    {busy === 'install'
+                      ? t('settings.installing')
+                      : addon?.installedVersion
+                        ? t('settings.updateTo', { version: addon.bundledVersion })
+                        : t('welcome.install')}
+                  </button>
+                )}
+              </>
+            ) : step === STEP.hotkey ? (
+              <>
+                {eyebrow}
+                <h2>{t('welcome.hotkeyTitle', { key: settings.hotkey })}</h2>
+                <p className="w-text">{t('welcome.hotkeyText')}</p>
+                <div className="w-caps" aria-hidden="true">
+                  {keys.map((k, i) => (
+                    <Fragment key={k}>
+                      {i ? <span className="w-plus">+</span> : null}
+                      <span
+                        className="w-cap"
+                        data-down={(altDown && /^alt$/i.test(k)) || undefined}
+                        data-hit={(hotkeyDone && settings.hotkeyActive) || undefined}
+                      >
+                        {k}
+                      </span>
+                    </Fragment>
+                  ))}
+                </div>
+                {!settings.hotkeyActive ? (
+                  <StatusRow
+                    title={t('welcome.hotkeyUnavailable', { key: settings.hotkey })}
+                    action={
+                      <button type="button" className="btn-secondary btn-small" onClick={() => onOpenSettings('ventana')}>
+                        {t('welcome.change')}
+                      </button>
+                    }
+                  />
+                ) : hotkeyDone ? (
+                  <StatusRow ok title={t('welcome.hotkeyDone')} />
+                ) : (
+                  <StatusRow waiting title={t('welcome.hotkeyWait')} />
+                )}
+                <ul className="w-tips">
+                  {settings.bubble ? (
+                    <li>
+                      <Companion size={18} still className="w-tip-pal" />
+                      <span>{t('welcome.tipBubble')}</span>
+                    </li>
+                  ) : null}
+                  <li>
+                    <Icon name="expand" />
+                    <span>{t('welcome.tipWindowed')}</span>
+                  </li>
+                </ul>
+              </>
+            ) : gameChar ? (
+              <>
+                <span className="w-eyebrow">{t('welcome.allSet')}</span>
+                <h2>{t('welcome.seeYou', { name: gameChar.name })}</h2>
+                <CharCard c={gameChar} />
+                <p className="w-text">{t('welcome.tryAsk')}</p>
+                <div className="w-try">
+                  {TRY.map((key) => (
+                    <button key={key} type="button" onClick={() => finish(t(key))} disabled={!!busy}>
+                      {t(key)}
+                    </button>
+                  ))}
+                </div>
+                {settings.canOpenAtLogin ? (
+                  <SwitchRow title={t('welcome.openAtLogin')} checked={openAtLogin} onChange={setOpenAtLogin} />
+                ) : null}
+              </>
+            ) : (
+              <>
+                {eyebrow}
+                <h2>{t('welcome.readyTitle')}</h2>
+                {addon?.installedVersion ? (
+                  <StatusRow
+                    waiting
+                    title={t('welcome.waitingTitle')}
+                    sub={
+                      wowOpen === null ? null : (
+                        <>
+                          {wowOpen ? t('welcome.waitingOpen') : t('welcome.waitingClosed')}
+                          <span className="w-cmds">
+                            {(wowOpen ? ['/reload', '/arky sync'] : ['/arky sync']).map((cmd, i, all) => (
+                              <span key={cmd} className="way w-cmd">
+                                {all.length > 1 ? <span className="w-cmd-n">{i + 1}</span> : null}
+                                <code>{cmd}</code>
+                                <CopyButton text={cmd} tip={t('welcome.copyCmd')} onCopy={() => copyText(cmd)} />
+                              </span>
+                            ))}
+                          </span>
+                        </>
+                      )
+                    }
+                  />
+                ) : (
+                  <p className="hint">{t('welcome.noAddon')}</p>
+                )}
+                {settings.canOpenAtLogin ? (
+                  <SwitchRow title={t('welcome.openAtLogin')} checked={openAtLogin} onChange={setOpenAtLogin} />
+                ) : null}
+              </>
+            )}
+          </div>
           )}
-        </div>
-        )}
 
-        {notice ? <div className={`notice notice-${notice.kind} w-notice`}>{notice.text}</div> : null}
+          {notice ? <div className={`notice notice-${notice.kind} w-notice`}>{notice.text}</div> : null}
 
-        <div className="w-actions">
-          {step > STEP.intro ? (
-            <button type="button" className="btn-secondary" onClick={() => go(step - 1)} disabled={!!busy}>
-              {t('welcome.back')}
-            </button>
-          ) : null}
-          <span className="w-gap" />
-          {step === STEP.intro ? (
-            <button type="button" className="btn-primary" onClick={() => go(settings.ready ? STEP.game : STEP.account)}>
-              {t('welcome.begin')}
-            </button>
-          ) : step === STEP.account ? (
-            <button type="button" className="btn-primary" onClick={() => go(STEP.game)} disabled={!settings.ready || !!busy}>
-              {t('welcome.next')}
-            </button>
-          ) : step === STEP.game || step === STEP.hotkey ? (
-            // Hecho (addon instalado / atajo probado): "Siguiente" destacado; si no, se puede dejar para luego.
-            (step === STEP.game ? addonReady : hotkeyDone || !settings.hotkeyActive) ? (
-              <button type="button" className="btn-primary" data-pulse={(step === STEP.hotkey && hotkeyDone) || undefined} onClick={() => go(step + 1)} disabled={!!busy}>
+          <div className="w-actions">
+            {step > STEP.intro ? (
+              <button type="button" className="btn-secondary" onClick={() => go(step - 1)} disabled={!!busy}>
+                {t('welcome.back')}
+              </button>
+            ) : null}
+            <span className="w-gap" />
+            {step === STEP.intro ? (
+              <button type="button" className="btn-primary" onClick={() => go(settings.ready ? STEP.game : STEP.account)}>
+                {t('welcome.begin')}
+              </button>
+            ) : step === STEP.account ? (
+              <button type="button" className="btn-primary" onClick={() => go(STEP.game)} disabled={!settings.ready || !!busy}>
                 {t('welcome.next')}
               </button>
+            ) : step === STEP.game || step === STEP.hotkey ? (
+              // Hecho (addon instalado / atajo probado): "Siguiente" destacado; si no, se puede dejar para luego.
+              (step === STEP.game ? addonReady : hotkeyDone || !settings.hotkeyActive) ? (
+                <button type="button" className="btn-primary" data-pulse={(step === STEP.hotkey && hotkeyDone) || undefined} onClick={() => go(step + 1)} disabled={!!busy}>
+                  {t('welcome.next')}
+                </button>
+              ) : (
+                <button type="button" className="btn-secondary" onClick={() => go(step + 1)} disabled={!!busy}>
+                  {t('welcome.skip')}
+                </button>
+              )
             ) : (
-              <button type="button" className="btn-secondary" onClick={() => go(step + 1)} disabled={!!busy}>
-                {t('welcome.skip')}
+              <button type="button" className="btn-primary" onClick={() => finish()} disabled={!!busy}>
+                {t('welcome.start')}
               </button>
-            )
-          ) : (
-            <button type="button" className="btn-primary" onClick={() => finish()} disabled={!!busy}>
-              {t('welcome.start')}
-            </button>
-          )}
+            )}
+          </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Mientras dura la bienvenida no hay barra de título: maximizar y cerrar van en la esquina de la ventana
+ * (fuera de la tarjeta), con las mismas clases que en la barra de arriba para que cada tema los vista igual.
+ */
+function WindowBar() {
+  const t = useT();
+  return (
+    <div className="w-top">
+      <MaximizeButton />
+      <button type="button" className="ib win-btn close-btn" aria-label={t('titlebar.hide')} data-tip={t('titlebar.hide')} onClick={() => window.arky.hide()}>
+        <Icon name="x" />
+      </button>
     </div>
   );
 }

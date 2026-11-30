@@ -12,8 +12,8 @@ import type { Mascot, Skin } from './types';
 // listo (saltito feliz al terminar) o error (carita triste). `still` lo deja quieto.
 //
 // Cómo se ve (Ajustes → Apariencia → Mascota) sale de la opción guardada (skin.ts), o de `variant` si se le pasa: la de
-// siempre, vestida o un botón sin cara; y con qué estilo (data-style: el del tema o el que se elija aparte). «Oculta» solo
-// la quita del chat (styles.css, con <html data-mascot>); donde se pinte igualmente, se ve la de siempre.
+// siempre, vestida o un botón sin cara; y con qué estilo (data-style: el del tema o el que se elija aparte). «Oculta» la quita
+// del chat (styles.css, con <html data-mascot>) y del botón flotante; donde se pinte igualmente, se ve la de siempre.
 
 const STAR = 'M12 1.8c.7 5.2 2.9 8.3 8.2 9.2-5.3.9-7.5 4-8.2 9.2-.7-5.2-2.9-8.3-8.2-9.2C9.1 10.1 11.3 7 12 1.8Z';
 const LOOK_RANGE = 220; // a esta distancia (px) o más, mira del todo hacia ese lado

@@ -6,12 +6,12 @@ import Seg from './Seg';
 import { Doll, ItemCard, type ItemHover } from './Inventory';
 import { CopyButton } from './WayButton';
 import { equipmentAttachment, itemAttachment, professionAttachment, questAttachment } from './attachments';
-import { CLASS_FILE_COLORS, qualityColor } from './wow';
+import { qualityColor } from './wow';
 import { FALLBACK_ICON, fold, groupItems, ringColor } from './gear';
 import { useLang, useT, type T, type TKey } from './i18n';
 import { HuellasDayNav, HuellasFreshBadge, HuellasPanel, huellasRailTip, useHuellasFresh } from './Huellas';
-import { ResumenPanel, useResumen } from './Resumen';
-import { Coins } from './prices';
+import Market from './Market';
+import { Coins, daysSince } from './prices';
 import { toast } from './toast';
 import type { Attachment, ContextSummary, ItemDetail, QuestDetail, RightPanel } from './types';
 
@@ -40,8 +40,6 @@ const PANELS: { id: PanelId; icon: string }[] = [
   { id: 'items', icon: 'inv_misc_bag_08' },
   { id: 'equipment', icon: 'inv_chest_chain_05' },
   { id: 'professions', icon: 'inv_pick_02' },
-  // Abajo del todo, separado de los demás: la crónica del día que va escribiendo la IA (Resumen.tsx).
-  { id: 'resumen', icon: 'inv_misc_book_09' },
 ];
 
 // Equipo (la hoja de personaje) y el Diario no tienen buscador.
@@ -128,6 +126,8 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
   const [shown, setShown] = useState<PanelId | null>(open || null);
   const railRef = useRef<HTMLElement>(null);
   const indRef = useRef<HTMLSpanElement>(null);
+  // Mercado: no es un panel, se abre en grande encima de todo (Market.tsx).
+  const [marketOpen, setMarketOpen] = useState(false);
 
   useEffect(() => {
     setSearch('');
@@ -142,22 +142,17 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
   }, [open]);
   const loading = loadingId !== null && loadingId === shown;
 
-  // Indicador del botón activo en la barra (también al cambiar el alto de la ventana: Resumen va abajo del todo).
+  // Indicador del botón activo en la barra.
   useLayoutEffect(() => {
-    const place = () => {
-      const ind = indRef.current;
-      const btn = railRef.current?.querySelector<HTMLElement>(`[data-id="${open}"]`);
-      if (!ind) return;
-      if (!btn) {
-        ind.style.opacity = '0';
-        return;
-      }
-      ind.style.opacity = '1';
-      ind.style.transform = `translateY(${btn.offsetTop + btn.offsetHeight / 2 - 15}px)`;
-    };
-    place();
-    window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
+    const ind = indRef.current;
+    const btn = railRef.current?.querySelector<HTMLElement>(`[data-id="${open}"]`);
+    if (!ind) return;
+    if (!btn) {
+      ind.style.opacity = '0';
+      return;
+    }
+    ind.style.opacity = '1';
+    ind.style.transform = `translateY(${btn.offsetTop + btn.offsetHeight / 2 - 15}px)`;
   }, [open]);
 
   const details = game?.details;
@@ -202,15 +197,6 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
     }
   }, [lastDate, hDate]);
 
-  // Resumen: los mismos días que el Diario (al abrirlo, el último); el número de la barra son los trozos sin leer.
-  const resumenOpen = open === 'resumen';
-  const { view: rView, unread: rUnread, markFrom: rMark } = useResumen(game, resumenOpen);
-  const [rDate, setRDate] = useState<string | null>(null);
-  useEffect(() => {
-    if (resumenOpen) setRDate(null);
-  }, [resumenOpen]);
-  const rDay = hDays.find((d) => d.date === rDate) ?? hDays[hDays.length - 1] ?? null;
-
   const bagUsed = counts ? counts.bagSlots - counts.bagFree : 0;
   const railCount: Record<PanelId, string> = {
     quests: counts ? String(counts.quests) : '',
@@ -218,7 +204,6 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
     equipment: counts ? String(counts.equipment) : '',
     professions: game?.professions?.length ? String(game.professions.length) : '',
     huellas: '',
-    resumen: rUnread ? String(rUnread) : '',
   };
   const bagsAlmostFull = counts ? counts.bagSlots > 0 && counts.bagFree / counts.bagSlots < 0.2 : false;
   const railTip: Record<PanelId, string> = {
@@ -231,8 +216,17 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
       ? t('panel.railProfessions', { list: game.professions.map((p) => `${p.name} ${p.rank}`).join(', ') })
       : t('panel.professions'),
     huellas: huellasRailTip(t, huellas, lang, hFresh),
-    resumen: rUnread ? t('panel.railResumenNew', { n: rUnread }) : t('panel.railResumen'),
   };
+  // Mercado: cuántos precios hay, de cuándo, y el número del botón: lo de tus bolsas que vale más en la subasta.
+  const market = game?.market ?? null;
+  const marketGain = (details?.items ?? []).filter((it) => it.auctionGain).length;
+  const marketDays = market?.lastAt ? daysSince(market.lastAt) : null;
+  const marketTip = market
+    ? t('market.railTip', {
+        n: market.total.toLocaleString(lang === 'es' ? 'es-ES' : 'en-US'),
+        day: marketDays === 0 ? t('market.today') : marketDays === 1 ? t('market.yesterday') : t('time.days', { n: marketDays ?? 0 }),
+      })
+    : t('market.railNone');
 
   const attach = (a: Attachment, el: Element | null) => {
     if (attachedKeys.has(a.key)) {
@@ -433,17 +427,6 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
         fresh={hFresh}
         noAddon={noAddon}
         faction={character?.faction}
-      />
-    );
-  } else if (shown === 'resumen') {
-    body = (
-      <ResumenPanel
-        view={rView}
-        day={rDay}
-        markFrom={rMark}
-        who={character?.name ? { name: character.name, color: CLASS_FILE_COLORS[character.classFile] ?? '' } : undefined}
-        noAddon={noAddon}
-        onWrite={(date) => void window.arky.resumenWrite(date)}
       />
     );
   } else if (shown && shown !== 'professions' && !details) {
@@ -668,7 +651,6 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
             <div className="p-head">
               {/* Diario: primero la fecha, luego el título y el badge de lo nuevo desde el último /reload */}
               {shown === 'huellas' && hDay ? <HuellasDayNav days={hDays} day={hDay} onDay={setHDate} /> : null}
-              {shown === 'resumen' && rDay ? <HuellasDayNav days={hDays} day={rDay} onDay={setRDate} /> : null}
               <h2>
                 {t(`panel.${shown}` as TKey)}
                 {headCount ? <span className="pc">{headCount}</span> : null}
@@ -740,7 +722,7 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
               </div>
             ) : null}
             <div
-              className={`p-body ${shown === 'huellas' || shown === 'resumen' ? 'fill' : ''}`}
+              className={`p-body ${shown === 'huellas' ? 'fill' : ''}`}
               key={`${shown}-${questRoutes}`}
               onScroll={() => setHover(null)}
             >
@@ -766,7 +748,7 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
             key={p.id}
             type="button"
             data-id={p.id}
-            className={`rbtn ${p.id === 'huellas' && hUnseen ? 'fresh' : ''} ${p.id === 'resumen' ? 'rb-end' : ''}`}
+            className={`rbtn ${p.id === 'huellas' && hUnseen ? 'fresh' : ''}`}
             aria-pressed={open === p.id}
             data-tip={`${railTip[p.id]}\n${open === p.id ? t('panel.railClose') : t('panel.railOpen')}`}
             onClick={() => onToggle(open === p.id ? '' : p.id)}
@@ -780,7 +762,34 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
             <span className="rlabel">{t(`panel.${p.id}` as TKey)}</span>
           </button>
         ))}
+        {/* Abajo del todo, aparte de los paneles: el Mercado (la subasta entera, a pantalla completa) */}
+        <button
+          type="button"
+          data-id="market"
+          className="rbtn rb-end"
+          aria-pressed={marketOpen}
+          data-tip={[marketTip, marketGain ? t('market.railGain', { n: marketGain }) : '', t('market.railOpen')].filter(Boolean).join('\n')}
+          onClick={() => setMarketOpen(true)}
+        >
+          <Ico name="inv_misc_coin_02" px={32} alt={t('market.title')} />
+          {marketGain ? (
+            <span className="count">
+              <span>{marketGain}</span>
+            </span>
+          ) : null}
+          <span className="rlabel">{t('market.title')}</span>
+        </button>
       </nav>
+
+      <Market
+        open={marketOpen}
+        onClose={() => setMarketOpen(false)}
+        updatedAt={game?.updatedAt ?? 0}
+        onAsk={(a) => {
+          setMarketOpen(false);
+          onAttachNewChat(a);
+        }}
+      />
 
       {menu ? (
         <ContextMenu x={menu.x} y={menu.y} title={menu.attachment.label} onClose={() => setMenu(null)} items={menuItems(menu)} />

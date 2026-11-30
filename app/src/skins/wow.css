@@ -211,8 +211,14 @@
 /* Solo en la barra de arriba: un poco de aire entre los tres. En el panel, el cajón y Ajustes la X
    conserva su margen, que es el que la lleva al extremo derecho. */
 [data-wow] .titlebar .win-btn,
-[data-wow] .titlebar .close-btn {
+[data-wow] .titlebar .close-btn,
+[data-wow] .w-top .win-btn {
   margin: 0 3px;
+}
+
+/* La franja de la bienvenida, con el mismo margen que la barra de título de estos temas */
+[data-wow] .w-top {
+  padding: 4px 16px 0;
 }
 
 [data-wow] .win-btn:hover:not(:disabled),
@@ -1046,8 +1052,14 @@
   padding-right: 18px;
 }
 
-[data-wow] .m-head {
-  padding-right: 20px;
+/* Ajustes: el margen de los lados lo pone --s-pad (styles.css); el título, una placa a su medida y no tan ancha */
+[data-wow] .m-head h2 {
+  padding: 0 16px;
+}
+
+/* «Volver»: alineado con el borde de la página y separado de la placa (su aro dorado sobresale 3 px) */
+[data-wow] .m-head .ib.s-back {
+  margin: 0 14px 0 0;
 }
 
 /* «Nuevo chat»: botón verde (crear), con el mismo filo dorado que los rojos (y borde liso: el de base es de rayas) */

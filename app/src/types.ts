@@ -200,32 +200,7 @@ export interface ChatMessage extends ApiMessage {
   memory?: MemoryChange;
 }
 
-export type RightPanel = '' | 'quests' | 'items' | 'equipment' | 'professions' | 'huellas' | 'resumen';
-
-/** Un trozo del resumen del día (electron/resumen.cjs): lo que escribió la IA en un /reload. */
-export interface ResumenFrag {
-  /** Segundos del día que cuenta (desde las 0:00). */
-  from: number;
-  to: number;
-  /** Cuándo se escribió (ms). */
-  at: number;
-  text: string;
-}
-
-export interface ResumenDay {
-  title: string;
-  frags: ResumenFrag[];
-}
-
-/** El resumen del personaje de ahora: sus días (AAAA-MM-DD), cuál se está escribiendo y los errores por día. */
-export interface ResumenView {
-  key: string;
-  days: Record<string, ResumenDay>;
-  busy: string | null;
-  errors: Record<string, string>;
-  /** El jugador no deja usar los datos del juego: no se escribe. */
-  off: boolean;
-}
+export type RightPanel = '' | 'quests' | 'items' | 'equipment' | 'professions' | 'huellas';
 
 /** Huellas (addon 1.0.4): cómo te moviste un día, en metros. */
 export interface HuellasMeters {
@@ -247,6 +222,28 @@ export interface HuellasStop {
   died: boolean;
   /** Primera vez que lo pisas (desde que tienes el addon y sin contar lo explorado antes). */
   first: boolean;
+  /** Quién o qué te mató aquí (addon 1.0.6), si se supo. */
+  causes?: DeathCause[];
+}
+
+/** Quién o qué te mató (addon 1.0.6): el golpe final del resumen de muerte del juego. */
+export interface DeathCause {
+  /** El mob o el jugador ('' si fue el entorno: una caída, ahogarte...). */
+  name: string;
+  /** El ataque o hechizo ('' si fue cuerpo a cuerpo). */
+  spell: string;
+  /** Lo que quitó el golpe final. */
+  amount: number;
+  /** Si te mató el entorno: FALLING, DROWNING, FATIGUE, FIRE, LAVA o SLIME; si no, ''. */
+  env: string;
+}
+
+/** Dónde moriste (addon 1.0.4): el segundo del día, el sitio en unidades del mundo y quién te mató (1.0.6). */
+export interface HuellasGrave {
+  t: number;
+  x: number;
+  y: number;
+  by?: DeathCause;
 }
 
 export interface HuellasDay {
@@ -282,8 +279,13 @@ export interface HuellasDay {
   slept: string | null;
   /** La traza (addon 1.0.4): por donde fuiste, tal como la guarda el addon (src/trail.ts la lee). Vacía antes. */
   trail?: string[];
+  /**
+   * La hora del recorrido (addon 1.0.6), tal como la guarda el addon (src/replay.ts la lee): marcas de 11 caracteres
+   * (la línea de la traza, dónde estabas y el segundo del día). Vacía antes: el repaso estima las horas.
+   */
+  trailTimes?: string;
   /** Dónde moriste (addon 1.0.4): el segundo del día y el sitio en unidades del mundo (en mazmorras no hay). */
-  deathsAt?: { t: number; x: number; y: number }[];
+  deathsAt?: HuellasGrave[];
   /** Los mobs que mataste (addon 1.0.4), tal como los guarda el addon (src/trail.ts, decodeKills), y sus nombres. */
   kills?: string;
   killNames?: string[];
@@ -468,6 +470,8 @@ export interface GameCharacter {
   instance: string;
   classIcon: string | null;
   portrait: string | null;
+  /** Retrato nuevo (addon 1.0.6), recortado de los archivos del juego: ruta para arkymap://t/…, o null. */
+  portraitArt?: string | null;
   /** Experiencia actual, la que falta para subir (0 = sin dato o nivel máximo) y la de descanso. */
   xp?: number;
   xpMax?: number;
@@ -481,6 +485,25 @@ export interface Profession {
   icon: string;
 }
 
+/** Un personaje del desplegable de la cabecera (electron/characters.cjs). */
+export interface CharacterOption {
+  key: string;
+  name: string;
+  surname: string;
+  className: string;
+  classFile: string;
+  race: string;
+  level: number;
+  zone: string;
+  portrait: string | null;
+  portraitArt: string | null;
+  classIcon: string | null;
+  /** Cuándo se guardaron sus datos por última vez (ms). */
+  updatedAt: number | null;
+  /** El último con el que se jugó (el que sigue la app). */
+  last: boolean;
+}
+
 export interface ContextSummary {
   available: boolean;
   error?: string;
@@ -491,6 +514,10 @@ export interface ContextSummary {
   locale?: string;
   /** La clave del personaje en ArkyDB («Nombre-Apellido» en Forever, «Nombre-Reino» en el resto). */
   charKey?: string;
+  /** ¿Es el último con el que se jugó? false: elegido en la cabecera, con los datos de cuando se guardaron. */
+  latest?: boolean;
+  /** Todos los personajes del archivo del addon, el último con el que se jugó primero. */
+  characters?: CharacterOption[];
   character?: GameCharacter;
   stats?: PlayerStats | null;
   professions?: Profession[];
@@ -509,9 +536,141 @@ export interface ContextSummary {
   questieDB?: boolean;
   /** Precios de la subasta que exportó el addon desde Auctionator (null si no hay). */
   auction?: { addon: string; realm: string; count: number; newestAt: number | null } | null;
+  /** Mercado: los precios del archivo de Auctionator (null si no se puede leer). */
+  market?: { total: number; lastAt: number | null; scanAt: number | null } | null;
   /** Huellas (addon 1.0.4): lo que hace cada día; null si el addon es anterior. */
   huellas?: HuellasSummary | null;
   errors?: string[];
+}
+
+// ---------- Mercado (electron/market.cjs) ----------
+
+/** Una fila del Mercado: un objeto (o una variante «… del oso») con su precio y los últimos 21 días. */
+export interface MarketRow {
+  key: string;
+  id: number;
+  /** '' si el juego aún no ha dado su nombre. */
+  name: string;
+  q: number | null;
+  c: number | null;
+  s: number | null;
+  slot: string;
+  slotName: string;
+  className: string;
+  subName: string;
+  ilvl: number | null;
+  req: number | null;
+  vendor: number | null;
+  /** Lo más barato del último escaneo (cobre por unidad). */
+  price: number;
+  /** Cuántos había a la venta ese día. */
+  qty: number;
+  day: number | null;
+  dayAt: number | null;
+  /** Cambio desde el escaneo anterior de ese objeto (0,12 = +12 %). */
+  chg: number;
+  prevDay: number | null;
+  prevPrice: number | null;
+  /** [día, lo más barato] de los últimos 21 días con escaneo. */
+  spark: [number, number][];
+}
+
+export interface MarketCategory {
+  /** La clase de objeto del juego ('-1': sin datos todavía). */
+  id: string;
+  name: string;
+  n: number;
+  subs: { id: string; name: string; n: number }[];
+  slots: { id: string; name: string; n: number }[];
+}
+
+export interface MarketOverview {
+  available: boolean;
+  realm?: string;
+  total?: number;
+  named?: number;
+  missing?: number;
+  /** ¿El addon ya guarda la clase y el nombre de cada objeto (1.0.6)? */
+  hasInfo?: boolean;
+  lastDay?: number | null;
+  lastAt?: number | null;
+  prevAt?: number | null;
+  scanAt?: number | null;
+  histDays?: number;
+  cats?: MarketCategory[];
+  movers?: MarketRow[];
+}
+
+export interface MarketQuery {
+  cat?: string;
+  sub?: string;
+  slot?: string;
+  q?: string;
+  sort?: 'name' | 'price' | 'qty' | 'chg' | 'ilvl' | 'req';
+  dir?: 'asc' | 'desc';
+  page?: number;
+  minReq?: number;
+  maxReq?: number;
+  minQ?: number;
+  /** Clave de un objeto: devuelve la página donde está. */
+  find?: string;
+}
+
+export interface MarketPage<R> {
+  total: number;
+  page: number;
+  pages: number;
+  pageSize?: number;
+  rows: R[];
+}
+
+export interface MarketChar {
+  key: string;
+  name: string;
+  className: string;
+  classFile: string;
+  race: string;
+  level: number;
+  money: number;
+  /** Retrato de la raza (icono de Blizzard) y, con el addon 1.0.6, el nuevo sacado del juego (arkymap://t/…). */
+  portrait: string | null;
+  portraitArt: string | null;
+  classIcon: string | null;
+  /** Lo que el juego dice que sabe usar (addon 1.0.6): "clase:subclase" de objeto; null si no se sabe. */
+  profs: string[] | null;
+  updatedAt: number | null;
+  /** Lo que valdría en la subasta lo que lleva. */
+  value?: number;
+}
+
+export interface MarketItem extends MarketRow {
+  /** [día, fecha (ms), lo más barato, lo más caro, a la venta]. */
+  hist: [number, number, number, number, number][];
+  owned: { char: MarketChar; n: number }[];
+  /** Todos tus personajes de esta subasta. */
+  chars: MarketChar[];
+}
+
+export interface MarketMineRow {
+  char: string;
+  id: number;
+  key: string | null;
+  name: string;
+  q: number | null;
+  count: number;
+  price: number;
+  vendor: number;
+  v: { k: 'ah' | 'shop' | 'no'; gain?: number; why?: 'quest' | 'bound' | 'little' | 'noPrice' };
+}
+
+/** Columnas por las que se ordena «Lo que llevas» ('what': lo que conviene subastar primero). */
+export type MineSort = 'name' | 'char' | 'count' | 'ah' | 'shop' | 'what';
+
+export interface MarketMine extends MarketPage<MarketMineRow> {
+  chars: MarketChar[];
+  totals: { ah: number; shop: number; gain: number; money: number };
+  counts: { all: number; ah: number; shop: number; no: number };
+  cut: number;
 }
 
 export interface ContextState {
@@ -543,6 +702,10 @@ export interface ArkyBridge {
   listModels(): Promise<{ ok: boolean; models?: ModelOption[]; error?: string }>;
   getContext(): Promise<ContextState>;
   refreshContext(): Promise<ContextState>;
+  /** Ver otro personaje ('' = el último con el que se jugó). */
+  selectCharacter(key: string): Promise<ContextState>;
+  /** De qué personaje es cada chat antiguo: { id: clave, o '' si no se sabe }; null sin datos del juego. */
+  assignChats(items: { id: string; at: number }[]): Promise<Record<string, string> | null>;
   installAddon(): Promise<AddonInstallResult>;
   /** Elegir la carpeta de WoW con el explorador. */
   pickWowFolder(): Promise<{ ok: boolean; canceled?: boolean; error?: string; state: ContextState }>;
@@ -556,7 +719,8 @@ export interface ArkyBridge {
   onContext(cb: (s: ContextState) => void): () => void;
   signIn(opts?: { forceConsent?: boolean }): Promise<AuthResult>;
   signOut(): Promise<AuthResult>;
-  sendChat(requestId: string, messages: ApiMessage[]): Promise<ChatResult>;
+  /** charKey: el personaje del chat ('' = el que se ve). */
+  sendChat(requestId: string, messages: ApiMessage[], charKey?: string): Promise<ChatResult>;
   abortChat(requestId: string): void;
   onChunk(cb: (p: { requestId: string; delta: string }) => void): () => void;
   onShown(cb: () => void): () => void;
@@ -571,14 +735,22 @@ export interface ArkyBridge {
   onMaximized(cb: (maximized: boolean) => void): () => void;
   /** Cambió el tamaño de la letra (Ctrl + y Ctrl −): en %, y si ya estaba en el mínimo o el máximo. */
   onZoom(cb: (z: { percent: number; limit: 'min' | 'max' | null }) => void): () => void;
-  /** Resumen del día: lo que hay, escribir ya lo que falte de un día, y aviso cuando cambia. */
-  resumenGet(): Promise<ResumenView | null>;
-  resumenWrite(date: string): Promise<ResumenView | null>;
-  onResumen(cb: (view: ResumenView) => void): () => void;
   setSidebar(open: boolean): Promise<PublicSettings>;
   setRightPanel(panel: RightPanel): Promise<PublicSettings>;
   /** Nombre del icono de cada objeto (por id); null si no se encontró. */
   getItemIcons(ids: number[]): Promise<Record<string, string | null>>;
+  /** Mercado (electron/market.cjs): portada, una página de la lista, filas sueltas, la ficha y lo que llevas. */
+  marketOverview(): Promise<MarketOverview>;
+  marketQuery(opts: MarketQuery): Promise<MarketPage<MarketRow>>;
+  marketRows(keys: string[]): Promise<MarketRow[]>;
+  marketItem(key: string): Promise<MarketItem | null>;
+  marketMine(opts: {
+    who?: string;
+    filter?: 'all' | 'ah' | 'shop' | 'no';
+    page?: number;
+    sort?: MineSort;
+    dir?: 'asc' | 'desc';
+  }): Promise<MarketMine | null>;
   /** Tooltip del objeto (HTML de Wowhead, sin limpiar) en el idioma pedido. */
   getItemTooltip(id: number, lang: 'es' | 'en'): Promise<string | null>;
   memoryList(): Promise<MemoryItem[]>;

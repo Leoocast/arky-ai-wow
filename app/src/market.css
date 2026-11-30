@@ -1,0 +1,1495 @@
+/* Mercado (Market.tsx): la casa de subastas a pantalla completa dentro de la ventana, como el mapa en grande del Diario. */
+
+/* El botón de la barra, abajo del todo (donde estaba Resumen) */
+.rbtn.rb-end {
+  margin-top: auto;
+}
+
+.rbtn[data-id='market'][aria-pressed='true'] {
+  background: var(--surface-2);
+}
+
+/* ---------- La ventana del mercado: tapa toda la app, como el mapa en grande del Diario ---------- */
+.mk {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  padding: 14px;
+  background: rgba(4, 6, 10, 0.62);
+  animation: mkIn 0.18s ease-out;
+}
+
+.mk[hidden] {
+  display: none;
+}
+
+@keyframes mkIn {
+  from {
+    opacity: 0;
+  }
+}
+
+.mk-box {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1px solid var(--border-2);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+  animation: mkBox 0.28s var(--out);
+}
+
+@keyframes mkBox {
+  from {
+    transform: scale(0.985);
+  }
+}
+
+/* Cabecera: mueve la ventana, como la barra que tapa */
+.mk-h {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-2);
+}
+
+.mk-h .ico {
+  --ico-radius: 8px;
+}
+
+.mk-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin-right: 6px;
+}
+
+.mk-title h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.mk-title span {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.mk-title span b {
+  color: var(--horde);
+  font-weight: 600;
+}
+
+.mk-h .seg button {
+  padding: 5px 12px;
+}
+
+.mk-search {
+  flex: 1;
+  max-width: 380px;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--faint);
+  transition: border-color 0.15s;
+}
+
+.mk-search:focus-within {
+  border-color: rgba(var(--accent-rgb), 0.6);
+}
+
+.mk-search .i {
+  width: 15px;
+  height: 15px;
+}
+
+.mk-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.mk-search kbd {
+  font: 600 10.5px var(--mono);
+  color: var(--faint);
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border-2);
+}
+
+.mk-when {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.mk-when::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 3px rgba(60, 207, 114, 0.15);
+}
+
+.mk-when.old::before {
+  background: var(--warn);
+  box-shadow: 0 0 0 3px rgba(242, 184, 75, 0.15);
+}
+
+/* ---------- Explorar: categorías, lista y ficha ---------- */
+.mk-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.mk-view {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+}
+
+.mk-view[hidden] {
+  display: none;
+}
+
+.mk-ex {
+  grid-template-columns: 214px minmax(0, 1fr) 392px;
+}
+
+.mk-side {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 8px;
+  border-right: 1px solid var(--border);
+}
+
+.mk-side h3 {
+  margin: 14px 8px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.mk-side h3:first-child {
+  margin-top: 2px;
+}
+
+.mk-cat {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+
+.mk-cat:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.mk-cat[aria-current='true'] {
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.mk-cat .ico {
+  --ico-radius: 5px;
+}
+
+.mk-cat .n {
+  margin-left: auto;
+  font: 500 11px var(--mono);
+  color: var(--faint);
+}
+
+.mk-cat .mk-chg {
+  margin-left: auto;
+}
+
+.mk-cat .nm {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mk-side-note {
+  margin: 6px 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--faint);
+}
+
+/* La lista del centro: lo que se mueve arriba y la tabla; el scroll va dentro de la tabla */
+.mk-list {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.mk-movers {
+  flex: none;
+  padding: 12px 14px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.mk-movers h3,
+.mk-sec-h {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.mk-movers-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mk-mover {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: 9px;
+  row-gap: 1px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  transition:
+    border-color 0.15s,
+    background 0.15s;
+}
+
+.mk-mover:hover {
+  border-color: var(--border-2);
+  background: var(--surface-2);
+}
+
+.mk-mover .ico {
+  grid-row: span 2;
+}
+
+.mk-mover .nm {
+  font-size: 12.5px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mk-mover .ln {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.mk-chg {
+  font: 600 11.5px var(--mono);
+  white-space: nowrap;
+}
+
+.mk-chg.up {
+  color: var(--ok);
+}
+
+.mk-chg.down {
+  color: var(--err);
+}
+
+.mk-chg.flat {
+  color: var(--faint);
+}
+
+/* Tabla */
+.mk-table {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.mk-tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 118px 86px 118px 70px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+}
+
+.mk-th {
+  flex: none;
+  height: 34px;
+  border-bottom: 1px solid var(--border);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--faint);
+}
+
+.mk-th button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.mk-th button:hover,
+.mk-th button[data-on] {
+  color: var(--text);
+}
+
+.mk-th .r,
+.mk-tr .r {
+  justify-self: end;
+}
+
+.mk-th button[data-on]::after {
+  content: '';
+  border: 4px solid transparent;
+  border-top-color: currentColor;
+  margin-top: 4px;
+}
+
+.mk-th button[data-on='asc']::after {
+  border-top-color: transparent;
+  border-bottom-color: currentColor;
+  margin: 0 0 4px;
+}
+
+.mk-rows {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 0 10px;
+}
+
+.mk-row {
+  height: 44px;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  border-radius: 0;
+}
+
+.mk-row:hover {
+  background: var(--surface);
+}
+
+.mk-row[aria-current='true'] {
+  background: rgba(var(--accent-rgb), 0.1);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.mk-obj {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mk-obj .ico {
+  --ico-radius: 6px;
+}
+
+.mk-obj .tx {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mk-obj .nm {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mk-obj .sub {
+  font-size: 11.5px;
+  color: var(--faint);
+  white-space: nowrap;
+}
+
+.mk-obj .sub .have {
+  color: var(--warn);
+}
+
+.mk-num {
+  font: 500 12px var(--mono);
+  color: var(--muted);
+}
+
+.mk-spark {
+  width: 110px;
+  height: 24px;
+  overflow: visible;
+}
+
+.mk-spark polyline {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  opacity: 0.9;
+}
+
+.mk-spark circle {
+  fill: currentColor;
+}
+
+.mk-spark-none {
+  display: inline-block;
+  width: 110px;
+}
+
+.mk-empty {
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--faint);
+  font-size: 13px;
+}
+
+/* Monedas un poco más grandes en las cifras importantes */
+.mk .coins {
+  white-space: nowrap;
+}
+
+.mk-big-price .coins {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+/* ---------- Ficha ---------- */
+.mk-item {
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border-left: 1px solid var(--border);
+  background: var(--bg-2);
+}
+
+.mk-fi {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 16px 18px;
+  animation: mkFi 0.22s var(--out);
+}
+
+@keyframes mkFi {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.mk-fi-h {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mk-fi-h .ico {
+  --ico-radius: 9px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+.mk-fi-h .tx {
+  flex: 1;
+  min-width: 0;
+}
+
+.mk-fi-h h3 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.mk-fi-h .sub {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.mk-fi-h .acts {
+  display: flex;
+  gap: 2px;
+  align-self: flex-start;
+}
+
+.ib.star[aria-pressed='true'] {
+  color: #ffcf4a;
+}
+
+.ib.star[aria-pressed='true'] .i {
+  fill: currentColor;
+}
+
+.mk-price {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mk-big-price span.l,
+.mk-stack span.l,
+.mk-kv dt {
+  display: block;
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
+.mk-big-price .each {
+  margin-left: 6px;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.mk-stack {
+  text-align: right;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.mk-stack .coins {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* Consejo: qué tal está el precio ahora frente a su media */
+.mk-hint {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.mk-hint b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.mk-hint .dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+
+.mk-hint.good .dot {
+  background: var(--ok);
+}
+
+.mk-hint.bad .dot {
+  background: var(--err);
+}
+
+/* Gráfica */
+.mk-chart {
+  position: relative;
+}
+
+.mk-chart-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.mk-chart-h .mk-sec-h {
+  margin: 0;
+}
+
+.mk-chart-h .seg button {
+  padding: 2px 8px;
+  font-size: 11.5px;
+}
+
+.mk-chart-plot {
+  position: relative;
+}
+
+.mk-chart-plot svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.mk-chart .ax {
+  font: 500 10px var(--mono);
+  fill: var(--faint);
+}
+
+.mk-chart .grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.mk-chart .band {
+  fill: rgba(255, 207, 74, 0.12);
+}
+
+.mk-chart .line {
+  fill: none;
+  stroke: #ffcf4a;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.mk-chart .pt {
+  fill: var(--bg-2);
+  stroke: #ffcf4a;
+  stroke-width: 1.6;
+}
+
+.mk-chart .avail {
+  fill: var(--surface-3);
+}
+
+.mk-chart .avail.on,
+.mk-chart .pt.on {
+  fill: var(--accent);
+}
+
+.mk-chart .avg {
+  stroke: var(--muted);
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+}
+
+.mk-chart .cur {
+  stroke: var(--border-2);
+  stroke-width: 1;
+}
+
+.mk-chart-tip {
+  position: absolute;
+  top: 26px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: #0c0f14;
+  border: 1px solid #343a47;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #eef1f6;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  z-index: 1;
+}
+
+.mk-chart-tip[hidden] {
+  display: none;
+}
+
+.mk-chart-tip b {
+  display: block;
+  font-size: 12px;
+  margin-bottom: 1px;
+}
+
+.mk-chart-tip span {
+  color: #98a1b0;
+}
+
+.mk-legend {
+  display: flex;
+  gap: 14px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: var(--faint);
+}
+
+.mk-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 3px;
+  margin-right: 5px;
+  vertical-align: middle;
+  border-radius: 2px;
+  background: #ffcf4a;
+}
+
+.mk-legend i.b {
+  height: 8px;
+  background: rgba(255, 207, 74, 0.25);
+}
+
+.mk-legend i.a {
+  width: 6px;
+  height: 8px;
+  background: var(--surface-3);
+}
+
+/* Datos en dos columnas */
+.mk-kv {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+  margin: 0;
+}
+
+.mk-kv dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mk-kv dd.mono {
+  font: 600 13px var(--mono);
+}
+
+/* En tus personajes */
+.mk-own {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.mk-own-r {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  font-size: 12.5px;
+}
+
+.mk-own-r + .mk-own-r {
+  border-top: 1px solid var(--border);
+}
+
+.mk-own-r .who {
+  font-weight: 600;
+}
+
+.mk-own-r .cnt {
+  color: var(--muted);
+}
+
+.mk-own-r .coins {
+  margin-left: auto;
+}
+
+.mk-own-none {
+  padding: 9px 11px;
+  font-size: 12.5px;
+  color: var(--faint);
+}
+
+/* ---------- Lo que llevas ---------- */
+.mk-mine {
+  grid-template-columns: 282px minmax(0, 1fr);
+}
+
+.mk-char {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+.mk-char:hover {
+  background: var(--surface);
+}
+
+.mk-char[aria-current='true'] {
+  background: var(--surface-2);
+}
+
+.mk-char .who {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mk-char .lv {
+  grid-column: 1;
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
+.mk-char .val {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  align-self: center;
+  text-align: right;
+  font-size: 12px;
+}
+
+.mk-char .val small {
+  display: block;
+  font-size: 10.5px;
+  color: var(--faint);
+}
+
+.mk-mine-main {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.mk-totals {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.mk-total {
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.mk-total > span:first-child {
+  display: block;
+  font-size: 11.5px;
+  color: var(--faint);
+  margin-bottom: 3px;
+}
+
+.mk-total .coins {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.mk-total.gain {
+  border-color: rgba(60, 207, 114, 0.35);
+  background: linear-gradient(180deg, rgba(60, 207, 114, 0.09), transparent), var(--surface);
+}
+
+.mk-total.gain .coins {
+  color: var(--ok);
+}
+
+.mk-mine-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px 6px;
+}
+
+.mk-mine-bar .note {
+  margin-left: auto;
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
+.mk-tr.mine {
+  grid-template-columns: minmax(0, 1fr) 56px 112px 112px 150px;
+}
+
+.mk-tr.mine.all {
+  grid-template-columns: minmax(0, 1fr) 130px 56px 112px 112px 150px;
+}
+
+.mk-who {
+  font-size: 12px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mk-verdict {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.mk-verdict.ah {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.mk-verdict.shop {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.mk-verdict.no {
+  background: none;
+  color: var(--faint);
+  font-weight: 500;
+}
+
+.mk-verdict .coins {
+  font-size: 11px;
+}
+
+.mk-dim {
+  color: var(--faint);
+}
+
+.mk-row.mine {
+  height: 42px;
+}
+
+.mk-row.mine.off .mk-obj .nm {
+  color: var(--faint) !important;
+}
+
+/* ---------- Ventana estrecha: la ficha pasa a tapar la lista ---------- */
+@media (max-width: 1180px) {
+  .mk-ex {
+    grid-template-columns: 190px minmax(0, 1fr) 340px;
+  }
+
+  .mk-tr:not(.mine) {
+    grid-template-columns: minmax(0, 1fr) 108px 72px 64px;
+  }
+
+  .mk-tr:not(.mine) > :nth-child(4) {
+    display: none;
+  }
+
+  .mk-movers-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mk-totals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 920px) {
+  .mk-ex {
+    grid-template-columns: minmax(0, 1fr) 330px;
+  }
+
+  .mk-ex .mk-side {
+    display: none;
+  }
+
+  .mk-mine {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mk-mine .mk-side {
+    display: none;
+  }
+}
+
+/* ---------- Páginas ---------- */
+.mk-pager {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 6px 10px 6px 14px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-2);
+}
+
+.mk-pager:empty {
+  display: none;
+}
+
+.mk-pager .info {
+  font: 500 11.5px var(--mono);
+  color: var(--faint);
+}
+
+.mk-pager .pages {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.mk-pager .ib {
+  width: 30px;
+  height: 30px;
+}
+
+.mk-pager .pn {
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: 600 12px var(--mono);
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.mk-pager .pn:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.mk-pager .pn[aria-current='true'] {
+  background: var(--surface-3);
+  color: var(--text);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+}
+
+.mk-pager .gap {
+  min-width: 18px;
+  text-align: center;
+  color: var(--faint);
+  font: 600 12px var(--mono);
+}
+
+.mk .coin {
+  width: 12px;
+  height: 12px;
+}
+
+.mk-big-price .coins .coin {
+  width: 16px;
+  height: 16px;
+}
+
+.mk-total .coins .coin {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---------- Retratos de los personajes (como en la cabecera de la app) ---------- */
+.mk-av {
+  --av: 34px;
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  width: var(--av);
+  height: var(--av);
+  border-radius: calc(var(--av) * 0.26);
+  border: 2px solid var(--cls);
+  background: var(--surface-2);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--cls) 14%, transparent);
+}
+
+.mk-av > .ico {
+  --ico-radius: calc(var(--av) * 0.2);
+  width: 100%;
+  height: 100%;
+}
+
+.mk-av .badge {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: grid;
+  border-radius: 5px;
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+.mk-av .badge .ico {
+  --ico-radius: 4px;
+}
+
+.mk-char {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 11px;
+  align-items: center;
+  padding: 9px 10px;
+}
+
+.mk-char > .mk-av,
+.mk-char > .mk-av-stack {
+  grid-row: 1 / span 2;
+}
+
+.mk-char .who,
+.mk-char .lv {
+  grid-column: 2;
+}
+
+.mk-char .val {
+  grid-column: 3;
+}
+
+.mk-char[aria-current='true'] .mk-av .badge {
+  box-shadow: 0 0 0 2px var(--surface-2);
+}
+
+/* Todos: los retratos montados uno encima de otro */
+.mk-av-stack {
+  display: grid;
+  grid-template-columns: repeat(2, 19px);
+  grid-template-rows: repeat(2, 19px);
+  width: 38px;
+  height: 38px;
+}
+
+.mk-av-stack .ico {
+  --ico-radius: 5px;
+  width: 21px;
+  height: 21px;
+  box-shadow: 0 0 0 2px var(--bg-2);
+}
+
+.mk-who {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.mk-who > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mk-own-r {
+  gap: 9px;
+}
+
+/* ---------- Solo en la app ---------- */
+
+/* Equipo: una columna más con el nivel para usarlo */
+.mk-tr.gear:not(.mine) {
+  grid-template-columns: minmax(0, 1fr) 56px 118px 86px 110px 70px;
+}
+
+/* Subcategorías (las del juego: tela, cuero, malla…) debajo de la categoría elegida */
+.mk-subs {
+  display: flex;
+  flex-direction: column;
+  margin: 2px 0 6px 21px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border);
+}
+
+.mk-sub {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--faint);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.mk-sub:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+.mk-sub[aria-current='true'] {
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.mk-sub .nm {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mk-sub .n {
+  margin-left: auto;
+  font: 500 11px var(--mono);
+  color: var(--faint);
+}
+
+/* Filtros del equipo: ranura y niveles */
+.mk-filters {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.mk-filters label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.mk-filters select,
+.mk-filters input {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12.5px;
+}
+
+.mk-filters input {
+  width: 64px;
+  font-family: var(--mono);
+}
+
+.mk-filters select:focus,
+.mk-filters input:focus {
+  outline: none;
+  border-color: rgba(var(--accent-rgb), 0.6);
+}
+
+/* Avisos encima de la lista */
+.mk-note {
+  flex: none;
+  margin: 10px 14px 0;
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.mk-note.warn {
+  background: var(--warn-bg);
+  border-color: rgba(242, 184, 75, 0.35);
+  color: var(--warn);
+}
+
+.mk-empty.big {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.mk-empty.big b {
+  font-size: 15px;
+  color: var(--text);
+}
+
+.mk-empty.big span {
+  max-width: 420px;
+  line-height: 1.5;
+}
+
+/* Retrato nuevo, recortado del juego */
+.mk-av > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: calc(var(--av) * 0.2);
+}
+
+div.mk-row {
+  cursor: default;
+}
+
+div.mk-row:hover {
+  background: none;
+}
+
+.mk-row[aria-current='false'] {
+  box-shadow: none;
+}
+
+.mk-h .seg {
+  flex: none;
+}
+
+/* Detalle del objeto: su tooltip del juego, como al pasar el ratón en la mochila */
+.mk-wtt {
+  font-size: 12.5px;
+  white-space: normal;
+}
+
+.mk-wtt.empty {
+  min-height: 52px;
+}
+
+.mk-wtt-note {
+  margin: -8px 2px 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--faint);
+}
+
+/* La barra de arriba de la app (la que mueve la ventana) queda debajo del Mercado: Electron le da prioridad y se
+   comería los clics de las pestañas. El Mercado no arrastra; su cabecera sí, como la barra que tapa, menos lo que se
+   pulsa. */
+.mk {
+  -webkit-app-region: no-drag;
+}
+
+.mk-h {
+  -webkit-app-region: drag;
+}
+
+.mk-h button,
+.mk-h input,
+.mk-h label,
+.mk-h .seg,
+.mk-h .mk-when {
+  -webkit-app-region: no-drag;
+}
+
+/* Pestañas con más superficie */
+.mk-h .seg button {
+  min-height: 30px;
+  padding: 6px 14px;
+}
+
+/* Favoritos: la lista y la ficha */
+.mk-fav {
+  grid-template-columns: minmax(0, 1fr) 392px;
+}
+
+/* Quién puede ponérselo */
+.mk-use .mk-own-r .who {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mk-use-v {
+  margin-left: auto;
+  flex: none;
+  max-width: 62%;
+  text-align: right;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--faint);
+}
+
+.mk-use-v.ok {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.mk-use-v.level,
+.mk-use-v.learn {
+  color: var(--warn);
+}
+
+.mk-use-note {
+  margin: 6px 2px 0;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--faint);
+}
+
+@media (max-width: 1180px) {
+  .mk-fav {
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+}
+
+@media (max-width: 920px) {
+  .mk-fav {
+    grid-template-columns: minmax(0, 1fr) 330px;
+  }
+}
+
+/* Título y, a su lado, cuándo se actualizaron los precios */
+.mk-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.mk-title-row .mk-when {
+  font-size: 11.5px;
+  font-weight: 500;
+}
