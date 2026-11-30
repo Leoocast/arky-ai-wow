@@ -39,7 +39,7 @@
 - **Guías de YouTube.** Los vídeos de las respuestas se ven en el chat o en un mini reproductor flotante encima del juego mientras sigues jugando. El reproductor lleva sus propios controles (pausa, barra para saltar y volumen) y se mueve arrastrando el vídeo.
 - **Búsqueda web** para parches, misiones y objetos nuevos que la IA aún no conoce.
 - **Memoria entre chats.** Dile «recuerda que…» u «olvida que…», o gestiónala en Ajustes → Memoria. Cada recuerdo apunta con qué personaje jugabas, así lo de un personaje solo vale para ese.
-- **Temas.** Moderno (el de por defecto) y Clásico, hechos a partir de los menús de WoW, o el azul oscuro de siempre. Se eligen en Ajustes → Apariencia, junto con cómo se ve Arky: la original, vestida con un tema, solo el botón u oculta.
+- **Temas.** Moderno (el de por defecto) y Clásico, hechos a partir de los menús de WoW, Juego, con las texturas y fuentes reales de tu juego, o el azul oscuro de siempre. Se eligen en Ajustes → Apariencia, junto con cómo se ve Arky: la original, vestida con un tema, solo el botón u oculta.
 - **Botón flotante.** Arky flota sobre el juego: un clic abre el chat y te avisa cuando llegó una respuesta con el chat oculto. Puede verse solo encima del juego, siempre o nunca (Ajustes → General). Con Arky oculta (Ajustes → Apariencia) tampoco hay botón flotante.
 - **Español e inglés.** La interfaz usa el idioma de tu cliente de WoW. La IA responde en el idioma en que le escribas.
 
@@ -63,7 +63,7 @@
 
 ## Instalación
 
-1. Descarga `Arky-AI-Setup-1.0.0-beta.10.exe` de [la última versión](https://github.com/Leoocast/arky-ai-wow/releases/latest) y ábrelo. Se instala solo para tu usuario de Windows (sin permisos de administrador) y abre Arky AI al terminar.
+1. Descarga `Arky-AI-Setup-1.0.0-beta.10.1.exe` de [la última versión](https://github.com/Leoocast/arky-ai-wow/releases/latest) y ábrelo. Se instala solo para tu usuario de Windows (sin permisos de administrador) y abre Arky AI al terminar.
 
    > El instalador aún no está firmado, así que Windows SmartScreen puede decir «Windows protegió su PC». Pulsa **Más información → Ejecutar de todas formas**.
 
@@ -105,7 +105,7 @@ Cuando una versión nueva de la app trae un addon más reciente, el addon se act
 
 - **Seguro para tu cuenta de WoW.** Arky AI no toca el cliente del juego: no lee su memoria, no envía teclas ni mueve a tu personaje. Es solo una ventana encima del juego, como el overlay de Discord.
 - **El addon solo lee.** Guarda los datos de tu personaje en el archivo SavedVariables del propio WoW (`WTF\Account\<cuenta>\SavedVariables\ArkyAI.lua`) al hacer `/reload`, cerrar sesión o salir, también el Diario de tus últimos 120 días. No automatiza nada ni se conecta a internet.
-- **El mapa del Diario se lee de tu PC.** Arky AI lee el mapa de OpenMap de tu carpeta `Interface\AddOns\OpenMap`, y el minimapa y los mapas de las capitales de los propios archivos del juego, sin cambiar nada. Nada de ese arte va en el instalador: es de Blizzard.
+- **El mapa del Diario se lee de tu PC.** Arky AI lee el mapa de OpenMap de tu carpeta `Interface\AddOns\OpenMap`, y el minimapa y los mapas de las capitales de los propios archivos del juego, sin cambiar nada. Las monedas de los precios y las texturas y fuentes del tema Juego también salen de ahí. Nada de ese arte va en el instalador: es de Blizzard.
 - **El Mercado lee el archivo de Auctionator.** Los precios y su historial salen de `SavedVariables\Auctionator.lua`, que se lee sin cambiarlo. Arky AI no descarga precios de ningún sitio.
 - **La IA solo recibe lo que cada pregunta necesita.** Personaje, ubicación, misiones y profesiones siempre; bolsas, equipo, talentos o reputaciones solo si preguntas por eso. Puedes desactivar los datos del juego en Ajustes.
 - **Tus datos se quedan en tu PC.** Chats, memoria, ajustes e imágenes están en `%APPDATA%\Arky AI`. La sesión de ChatGPT y las claves de API se guardan cifradas con DPAPI de Windows. *Cerrar sesión* en Ajustes revoca la sesión de ChatGPT.
