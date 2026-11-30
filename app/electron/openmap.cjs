@@ -565,4 +565,4 @@ function createOpenMap({ getWowPath, getMapFrame = () => null, cacheDir = '' }) 
   };
 }
 
-module.exports = { createOpenMap, decodeBlp, readBlp, decodeTga, encodePng, readZoneArt, readMinimap, crop };
+module.exports = { createOpenMap, decodeBlp, readBlp, decodeTga, encodePng, readZoneArt, readMinimap, crop, readFlavor };

@@ -55,11 +55,14 @@ const focusKeeper = createFocusKeeper();
 const isDev = !app.isPackaged && process.argv.includes('--dev');
 const startHidden = process.argv.includes('--hidden');
 
-// Texturas del juego: en %APPDATA%\Arky AI\wow-textures (son arte de Blizzard: no se suben al repositorio).
+// Texturas del juego: las saca la app de los archivos de WoW de este PC a %APPDATA%\Arky AI\wow-textures (ver
+// refreshGameTextures). Son arte de Blizzard: no se suben al repositorio.
 const gameTextures = createGameTextures({
   dirs: () => [
     path.join(app.getPath('userData'), 'wow-textures'),
   ],
+  outDir: path.join(app.getPath('userData'), 'wow-textures'),
+  getWowPath: () => settings.wowPath,
 });
 
 // El mapa de OpenMap: se lee de su carpeta en AddOns (no va en el instalador).
@@ -437,6 +440,19 @@ function setOpenAtLogin(on) {
 }
 
 // ---------- Carpeta de WoW y addon ----------
+
+let gameTexturesTimer = null;
+/**
+ * Saca de los archivos del juego las texturas que falten (las monedas, el tema Juego). Es medio segundo que
+ * bloquea, una vez por PC (y otra si cambia la carpeta de WoW): va un poco después, con la ventana ya a la vista.
+ * Si con eso ya las hay, la interfaz se entera.
+ */
+function refreshGameTextures(delay = 500) {
+  clearTimeout(gameTexturesTimer);
+  gameTexturesTimer = setTimeout(() => {
+    if (gameTextures.fromGame() && win && !win.isDestroyed()) win.webContents.send('settings:changed', publicSettings());
+  }, delay);
+}
 
 /** Si no hay carpeta de WoW guardada (o ya no existe), la busca. Devuelve true si cambió. */
 function ensureWowPath() {
@@ -1155,6 +1171,7 @@ function registerIpc() {
       // Si escribe la carpeta "World of Warcraft" o la de AddOns, se corrige a la de _forever_.
       settings.wowPath = wow.normalizeWowPath(patch.wowPath) || patch.wowPath.trim();
       contextWatcher?.refresh();
+      refreshGameTextures();
     }
     if (patch.profile && typeof patch.profile === 'object') {
       for (const k of Object.keys(DEFAULT_SETTINGS.profile)) {
@@ -1231,12 +1248,14 @@ function registerIpc() {
     persistSettings();
     autoUpdateAddon();
     contextWatcher?.refresh();
+    refreshGameTextures();
     return { ok: true, state: contextState() };
   });
   ipcMain.handle('wow:detect', () => {
     if (ensureWowPath()) {
       autoUpdateAddon();
       contextWatcher?.refresh();
+      refreshGameTextures();
     }
     return contextState();
   });
@@ -1387,6 +1406,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     registerIpc();
     createWindow();
+    refreshGameTextures(2500);
     contextWatcher.start();
     watchAddonStatus();
     applyLang();

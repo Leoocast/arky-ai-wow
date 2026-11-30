@@ -115,4 +115,43 @@ const { decodeBlp, readMinimap, encodePng } = require('../electron/openmap.cjs')
   assert.equal(encodePng(img).slice(1, 4).toString(), 'PNG');
 }
 
+// ---- Texturas del juego (game-textures.cjs): retoques y sin WoW ----
+{
+  const { trim, flipX, edgeToNine, extractFromGame, FILES, COMPOSED } = require('../electron/game-textures.cjs');
+  // Una imagen de w x h en la que cada píxel guarda su número (rojo) y es opaco salvo los de la lista.
+  const make = (w, h, clear = []) => {
+    const rgba = new Uint8Array(w * h * 4);
+    for (let i = 0; i < w * h; i++) rgba.set([i, 0, 0, clear.includes(i) ? 0 : 255], i * 4);
+    return { width: w, height: h, rgba };
+  };
+  const reds = (img) => [...img.rgba].filter((_, i) => i % 4 === 0);
+
+  assert.deepEqual(reds(flipX(make(3, 2))), [2, 1, 0, 5, 4, 3]);
+  // De 4 x 3 con la fila de arriba y la columna de la izquierda transparentes quedan 3 x 2.
+  const t = trim(make(4, 3, [0, 1, 2, 3, 4, 8]));
+  assert.deepEqual([t.width, t.height, ...reds(t)], [3, 2, 5, 6, 7, 9, 10, 11]);
+  // Todo transparente: igual.
+  assert.equal(trim(make(2, 2, [0, 1, 2, 3])).width, 2);
+
+  // Borde de 8 piezas de 1 px (izq, der, arriba, abajo, 4 esquinas) -> 3 x 3 con cada una en su sitio.
+  const nine = edgeToNine(make(8, 1));
+  assert.deepEqual([nine.width, nine.height, ...reds(nine)], [3, 3, 4, 2, 5, 0, 0, 1, 6, 3, 7]);
+
+  // Sin carpeta de WoW (o sin el juego en ella) no hace nada ni crea la carpeta.
+  const out = path.join(os.tmpdir(), `arky-tex-${process.pid}`);
+  assert.equal(extractFromGame('', out), 0);
+  assert.equal(extractFromGame(path.join(out, 'no-hay', '_forever_'), out), 0);
+  assert.equal(fs.existsSync(out), false);
+  // Todo lo que pide la interfaz (arkytex://t/...) está en la lista de lo que se saca del juego.
+  const names = new Set([...FILES, ...COMPOSED].map((f) => f.out));
+  const src = path.join(__dirname, '..', 'src');
+  const used = new Set();
+  for (const file of fs.readdirSync(src, { recursive: true })) {
+    if (!/\.(css|tsx?)$/.test(file)) continue;
+    for (const m of fs.readFileSync(path.join(src, file), 'utf8').matchAll(/arkytex:\/\/t\/([a-z0-9-]+\.(?:png|ttf))/g)) used.add(m[1]);
+  }
+  assert.ok(used.has('coin-gold.png') && used.has('pd-head.png'));
+  for (const n of used) assert.ok(names.has(n), `la interfaz usa ${n} y no se saca del juego (game-textures.cjs)`);
+}
+
 console.log('OK: todas las pruebas del mapa pasaron');
