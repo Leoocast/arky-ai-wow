@@ -21,7 +21,7 @@
 </p>
 
 > [!NOTE]
-> **Beta 13.1** Arky is brand new, so expect some rough edges. If something breaks, please [open an issue](https://github.com/Leoocast/arky-wow/issues).
+> **Beta 13.2** Arky is brand new, so expect some rough edges. If something breaks, please [open an issue](https://github.com/Leoocast/arky-wow/issues).
 
 ## A quick look
 
@@ -48,7 +48,7 @@ You can try the real app with a sample character, its Market and its replay on t
 - **Knows your character.** Level, zone and coordinates, quests and their progress, professions, gear, bags, talents and reputations, through a small read-only addon. Items, quests, NPCs and places from your game are colored in answers like in WoW's chat. In WoW Forever, characters who share a first name each keep their own data (by surname).
 - **All your characters.** Click the portrait in the header to switch to another character: each one has its own chats. Arky follows the one you're playing, and when you look at another it tells you how old its data is. Portraits use the new race models, taken from your game's files.
 - **Journal.** What you did each day: distance on foot, mounted, flying, swimming and as a ghost; the places you visited in order (marking the ones you'd never set foot in); flights, dungeons, where you slept, quests, mobs, deaths, gold, items and fish. Pick any day on the calendar, and ask Arky things like "what did I do on Tuesday?". With the [OpenMap](https://github.com/openmap-world/openmap) addon installed, "Where you went" also shows on the world map, with the path you took, the mobs you killed and where you died (and your PvP fights, if you use Spy). Deaths say who or what killed you.
-- **Replay your day.** On the Journal's big map, play the day back like a video: pause, jump from place to place (and to each death or return to the game), change the speed and let the camera follow you. Pick any stretch of the replay, from one new place or death to another, and save it as a GIF to share. As it plays, each quest you turned in pops up on the map with its experience, along with what you mined, gathered, skinned or fished and every profession skill-up.
+- **Replay your day.** On the Journal's big map, play the day back like a video: pause, jump from place to place (and to each death or return to the game), change the speed and let the camera follow you. Pick any stretch of the replay, from one new place or death to another, and save it as a GIF to share: *Make a GIF* is at the top of the big map, next to the X, and you can give the GIF a title that shows next to the date (the file is named after it). As it plays, each quest you turned in pops up on the map with its experience, along with what you mined, gathered, skinned or fished and every profession skill-up.
 - **Quest log with answers.** See what's left on each quest and where to turn it in. Click a quest to attach it to the chat; right-click to ask in a new chat or copy the turn-in `/way`. Turn-in locations come from the QuestieDB addon, if you have it installed.
 - **Bags and gear.** Your character sheet with average item level and stats, and your bags grouped by type with filters (equippable, worth selling at the auction house, or one type). Hover an item for its Wowhead tooltip.
 - **Market.** With the Auctionator addon, your realm's whole auction house opens full size from the button at the bottom of the right bar. Browse by category, slot and level, star your favorites, and open any item to see its price now and over the last 7 or 21 days, what a vendor pays, what you keep after the cut and which of your characters can wear it. *What you carry* goes through the bags of all your characters and tells you what to auction and what to sell to a vendor.
@@ -83,9 +83,9 @@ You can try the real app with a sample character, its Market and its replay on t
 
 ## Install
 
-1. Download `Arky-Setup-1.0.0-beta.13.1.exe` from [the latest release](https://github.com/Leoocast/arky-wow/releases/latest) and run it. It installs for your Windows user only (no admin rights needed) and opens Arky when it's done.
+1. Download `Arky-Setup-1.0.0-beta.13.2.exe` from [the latest release](https://github.com/Leoocast/arky-wow/releases/latest) and run it. It installs for your Windows user only (no admin rights needed) and opens Arky when it's done.
 
-   **Or without installing:** download `Arky-1.0.0-beta.13.1-portable.zip`, unzip it wherever you like and open `Arky.exe`. It keeps everything in the `datos` folder next to it, so you can take it to another PC. To update, unzip the new zip over it: your data stays.
+   **Or without installing:** download `Arky-1.0.0-beta.13.2-portable.zip`, unzip it wherever you like and open `Arky.exe`. It keeps everything in the `datos` folder next to it, so you can take it to another PC. To update, unzip the new zip over it: your data stays.
 
    > The installer isn't code-signed yet, so Windows SmartScreen may show "Windows protected your PC". Click **More info → Run anyway**.
 
