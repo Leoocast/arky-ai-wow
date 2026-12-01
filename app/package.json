@@ -1,14 +1,14 @@
 {
   "name": "arky-ai",
   "productName": "Arky AI",
-  "version": "1.0.0-beta.10.1",
-  "description": "AI chat on top of World of Warcraft (overlay with Alt+Q)",
+  "version": "1.0.0-beta.11",
+  "description": "A companion for World of Warcraft, over the game with Alt+Q",
   "author": "Leoocast",
   "license": "MIT",
-  "homepage": "https://leoocast.github.io/arky-ai-wow/",
+  "homepage": "https://leoocast.github.io/arky-wow/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Leoocast/arky-ai-wow.git"
+    "url": "https://github.com/Leoocast/arky-wow.git"
   },
   "private": true,
   "main": "electron/main.cjs",

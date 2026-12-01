@@ -24,7 +24,6 @@ const { usePortableData } = require('./portable.cjs');
 // ir antes de cualquier app.getPath('userData') y de requestSingleInstanceLock(), que crean la carpeta de datos.
 usePortableData(app);
 
-
 const { buildSystemPrompt } = require('./prompt.cjs');
 const openai = require('./openai.cjs');
 const { checkYoutubeLinks } = require('./video-check.cjs');
