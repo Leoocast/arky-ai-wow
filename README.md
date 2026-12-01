@@ -21,7 +21,7 @@
 </p>
 
 > [!NOTE]
-> **Beta 11** Arky is brand new, so expect some rough edges. If something breaks, please [open an issue](https://github.com/Leoocast/arky-wow/issues).
+> **Beta 11.1** Arky is brand new, so expect some rough edges. If something breaks, please [open an issue](https://github.com/Leoocast/arky-wow/issues).
 
 ## A quick look
 
@@ -82,9 +82,9 @@ You can try the real app with a sample character, its Market and its replay on t
 
 ## Install
 
-1. Download `Arky-Setup-1.0.0-beta.11.exe` from [the latest release](https://github.com/Leoocast/arky-wow/releases/latest) and run it. It installs for your Windows user only (no admin rights needed) and opens Arky when it's done.
+1. Download `Arky-Setup-1.0.0-beta.11.1.exe` from [the latest release](https://github.com/Leoocast/arky-wow/releases/latest) and run it. It installs for your Windows user only (no admin rights needed) and opens Arky when it's done.
 
-   **Or without installing:** download `Arky-1.0.0-beta.11-portable.zip`, unzip it wherever you like and open `Arky.exe`. It keeps everything in the `datos` folder next to it, so you can take it to another PC. To update, unzip the new zip over it: your data stays.
+   **Or without installing:** download `Arky-1.0.0-beta.11.1-portable.zip`, unzip it wherever you like and open `Arky.exe`. It keeps everything in the `datos` folder next to it, so you can take it to another PC. To update, unzip the new zip over it: your data stays.
 
    > The installer isn't code-signed yet, so Windows SmartScreen may show "Windows protected your PC". Click **More info → Run anyway**.
 
@@ -129,7 +129,7 @@ When a new version of the app ships a newer addon, the addon updates itself: jus
 - **The Journal map is read from your PC.** Arky reads OpenMap's map from your `Interface\AddOns\OpenMap` folder, and the minimap and city maps from the game's own data files, without changing anything. The coins in prices and the Game theme's textures and fonts come from those files too. None of that art ships with the installer: it's Blizzard's.
 - **The Market reads Auctionator's own file.** Prices and their history come from `SavedVariables\Auctionator.lua`, read without changing it. Arky doesn't download prices from anywhere.
 - **The AI only gets what each question needs.** Character, location, quests and professions always; bags, gear, talents or reputations only when you ask about them. You can turn game data off in Settings.
-- **Your data stays on your PC.** Chats, memory, settings and images live in `%APPDATA%\Arky AI` (the portable version keeps them in its `datos` folder). Your ChatGPT session and API keys are stored encrypted with Windows DPAPI. *Sign out* in Settings revokes the ChatGPT session.
+- **Your data stays on your PC.** Chats, memory, settings and images live in `%APPDATA%\Arky` (the portable version keeps them in its `datos` folder). Your ChatGPT session and API keys are stored encrypted with Windows DPAPI. *Sign out* in Settings revokes the ChatGPT session.
 - **No telemetry.** Arky only talks to the AI provider you chose (OpenAI or Groq), to Wowhead and Blizzard's icon CDN for item icons and tooltips, to YouTube for videos, and to the WoW sites whose images appear in an answer.
 
 ## Troubleshooting

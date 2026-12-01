@@ -21,7 +21,7 @@
 </p>
 
 > [!NOTE]
-> **Beta 11** Arky acaba de salir y puede tener algún fallo. Si algo no funciona, [abre una incidencia](https://github.com/Leoocast/arky-wow/issues).
+> **Beta 11.1** Arky acaba de salir y puede tener algún fallo. Si algo no funciona, [abre una incidencia](https://github.com/Leoocast/arky-wow/issues).
 
 ## Un vistazo
 
@@ -82,9 +82,9 @@ Puedes probar la app de verdad con un personaje de ejemplo, su Mercado y su repa
 
 ## Instalación
 
-1. Descarga `Arky-Setup-1.0.0-beta.11.exe` de [la última versión](https://github.com/Leoocast/arky-wow/releases/latest) y ábrelo. Se instala solo para tu usuario de Windows (sin permisos de administrador) y abre Arky al terminar.
+1. Descarga `Arky-Setup-1.0.0-beta.11.1.exe` de [la última versión](https://github.com/Leoocast/arky-wow/releases/latest) y ábrelo. Se instala solo para tu usuario de Windows (sin permisos de administrador) y abre Arky al terminar.
 
-   **O sin instalar:** descarga `Arky-1.0.0-beta.11-portable.zip`, descomprímelo donde quieras y abre `Arky.exe`. Guarda todo en la carpeta `datos` que tiene al lado, así que puedes llevarlo a otro PC. Para actualizar, descomprime el zip nuevo encima: tus datos se quedan.
+   **O sin instalar:** descarga `Arky-1.0.0-beta.11.1-portable.zip`, descomprímelo donde quieras y abre `Arky.exe`. Guarda todo en la carpeta `datos` que tiene al lado, así que puedes llevarlo a otro PC. Para actualizar, descomprime el zip nuevo encima: tus datos se quedan.
 
    > El instalador aún no está firmado, así que Windows SmartScreen puede decir «Windows protegió su PC». Pulsa **Más información → Ejecutar de todas formas**.
 
@@ -129,7 +129,7 @@ Cuando una versión nueva de la app trae un addon más reciente, el addon se act
 - **El mapa del Diario se lee de tu PC.** Arky lee el mapa de OpenMap de tu carpeta `Interface\AddOns\OpenMap`, y el minimapa y los mapas de las capitales de los propios archivos del juego, sin cambiar nada. Las monedas de los precios y las texturas y fuentes del tema Juego también salen de ahí. Nada de ese arte va en el instalador: es de Blizzard.
 - **El Mercado lee el archivo de Auctionator.** Los precios y su historial salen de `SavedVariables\Auctionator.lua`, que se lee sin cambiarlo. Arky no descarga precios de ningún sitio.
 - **La IA solo recibe lo que cada pregunta necesita.** Personaje, ubicación, misiones y profesiones siempre; bolsas, equipo, talentos o reputaciones solo si preguntas por eso. Puedes desactivar los datos del juego en Ajustes.
-- **Tus datos se quedan en tu PC.** Chats, memoria, ajustes e imágenes están en `%APPDATA%\Arky AI` (la versión portable los guarda en su carpeta `datos`). La sesión de ChatGPT y las claves de API se guardan cifradas con DPAPI de Windows. *Cerrar sesión* en Ajustes revoca la sesión de ChatGPT.
+- **Tus datos se quedan en tu PC.** Chats, memoria, ajustes e imágenes están en `%APPDATA%\Arky` (la versión portable los guarda en su carpeta `datos`). La sesión de ChatGPT y las claves de API se guardan cifradas con DPAPI de Windows. *Cerrar sesión* en Ajustes revoca la sesión de ChatGPT.
 - **Sin telemetría.** Arky solo se conecta al proveedor de IA que elijas (OpenAI o Groq), a Wowhead y al CDN de iconos de Blizzard para los iconos y tooltips de los objetos, a YouTube para los vídeos y a las webs de WoW cuyas imágenes salgan en una respuesta.
 
 ## Problemas frecuentes
