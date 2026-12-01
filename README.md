@@ -6,7 +6,6 @@
 
 <p align="center">
   <b>A companion for World of Warcraft.</b><br />
-  Press <kbd>Alt</kbd>+<kbd>Q</kbd> and ask anything without leaving the game. Arky AI sees your character and answers about <i>your</i> game.
 </p>
 
 <p align="center">
@@ -22,7 +21,7 @@
 </p>
 
 > [!NOTE]
-> **Beta 1.0.** Arky AI is brand new, so expect some rough edges. If something breaks, please [open an issue](https://github.com/Leoocast/arky-ai-wow/issues).
+> **Beta 11** Arky is brand new, so expect some rough edges. If something breaks, please [open an issue](https://github.com/Leoocast/arky-wow/issues).
 
 ## A quick look
 
