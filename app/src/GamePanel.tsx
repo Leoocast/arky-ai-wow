@@ -427,6 +427,7 @@ export default function GamePanel({ game, open, onToggle, onAttach, onAttachNewC
         fresh={hFresh}
         noAddon={noAddon}
         faction={character?.faction}
+        name={character?.name}
       />
     );
   } else if (shown && shown !== 'professions' && !details) {

@@ -429,6 +429,8 @@ interface PanelProps {
   noAddon?: boolean;
   /** Facción del personaje (como la escribe el juego), para el icono de los vuelos. */
   faction?: string;
+  /** Nombre del personaje: «Día 2 con Grimbol» (los días del Diario son de cada personaje). */
+  name?: string;
 }
 
 type WhereView = 'map' | 'list';
@@ -441,7 +443,7 @@ const readView = (): WhereView => {
   }
 };
 
-export function HuellasPanel({ h, day, fresh, noAddon, faction }: PanelProps) {
+export function HuellasPanel({ h, day, fresh, noAddon, faction, name }: PanelProps) {
   const t = useT();
   const lang = useLang();
   const [view, setView] = useState<WhereView>(readView);
@@ -462,7 +464,9 @@ export function HuellasPanel({ h, day, fresh, noAddon, faction }: PanelProps) {
           <b>{fmtKm(day.total, lang)}</b>
           {dl(grew?.total, (x) => fmtKm(x, lang))}
         </div>
-        <small className="h-trip-sub">{t('huellas.dayLine', { n: index + 1, time: fmtTime(day.played), level: levelText(t, day) })}</small>
+        <small className="h-trip-sub">
+          {t(name ? 'huellas.dayLine' : 'huellas.dayLineNoName', { n: index + 1, name: name ?? '', time: fmtTime(day.played), level: levelText(t, day) })}
+        </small>
         <ModeBar m={day.m} total={day.total} />
         <div className="h-legend">
           {MODES.map((k) =>

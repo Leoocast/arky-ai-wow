@@ -928,7 +928,8 @@
     "beforeStart": "before counting started",
     "todayNotYet": "today, no data yet",
     "notPlayed": "you didn't play",
-    "dayLine": "Day {n} with Arky, {time} played, {level}",
+    "dayLine": "Day {n} with {name}, {time} played, {level}",
+    "dayLineNoName": "Day {n}, {time} played, {level}",
     "level": "level {n}",
     "levelRange": "level {a} to {b}",
     "mode": {
