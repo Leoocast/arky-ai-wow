@@ -6,7 +6,7 @@ import { canDeepZoom, DEEP_MAX_SCALE, drawGameLayers, FLAT_MAX_SCALE, prefetchGa
 import { BASE, clamp, onLoaded, tile, tileAnyLevel, tilesPending, tilesSettled, worldUrl, zoneUrl } from './mapTiles';
 import { blowText, causeTitle } from './deaths';
 import { Player, ReplayBar, ReplayFeed } from './Replay';
-import { cutFrameRect, drawCutFrame, drawGifOverlay, GifCard, GifCut, useCut, type GifRenderer } from './ReplayGif';
+import { cutFrameRect, drawCutFrame, drawGifOverlay, GifCard, GifCut, GifHeadButton, useCut, type GifRenderer } from './ReplayGif';
 import { buildTimeline, type PlacedFight, type ReplayPoint, type ReplayPos, type Timeline } from './replayTimeline';
 import { drawToasts, wantItemIcons } from './replayToasts';
 import { decodeKills, decodeTrail, trailBounds, type Kill, type TrailLine, type TrailMode } from './trail';
@@ -582,12 +582,13 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
   const state = useRef({ info, lines, bounds, marks, t, locale, hoverLine: -1, killList, graves, fights, legend, player, cut });
   state.current = { info, lines, bounds, marks, t, locale, hoverLine: hover?.line ?? -1, killList, graves, fights, legend, player, cut };
 
-  // El GIF: quién y qué día (arriba en el GIF) y el nombre del archivo.
+  // El GIF: qué día (arriba en el GIF, con el título si lo hay) y el nombre del archivo (el del personaje, si no
+  // hay título).
   useEffect(() => {
     if (!bigCut) return;
     const [y, m, d] = date.split('-').map(Number);
     const when = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(new Date(y, m - 1, d));
-    bigCut.meta = { who: who ? `${who}, ${when}` : when, file: who || 'Arky', date };
+    bigCut.meta = { when, file: who || 'Arky', date };
     bigCut.locale = locale;
   }, [bigCut, who, date, locale]);
 
@@ -1098,7 +1099,10 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
       if (e.key !== 'Escape') return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (cut?.on) cut.escape();
+      // (escribiendo el título del GIF, Esc solo deja de escribir)
+      const el = e.target as HTMLElement | null;
+      if (cut?.on && el?.tagName === 'INPUT' && el.closest('.rp-gif')) el.blur();
+      else if (cut?.on) cut.escape();
       else onClose();
     };
     window.addEventListener('keydown', key, true);
@@ -1192,6 +1196,7 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
               <div className="h-map-big-box" role="dialog" aria-label={title || t('huellas.where')}>
                 <div className="h-map-big-h">
                   <span>{title}</span>
+                  {bigCut ? <GifHeadButton cut={bigCut} /> : null}
                   <button type="button" className="ib close-btn" aria-label={t('huellas.map.collapse')} data-tip={t('huellas.map.collapse')} onClick={() => setBig(false)}>
                     <Icon name="x" />
                   </button>

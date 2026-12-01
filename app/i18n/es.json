@@ -1105,7 +1105,7 @@
       "evSkill": "{skill} subió a {rank}",
       "xp": "+{n} exp.",
       "gif": {
-        "button": "GIF",
+        "button": "Crear GIF",
         "tip": "Exportar un trozo del día como GIF",
         "from": "Desde",
         "to": "Hasta",
@@ -1134,6 +1134,9 @@
         "eventsTip": "Lo último que pasó, abajo a la izquierda, como en el repaso",
         "brand": "Marca",
         "brandTip": "«Arky» pequeño en una esquina",
+        "title": "Título",
+        "titlePlaceholder": "Título (opcional)",
+        "titleTip": "Sale arriba a la derecha, con la fecha. El archivo se llama como él",
         "weight": "Unos {size}",
         "weightHeavy": "Unos {size}: pesado para compartir",
         "weightTipFixed": "Aproximado. Con la cámara fija, cada fotograma solo guarda lo que cambia: pesa poco",

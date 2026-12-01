@@ -1,6 +1,7 @@
 // Exportar un trozo del repaso del día como GIF, en el mapa grande del Diario.
 //
-// Con «GIF» en la barra del repaso (Replay.tsx), la barra pasa a «modo recorte»: el tramo se elige con dos asas en la
+// Con «Crear GIF» en la cabecera del mapa grande (junto a la X; GifHeadButton), la barra del repaso (Replay.tsx) pasa
+// a «modo recorte»: el tramo se elige con dos asas en la
 // línea del tiempo (se pegan a los sitios nuevos, las muertes y las vueltas al juego) o de un suceso a otro con
 // «Desde» y «Hasta»; encima del mapa, un recuadro con lo que sale en el GIF (TrailMap.tsx lo dibuja, con
 // drawCutFrame). «Ver» lo reproduce en bucle tal cual y «Exportar» lo hace: fotograma a fotograma con el dibujo del
@@ -89,6 +90,8 @@ export class GifCut {
   feed = true;
   /** «Arky» en una esquina. */
   brand = true;
+  /** El título que escribe el jugador (opcional): arriba a la derecha, con la fecha. */
+  title = '';
   /** El jugador movió o acercó el encuadre (cámara fija): ya no se encuadra solo. */
   framed = false;
   previewing = false;
@@ -104,8 +107,8 @@ export class GifCut {
   aim = 0;
   /** Lo pone TrailMap.tsx (el mapa grande). */
   renderer: GifRenderer | null = null;
-  /** Quién y qué día (arriba en el GIF) y el principio del nombre del archivo. */
-  meta = { who: '', file: 'Arky', date: '' };
+  /** Qué día (arriba en el GIF, como «30 de noviembre»), el principio del nombre del archivo y la fecha para él. */
+  meta = { when: '', file: 'Arky', date: '' };
   /** Cómo se escriben los números (la experiencia de las misiones). Lo pone TrailMap.tsx. */
   locale = 'es-ES';
   private chosen = false; // ya se eligió un tramo: al volver a abrirlo, el mismo
@@ -252,6 +255,13 @@ export class GifCut {
     this.emit();
   }
 
+  setTitle(s: string) {
+    if (s === this.title) return;
+    this.title = s;
+    this.changed();
+    this.emit();
+  }
+
   /** El jugador movió o acercó el mapa: con la cámara fija, ese es el encuadre del GIF. */
   touchFrame() {
     if (!this.on || this.cam !== 'fix' || this.framed) return;
@@ -339,7 +349,8 @@ export class GifCut {
 
   fileName() {
     const t0 = this.player.tl.clockOf(this.a);
-    const safe = this.meta.file.replace(/[\\/:*?"<>|\s]+/g, '_') || 'Arky';
+    // (con título, el archivo se llama como él)
+    const safe = (this.title.trim() || this.meta.file).replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'Arky';
     return `${safe}_${this.meta.date}_${two(Math.floor(t0 / 3600) % 24)}-${two(Math.floor((t0 % 3600) / 60))}.gif`;
   }
 
@@ -581,7 +592,7 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
 
 /**
  * Lo que el GIF lleva encima del mapa, en un lienzo de W × H (el del GIF, o el recuadro de la pantalla escalado):
- * arriba quién y qué día; abajo la hora y el sitio, los mobs y las muertes del tramo y la marca; encima de eso, los
+ * arriba a la derecha el título y el día; abajo la hora y el sitio, los mobs y las muertes del tramo y la marca; encima de eso, los
  * últimos sucesos del tramo.
  */
 export function drawGifOverlay(ctx: CanvasRenderingContext2D, cut: GifCut, p: number, W: number, H: number, t: T) {
@@ -592,15 +603,32 @@ export function drawGifOverlay(ctx: CanvasRenderingContext2D, cut: GifCut, p: nu
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
 
-  if (cut.meta.who) {
-    ctx.font = `600 11.5px ${SANS}`;
-    const who = fitText(ctx, cut.meta.who, W - 40);
+  // Arriba a la derecha: el título (si lo hay) y el día, como «Por los Baldíos, 30 de noviembre».
+  const title = cut.title.trim();
+  const when = cut.meta.when;
+  if (title || when) {
+    const TITLE = `700 12.5px ${SANS}`;
+    const WHEN = title ? `500 11.5px ${SANS}` : `600 11.5px ${SANS}`;
+    ctx.font = WHEN;
+    const tail = title && when ? `, ${when}` : when;
+    const ww = ctx.measureText(tail).width;
+    ctx.font = TITLE;
+    const name = title ? fitText(ctx, title, Math.max(40, W * 0.6 - ww)) : '';
+    const nw = name ? ctx.measureText(name).width : 0;
+    const bw = nw + ww + 18;
     ctx.fillStyle = 'rgba(16, 14, 10, 0.78)';
     ctx.beginPath();
-    ctx.roundRect(10, 10, ctx.measureText(who).width + 16, 21, 6);
+    ctx.roundRect(W - 10 - bw, 10, bw, 23, 6);
     ctx.fill();
-    ctx.fillStyle = '#efe6d2';
-    ctx.fillText(who, 18, 25);
+    let x = W - 10 - bw + 9;
+    if (name) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(name, x, 26);
+      x += nw;
+    }
+    ctx.font = WHEN;
+    ctx.fillStyle = title ? '#b5ad99' : '#efe6d2';
+    ctx.fillText(tail, x, 26);
   }
 
   // La franja de abajo.
@@ -769,7 +797,7 @@ const svg = (d: React.ReactNode, cls = 'i') => (
 );
 const PLAY = <path d="M8 5.5v13l10.5-6.5Z" fill="currentColor" stroke="none" />;
 const PAUSE = <path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor" stroke="none" />;
-/** El icono del botón «GIF»: un trozo de película. */
+/** El icono de «Crear GIF»: un trozo de película. */
 export const FILM = (
   <>
     <rect x="3" y="5" width="18" height="14" rx="2.5" />
@@ -940,6 +968,20 @@ export function GifBar({ cut }: { cut: GifCut }) {
         <button type="button" className="rp-follow" aria-pressed={cut.brand} data-tip={t('huellas.replay.gif.brandTip')} onMouseDown={keepFocus} onClick={() => cut.toggle('brand')}>
           {t('huellas.replay.gif.brand')}
         </button>
+        <input
+          className="rp-title"
+          type="text"
+          value={cut.title}
+          maxLength={60}
+          spellCheck={false}
+          placeholder={t('huellas.replay.gif.titlePlaceholder')}
+          aria-label={t('huellas.replay.gif.title')}
+          data-tip={t('huellas.replay.gif.titleTip')}
+          onChange={(e) => cut.setTitle(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') e.currentTarget.blur();
+          }}
+        />
         <span className="grow" />
         <span
           className={`rp-weight ${heavy ? 'heavy' : ''}`}
@@ -953,6 +995,26 @@ export function GifBar({ cut }: { cut: GifCut }) {
         </span>
       </div>
     </div>
+  );
+}
+
+/** «Crear GIF», en la cabecera del mapa grande junto a la X: entra en el modo recorte y, dentro de él, sale. */
+export function GifHeadButton({ cut }: { cut: GifCut }) {
+  useCut(cut);
+  const t = useT();
+  return (
+    <button
+      type="button"
+      className="gif-head"
+      aria-pressed={cut.on}
+      disabled={!!cut.work}
+      data-tip={t(cut.on ? 'huellas.replay.gif.cancelTip' : 'huellas.replay.gif.tip')}
+      onMouseDown={keepFocus}
+      onClick={() => (cut.on ? cut.exit() : cut.enter())}
+    >
+      {svg(FILM)}
+      {t('huellas.replay.gif.button')}
+    </button>
   );
 }
 

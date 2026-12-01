@@ -415,10 +415,6 @@
    El GIF (ReplayGif.tsx): el botón de la barra y el modo recorte
    ===================================================================== */
 
-.rp-gifbtn {
-  margin-left: -4px;
-}
-
 .rp-bar.gif .rp-track {
   height: 50px;
   cursor: crosshair;
@@ -773,6 +769,80 @@
 
 .rp-opt .seg.mono button {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+/* «Crear GIF», en la cabecera del mapa grande junto a la X (dorado, para que se vea; pulsado en el modo recorte) */
+.gif-head {
+  -webkit-app-region: no-drag;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin: -4px 0;
+  padding: 0 11px 0 9px;
+  border: 1px solid rgba(255, 207, 74, 0.4);
+  border-radius: 9px;
+  background: rgba(255, 207, 74, 0.1);
+  color: #ffcf4a;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+.gif-head:hover {
+  border-color: rgba(255, 207, 74, 0.6);
+  background: rgba(255, 207, 74, 0.18);
+}
+
+.gif-head[aria-pressed='true'] {
+  border-color: #ffcf4a;
+  background: #ffcf4a;
+  color: #1c1006;
+}
+
+.gif-head:disabled {
+  opacity: 0.5;
+}
+
+.gif-head .i {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* El título del GIF (opcional) */
+.rp-title {
+  flex: 0 1 200px;
+  min-width: 110px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+}
+
+.rp-title::placeholder {
+  color: var(--faint);
+}
+
+.rp-title:hover {
+  border-color: var(--border-2);
+}
+
+.rp-title:focus {
+  border-color: rgba(255, 207, 74, 0.5);
 }
 
 .rp-weight {

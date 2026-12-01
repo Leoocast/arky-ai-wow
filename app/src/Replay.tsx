@@ -9,7 +9,7 @@ import Seg from './Seg';
 import { causeTitle } from './deaths';
 import { useLang, useT, type T } from './i18n';
 import { rankUntil, sumUntil, type ReplayEvent, type Timeline } from './replayTimeline';
-import { FILM, GATHER_KEY, GifBar, snapText, useCut, type GifCut, type Snap } from './ReplayGif';
+import { GATHER_KEY, GifBar, snapText, useCut, type GifCut, type Snap } from './ReplayGif';
 import './replay.css';
 
 const SPEEDS = ['30', '60', '120', '300'] as const;
@@ -621,12 +621,6 @@ export function ReplayBar({ player, cut }: { player: Player; cut?: GifCut }) {
           {svg(AIM)}
           {t('huellas.replay.follow')}
         </button>
-        {cut ? (
-          <button type="button" className="rp-follow rp-gifbtn" data-tip={t('huellas.replay.gif.tip')} onMouseDown={keepFocus} onClick={() => cut.enter()}>
-            {svg(FILM)}
-            {t('huellas.replay.gif.button')}
-          </button>
-        ) : null}
       </div>
     </div>
   );

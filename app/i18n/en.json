@@ -1105,7 +1105,7 @@
       "evSkill": "{skill} went up to {rank}",
       "xp": "+{n} XP",
       "gif": {
-        "button": "GIF",
+        "button": "Make a GIF",
         "tip": "Export part of the day as a GIF",
         "from": "From",
         "to": "To",
@@ -1134,6 +1134,9 @@
         "eventsTip": "What just happened, bottom left, like in the replay",
         "brand": "Logo",
         "brandTip": "A small “Arky” in one corner",
+        "title": "Title",
+        "titlePlaceholder": "Title (optional)",
+        "titleTip": "Shows at the top right, next to the date. The file is named after it",
         "weight": "About {size}",
         "weightHeavy": "About {size}: heavy to share",
         "weightTipFixed": "Rough guess. With a fixed camera each frame only stores what changed, so it stays small",
