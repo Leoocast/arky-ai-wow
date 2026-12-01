@@ -21,7 +21,7 @@
 </p>
 
 > [!NOTE]
-> **Beta 11.1** Arky acaba de salir y puede tener algún fallo. Si algo no funciona, [abre una incidencia](https://github.com/Leoocast/arky-wow/issues).
+> **Beta 12** Arky acaba de salir y puede tener algún fallo. Si algo no funciona, [abre una incidencia](https://github.com/Leoocast/arky-wow/issues).
 
 ## Un vistazo
 
@@ -48,7 +48,7 @@ Puedes probar la app de verdad con un personaje de ejemplo, su Mercado y su repa
 - **Conoce a tu personaje.** Nivel, zona y coordenadas, misiones y su progreso, profesiones, equipo, bolsas, talentos y reputaciones, gracias a un pequeño addon que solo lee. Los objetos, misiones, PNJ y lugares de tu partida salen coloreados en las respuestas, como en el chat de WoW. En WoW Forever, los personajes que comparten nombre tienen cada uno sus datos (por su apellido).
 - **Todos tus personajes.** Haz clic en el retrato de la cabecera para cambiar de personaje: cada uno tiene sus chats. Arky sigue al que estás jugando y, si miras otro, te dice de cuándo son sus datos. Los retratos son los de los modelos nuevos de cada raza, sacados de los archivos del juego.
 - **Diario.** Lo que haces cada día: lo que recorres a pie, en montura, en vuelo, nadando y como fantasma; los sitios por los que pasas, en orden (y cuáles pisas por primera vez); vuelos, mazmorras, dónde dormiste, misiones, mobs, muertes, oro, objetos y peces. Elige cualquier día en el calendario y pregúntale a Arky cosas como «¿qué hice el martes?». Si tienes el addon [OpenMap](https://github.com/openmap-world/openmap), «Dónde estuviste» se ve también en el mapa del mundo, con el camino que hiciste, los mobs que mataste y dónde moriste (y tus peleas JcJ, si usas Spy). Las muertes dicen quién o qué te mató.
-- **Repasa tu día.** En el mapa grande del Diario, el día se reproduce como un vídeo: pausa, salta de un sitio a otro (y a cada muerte o vuelta al juego), cambia la velocidad y deja que la cámara te siga.
+- **Repasa tu día.** En el mapa grande del Diario, el día se reproduce como un vídeo: pausa, salta de un sitio a otro (y a cada muerte o vuelta al juego), cambia la velocidad y deja que la cámara te siga. Elige cualquier trozo del repaso, de un sitio nuevo o una muerte a otra, y guárdalo como GIF para compartirlo.
 - **Registro de misiones con respuestas.** Mira qué te falta en cada misión y dónde se entrega. Haz clic en una misión para adjuntarla al chat; con clic derecho preguntas en un chat nuevo o copias el `/way` de entrega. Los puntos de entrega salen del addon QuestieDB, si lo tienes instalado.
 - **Bolsas y equipo.** La hoja de personaje con el nivel de objeto medio y las estadísticas, y la mochila agrupada por tipo con filtros (equipable, lo que conviene vender en la subasta o un tipo). Al pasar el ratón por un objeto sale su tooltip de Wowhead.
 - **Mercado.** Con el addon Auctionator, la casa de subastas entera de tu reino se abre en grande desde el botón de abajo del todo de la barra derecha. Busca por categoría, ranura y nivel, marca tus favoritos y abre cualquier objeto para ver su precio de ahora y de los últimos 7 o 21 días, lo que paga la tienda, lo que te queda tras la comisión y cuál de tus personajes puede ponérselo. *Lo que llevas* repasa las bolsas de todos tus personajes y te dice qué subastar y qué vender en la tienda.
@@ -60,6 +60,7 @@ Puedes probar la app de verdad con un personaje de ejemplo, su Mercado y su repa
 - **Temas.** Moderno (el de por defecto) y Clásico, hechos a partir de los menús de WoW, Juego, con las texturas y fuentes reales de tu juego, o el azul oscuro de siempre. Se eligen en Ajustes → Apariencia, junto con cómo se ve Arky: la original, vestida con un tema, solo el botón u oculta.
 - **Botón flotante.** Arky flota sobre el juego: un clic abre el chat y te avisa cuando llegó una respuesta con el chat oculto. Puede verse solo encima del juego, siempre o nunca (Ajustes → General). Con Arky oculta (Ajustes → Apariencia) tampoco hay botón flotante.
 - **Con o sin IA.** Sin cuenta, Arky te enseña igual el Diario y las misiones en pestañas bajo tu personaje, con el Mercado a un clic. Conecta ChatGPT o Groq cuando quieras el chat (Ajustes → Tu IA).
+- **Se actualiza desde la app.** Cuando sale una versión nueva, arriba, junto a *Conectado*, aparece *Instalar Beta …*. Con un clic, Arky la descarga, se cierra, se actualiza y vuelve a abrirse, con tus chats y ajustes donde estaban. En la versión portable te lleva al zip nuevo. (Desde la Beta 12: para llegar a ella desde una anterior, instálala a mano una vez.)
 - **Español e inglés.** La interfaz usa el idioma de tu cliente de WoW. La IA responde en el idioma en que le escribas.
 
 ## Requisitos
@@ -82,9 +83,9 @@ Puedes probar la app de verdad con un personaje de ejemplo, su Mercado y su repa
 
 ## Instalación
 
-1. Descarga `Arky-Setup-1.0.0-beta.11.1.exe` de [la última versión](https://github.com/Leoocast/arky-wow/releases/latest) y ábrelo. Se instala solo para tu usuario de Windows (sin permisos de administrador) y abre Arky al terminar.
+1. Descarga `Arky-Setup-1.0.0-beta.12.exe` de [la última versión](https://github.com/Leoocast/arky-wow/releases/latest) y ábrelo. Se instala solo para tu usuario de Windows (sin permisos de administrador) y abre Arky al terminar.
 
-   **O sin instalar:** descarga `Arky-1.0.0-beta.11.1-portable.zip`, descomprímelo donde quieras y abre `Arky.exe`. Guarda todo en la carpeta `datos` que tiene al lado, así que puedes llevarlo a otro PC. Para actualizar, descomprime el zip nuevo encima: tus datos se quedan.
+   **O sin instalar:** descarga `Arky-1.0.0-beta.12-portable.zip`, descomprímelo donde quieras y abre `Arky.exe`. Guarda todo en la carpeta `datos` que tiene al lado, así que puedes llevarlo a otro PC. Para actualizar, descomprime el zip nuevo encima: tus datos se quedan.
 
    > El instalador aún no está firmado, así que Windows SmartScreen puede decir «Windows protegió su PC». Pulsa **Más información → Ejecutar de todas formas**.
 
@@ -94,6 +95,18 @@ Puedes probar la app de verdad con un personaje de ejemplo, su Mercado y su repa
    3. **Juego.** Arky encuentra tu carpeta de WoW (o la eliges tú) e instala el addon. Si WoW está abierto, ciérralo y vuelve a abrirlo: un addon nuevo no se carga con `/reload`.
    4. **Atajo.** Pulsa <kbd>Alt</kbd>+<kbd>Q</kbd> para ver cómo Arky se oculta y vuelve.
    5. **Listo.** Entra con tu personaje y escribe `/arky sync` en el chat del juego. Cuando Arky vea a tu personaje, ya está.
+
+### ¿Es segura la descarga?
+
+Las versiones de Arky no se compilan en el PC de nadie. Las compila [GitHub Actions](.github/workflows/build.yml) a partir del código etiquetado de este repo: pasa las pruebas, crea el instalador y el zip portable y los sube a la versión con su SHA-256. Cada versión enlaza a su registro de compilación, así que puedes ver con qué código y con qué pasos se hizo.
+
+Además, cada archivo lleva una atestación de procedencia firmada. Para comprobar que lo que descargaste es lo que compiló GitHub, instala [GitHub CLI](https://cli.github.com/) y ejecuta esto en la carpeta donde lo descargaste:
+
+```bash
+gh attestation verify Arky-Setup-<versión>.exe --repo Leoocast/arky-wow
+```
+
+Si prefieres no fiarte de ningún binario, compílalo tú: mira [Desarrollo](#desarrollo).
 
 ## Cómo se usa
 
@@ -130,7 +143,7 @@ Cuando una versión nueva de la app trae un addon más reciente, el addon se act
 - **El Mercado lee el archivo de Auctionator.** Los precios y su historial salen de `SavedVariables\Auctionator.lua`, que se lee sin cambiarlo. Arky no descarga precios de ningún sitio.
 - **La IA solo recibe lo que cada pregunta necesita.** Personaje, ubicación, misiones y profesiones siempre; bolsas, equipo, talentos o reputaciones solo si preguntas por eso. Puedes desactivar los datos del juego en Ajustes.
 - **Tus datos se quedan en tu PC.** Chats, memoria, ajustes e imágenes están en `%APPDATA%\Arky` (la versión portable los guarda en su carpeta `datos`). La sesión de ChatGPT y las claves de API se guardan cifradas con DPAPI de Windows. *Cerrar sesión* en Ajustes revoca la sesión de ChatGPT.
-- **Sin telemetría.** Arky solo se conecta al proveedor de IA que elijas (OpenAI o Groq), a Wowhead y al CDN de iconos de Blizzard para los iconos y tooltips de los objetos, a YouTube para los vídeos y a las webs de WoW cuyas imágenes salgan en una respuesta.
+- **Sin telemetría.** Arky solo se conecta al proveedor de IA que elijas (OpenAI o Groq), a Wowhead y al CDN de iconos de Blizzard para los iconos y tooltips de los objetos, a YouTube para los vídeos, a las webs de WoW cuyas imágenes salgan en una respuesta y a GitHub para ver si hay una versión nueva de Arky (al abrirse y cada 6 horas).
 
 ## Problemas frecuentes
 
@@ -160,6 +173,9 @@ Necesitas Node.js 22 o superior. Si npm pide aprobar scripts de instalación, ap
 | `npm test` | Prueba el inicio de sesión, los clientes de IA, el addon (con la API de WoW simulada en [fengari](https://github.com/fengari-lua/fengari)), tus personajes, el Mercado, el mapa del Diario y su repaso, la memoria, los enlaces y las traducciones |
 | `npm run typecheck` | Comprueba los tipos de TypeScript |
 | `npm run dist` | Crea el instalador en `app/release/` |
+| `npm run dist:zip` | Crea el zip portable en `app/release/` |
+
+Cada push a `master` y cada pull request pasa las pruebas y hace las dos compilaciones en [GitHub Actions](.github/workflows/build.yml). Una etiqueta `v<versión>` además compila la versión: firma la atestación de cada archivo y los sube a un borrador de release.
 
 La estructura del proyecto está en el [README en inglés](README.md#project-layout).
 

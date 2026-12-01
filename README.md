@@ -21,7 +21,7 @@
 </p>
 
 > [!NOTE]
-> **Beta 11.1** Arky is brand new, so expect some rough edges. If something breaks, please [open an issue](https://github.com/Leoocast/arky-wow/issues).
+> **Beta 12** Arky is brand new, so expect some rough edges. If something breaks, please [open an issue](https://github.com/Leoocast/arky-wow/issues).
 
 ## A quick look
 
@@ -48,7 +48,7 @@ You can try the real app with a sample character, its Market and its replay on t
 - **Knows your character.** Level, zone and coordinates, quests and their progress, professions, gear, bags, talents and reputations, through a small read-only addon. Items, quests, NPCs and places from your game are colored in answers like in WoW's chat. In WoW Forever, characters who share a first name each keep their own data (by surname).
 - **All your characters.** Click the portrait in the header to switch to another character: each one has its own chats. Arky follows the one you're playing, and when you look at another it tells you how old its data is. Portraits use the new race models, taken from your game's files.
 - **Journal.** What you did each day: distance on foot, mounted, flying, swimming and as a ghost; the places you visited in order (marking the ones you'd never set foot in); flights, dungeons, where you slept, quests, mobs, deaths, gold, items and fish. Pick any day on the calendar, and ask Arky things like "what did I do on Tuesday?". With the [OpenMap](https://github.com/openmap-world/openmap) addon installed, "Where you went" also shows on the world map, with the path you took, the mobs you killed and where you died (and your PvP fights, if you use Spy). Deaths say who or what killed you.
-- **Replay your day.** On the Journal's big map, play the day back like a video: pause, jump from place to place (and to each death or return to the game), change the speed and let the camera follow you.
+- **Replay your day.** On the Journal's big map, play the day back like a video: pause, jump from place to place (and to each death or return to the game), change the speed and let the camera follow you. Pick any stretch of the replay, from one new place or death to another, and save it as a GIF to share.
 - **Quest log with answers.** See what's left on each quest and where to turn it in. Click a quest to attach it to the chat; right-click to ask in a new chat or copy the turn-in `/way`. Turn-in locations come from the QuestieDB addon, if you have it installed.
 - **Bags and gear.** Your character sheet with average item level and stats, and your bags grouped by type with filters (equippable, worth selling at the auction house, or one type). Hover an item for its Wowhead tooltip.
 - **Market.** With the Auctionator addon, your realm's whole auction house opens full size from the button at the bottom of the right bar. Browse by category, slot and level, star your favorites, and open any item to see its price now and over the last 7 or 21 days, what a vendor pays, what you keep after the cut and which of your characters can wear it. *What you carry* goes through the bags of all your characters and tells you what to auction and what to sell to a vendor.
@@ -60,6 +60,7 @@ You can try the real app with a sample character, its Market and its replay on t
 - **Themes.** Modern (the default) and Classic, made after WoW's own menus, Game, with the real textures and fonts from your game, or the original dark blue. Pick one in Settings → Appearance, along with how Arky looks: the original, dressed in a theme, just a button, or hidden.
 - **Floating button.** Arky floats over the game: one click opens the chat, and it lets you know when an answer arrived while the chat was hidden. Show it only over the game, always, or not at all (Settings → General). With Arky hidden (Settings → Appearance) there's no floating button either.
 - **With or without AI.** Without an account, Arky still shows the Journal and the quests in tabs under your character, with the Market one click away. Connect ChatGPT or Groq whenever you want the chat (Settings → Your AI).
+- **Updates from the app.** When a new version is out, *Install Beta …* shows at the top, next to *Connected*. One click and Arky downloads it, closes, updates and opens again, with your chats and settings where they were. In the portable version it takes you to the new zip. (From Beta 12 on: to get there from an older version, install Beta 12 by hand once.)
 - **English and Spanish.** The interface follows your WoW client's language. The AI answers in whatever language you write in.
 
 ## Requirements
@@ -82,9 +83,9 @@ You can try the real app with a sample character, its Market and its replay on t
 
 ## Install
 
-1. Download `Arky-Setup-1.0.0-beta.11.1.exe` from [the latest release](https://github.com/Leoocast/arky-wow/releases/latest) and run it. It installs for your Windows user only (no admin rights needed) and opens Arky when it's done.
+1. Download `Arky-Setup-1.0.0-beta.12.exe` from [the latest release](https://github.com/Leoocast/arky-wow/releases/latest) and run it. It installs for your Windows user only (no admin rights needed) and opens Arky when it's done.
 
-   **Or without installing:** download `Arky-1.0.0-beta.11.1-portable.zip`, unzip it wherever you like and open `Arky.exe`. It keeps everything in the `datos` folder next to it, so you can take it to another PC. To update, unzip the new zip over it: your data stays.
+   **Or without installing:** download `Arky-1.0.0-beta.12-portable.zip`, unzip it wherever you like and open `Arky.exe`. It keeps everything in the `datos` folder next to it, so you can take it to another PC. To update, unzip the new zip over it: your data stays.
 
    > The installer isn't code-signed yet, so Windows SmartScreen may show "Windows protected your PC". Click **More info → Run anyway**.
 
@@ -94,6 +95,18 @@ You can try the real app with a sample character, its Market and its replay on t
    3. **Game.** Arky finds your WoW folder (or you pick it) and installs the addon. If WoW is open, close it and open it again: a brand-new addon doesn't load with `/reload`.
    4. **Shortcut.** Press <kbd>Alt</kbd>+<kbd>Q</kbd> to see Arky hide and come back.
    5. **Ready.** Log in with your character and type `/arky sync` in the game chat. Once Arky sees your character, you're all set.
+
+### Is the download safe?
+
+Arky's releases aren't built on anyone's PC. [GitHub Actions](.github/workflows/build.yml) builds them from the tagged code in this repo: it runs the tests, builds the installer and the portable zip, and attaches them to the release with their SHA-256. Each release links to its build log, so you can see exactly which code and which steps produced it.
+
+Each file also carries a signed build provenance attestation. To check that the file you downloaded is the one GitHub built, install the [GitHub CLI](https://cli.github.com/) and run this in the folder where you downloaded it:
+
+```bash
+gh attestation verify Arky-Setup-<version>.exe --repo Leoocast/arky-wow
+```
+
+If you'd rather not trust any binary, build it yourself: see [Development](#development).
 
 ## Using it
 
@@ -130,7 +143,7 @@ When a new version of the app ships a newer addon, the addon updates itself: jus
 - **The Market reads Auctionator's own file.** Prices and their history come from `SavedVariables\Auctionator.lua`, read without changing it. Arky doesn't download prices from anywhere.
 - **The AI only gets what each question needs.** Character, location, quests and professions always; bags, gear, talents or reputations only when you ask about them. You can turn game data off in Settings.
 - **Your data stays on your PC.** Chats, memory, settings and images live in `%APPDATA%\Arky` (the portable version keeps them in its `datos` folder). Your ChatGPT session and API keys are stored encrypted with Windows DPAPI. *Sign out* in Settings revokes the ChatGPT session.
-- **No telemetry.** Arky only talks to the AI provider you chose (OpenAI or Groq), to Wowhead and Blizzard's icon CDN for item icons and tooltips, to YouTube for videos, and to the WoW sites whose images appear in an answer.
+- **No telemetry.** Arky only talks to the AI provider you chose (OpenAI or Groq), to Wowhead and Blizzard's icon CDN for item icons and tooltips, to YouTube for videos, to the WoW sites whose images appear in an answer, and to GitHub to see if there's a new version of Arky (when it opens and every 6 hours).
 
 ## Troubleshooting
 
@@ -160,6 +173,9 @@ You need Node.js 22 or newer. If npm asks you to approve install scripts, approv
 | `npm test` | Tests sign-in, the AI clients, the addon (on a simulated WoW API with [fengari](https://github.com/fengari-lua/fengari)), your characters, the Market, the Journal map and its replay, memory, links and translations |
 | `npm run typecheck` | Checks TypeScript types |
 | `npm run dist` | Builds the installer in `app/release/` |
+| `npm run dist:zip` | Builds the portable zip in `app/release/` |
+
+Every push to `master` and every pull request runs the tests and both builds on [GitHub Actions](.github/workflows/build.yml). A `v<version>` tag also builds the release: it attests each file and uploads them to a draft release.
 
 ### Project layout
 
