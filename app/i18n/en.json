@@ -34,7 +34,12 @@
     "tipPortable": "There's a new version of Arky: {version}.\nClick to download the new zip, then unzip it over this folder: the «datos» folder stays.",
     "tipBusy": "Downloading {version}. When it's done, Arky closes, installs it and opens again.",
     "failed": "Couldn't download the new version: {error}",
-    "done": "Arky is now on {version}"
+    "done": "Arky is now on {version}",
+    "versionTip": "You have Arky {version}.\nClick to check for a new version.",
+    "versionTipDev": "Arky {version}",
+    "checking": "Checking…",
+    "upToDate": "You're on the latest version ({version})",
+    "checkFailed": "Couldn't check for a new version: {error}"
   },
   "titlebar": {
     "showChats": "Show chats",

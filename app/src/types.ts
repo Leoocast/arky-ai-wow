@@ -815,9 +815,11 @@ export interface ArkyBridge {
   saveGif?(bytes: Uint8Array, name: string): Promise<{ ok: boolean; path?: string; canceled?: boolean; error?: string }>;
   /** Enseña en el Explorador un GIF que se acaba de guardar. */
   showInFolder?(path: string): Promise<void>;
-  /** Versión nueva de Arky (electron/updates.cjs). current: la que está abierta; updated: se abrió al actualizar.
-   *  (Opcionales: no están en la demo.) */
-  getUpdate?(): Promise<{ state: UpdateState; current: string; updated: boolean }>;
+  /** Versión nueva de Arky (electron/updates.cjs). current: la que está abierta; updated: se abrió al actualizar;
+   *  canCheck: se puede buscar una nueva (no en desarrollo). (Opcionales: no están en la demo.) */
+  getUpdate?(): Promise<{ state: UpdateState; current: string; updated: boolean; canCheck?: boolean }>;
+  /** Busca una versión nueva ahora (al pulsar la versión de la barra de arriba). error: qué pasó, en una línea. */
+  checkUpdate?(): Promise<{ status: 'available' | 'none' | 'error' | 'downloading' | 'installing'; error?: string }>;
   /** Instalada: descarga e instala (Arky se cierra y vuelve a abrirse). Portable: abre la página del release. */
   installUpdate?(): Promise<{ ok: boolean; opened?: boolean; error?: string }>;
   onUpdate?(cb: (s: UpdateState) => void): () => void;

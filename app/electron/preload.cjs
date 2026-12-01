@@ -50,6 +50,7 @@ contextBridge.exposeInMainWorld('arky', {
   saveGif: (bytes, name) => ipcRenderer.invoke('gif:save', bytes, name),
   showInFolder: (p) => ipcRenderer.invoke('gif:show', p),
   getUpdate: () => ipcRenderer.invoke('update:get'),
+  checkUpdate: () => ipcRenderer.invoke('update:check'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
   onUpdate: (cb) => subscribe('update:state', cb),
   imageFromData: (dataUrl) => ipcRenderer.invoke('image:fromData', dataUrl),

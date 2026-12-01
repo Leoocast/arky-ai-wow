@@ -1422,12 +1422,15 @@ function registerIpc() {
   ipcMain.handle('video:restoreMini', () => videoMini?.pull());
   ipcMain.handle('video:miniSlot', () => videoMini?.current() ?? null);
 
-  // Versión nueva de Arky (updates.cjs): el aviso de la barra de arriba.
+  // Versión nueva de Arky (updates.cjs): la versión y el aviso de la barra de arriba. canCheck: se puede buscar
+  // (en desarrollo, sin empaquetar, no).
   ipcMain.handle('update:get', () => ({
     state: updates?.getState() ?? { status: 'none' },
     current: app.getVersion(),
     updated: startUpdated,
+    canCheck: Boolean(updates),
   }));
+  ipcMain.handle('update:check', () => updates?.check() ?? { status: 'none' });
   ipcMain.handle('update:install', () => updates?.install() ?? { ok: false });
 }
 

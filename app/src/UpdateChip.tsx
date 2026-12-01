@@ -4,9 +4,12 @@ import { toast } from './toast';
 import type { T } from './i18n';
 import type { UpdateState } from './types';
 
-// Versión nueva de Arky (electron/updates.cjs): en la barra de arriba, a la izquierda de «Conectado» (o de «Sin IA»).
-// Al pulsarla, la instalada se descarga, se cierra, se instala y vuelve a abrirse; la portable abre la página del
-// release para bajar el zip. Sin versión nueva no se ve nada.
+// La versión de Arky y la nueva, si la hay (electron/updates.cjs), en la barra de arriba, a la izquierda de
+// «Conectado» (o de «Sin IA»):
+// - La versión que se tiene («Beta 13.0») se ve siempre. Al pulsarla, busca una nueva en ese momento (sin esperar a
+//   la vuelta de cada 6 horas) y, si no la hay o no se pudo mirar, lo dice.
+// - Con una versión nueva, a su izquierda sale el botón para instalarla: la instalada se descarga, se cierra, se
+//   instala y vuelve a abrirse; la portable abre la página del release para bajar el zip.
 
 /** «1.0.0-beta.13.1» → «Beta 13.1», y las de número entero con .0 («1.0.0-beta.13» → «Beta 13.0»), como los
  *  títulos de los releases; las demás, tal cual. */
@@ -20,6 +23,9 @@ const UPDATED_KEY = 'arky.updatedToast';
 
 export default function UpdateChip({ t }: { t: T }) {
   const [state, setState] = useState<UpdateState>({ status: 'none' });
+  const [current, setCurrent] = useState('');
+  const [canCheck, setCanCheck] = useState(false);
+  const [checking, setChecking] = useState(false);
   const tRef = useRef(t);
   tRef.current = t;
 
@@ -30,6 +36,8 @@ export default function UpdateChip({ t }: { t: T }) {
     void getUpdate().then((r) => {
       if (!alive) return;
       setState(r.state);
+      setCurrent(r.current);
+      setCanCheck(Boolean(r.canCheck));
       // Recién actualizada (el instalador la abre con --updated): se dice una vez.
       if (r.updated && sessionStorage.getItem(UPDATED_KEY) !== r.current) {
         sessionStorage.setItem(UPDATED_KEY, r.current);
@@ -43,7 +51,35 @@ export default function UpdateChip({ t }: { t: T }) {
     };
   }, []);
 
-  if (state.status === 'none' || !state.version) return null;
+  if (!current) return null;
+
+  const mine = versionLabel(current);
+  const check = async () => {
+    if (!canCheck || checking) return;
+    setChecking(true);
+    try {
+      const r = await window.arky.checkUpdate?.();
+      // Con una nueva, sale su botón (llega por onUpdate); si no, se dice.
+      if (r?.status === 'none') toast(t('update.upToDate', { version: mine }), { ms: 2600 });
+      else if (r?.status === 'error') toast(t('update.checkFailed', { error: r.error || '' }), { ok: false, ms: 5000 });
+    } finally {
+      setChecking(false);
+    }
+  };
+  const versionChip = (
+    <button
+      type="button"
+      className={`version-chip ${canCheck ? 'can-check' : ''} ${checking ? 'checking' : ''}`}
+      data-tip={canCheck ? t('update.versionTip', { version: mine }) : t('update.versionTipDev', { version: mine })}
+      onClick={check}
+      disabled={!canCheck}
+      aria-busy={checking}
+    >
+      {checking ? t('update.checking') : mine}
+    </button>
+  );
+
+  if (state.status === 'none' || !state.version) return versionChip;
 
   const version = versionLabel(state.version);
   const available = state.status === 'available';
@@ -62,9 +98,12 @@ export default function UpdateChip({ t }: { t: T }) {
   };
 
   return (
-    <button type="button" className={`status update ${state.status}`} data-tip={tip} onClick={install} disabled={!available}>
-      <Icon name="download" />
-      <span className="status-text">{text}</span>
-    </button>
+    <>
+      <button type="button" className={`status update ${state.status}`} data-tip={tip} onClick={install} disabled={!available}>
+        <Icon name="download" />
+        <span className="status-text">{text}</span>
+      </button>
+      {versionChip}
+    </>
   );
 }

@@ -96,10 +96,29 @@ function setup(opts = {}, portable = false) {
     assert.equal(updates.getState().status, 'available');
   }
 
+  // ---- check() dice qué encontró (lo usa la versión de la barra de arriba al pulsarla) ----
+  {
+    const { updates } = setup();
+    assert.deepEqual(await updates.check(), { status: 'available' });
+    const quiet = setup();
+    quiet.updater.checkForUpdates = async () => {
+      quiet.updater.emit('update-not-available', { version: '1.0.0-beta.12' });
+    };
+    assert.deepEqual(await quiet.updates.check(), { status: 'none' });
+    const failing = setup({ checkFails: true });
+    failing.updater.checkForUpdates = async () => {
+      throw new Error('Cannot find latest.yml in the latest release artifacts\nHttpError: 404\n  at ...');
+    };
+    assert.deepEqual(await failing.updates.check(), {
+      status: 'error',
+      error: 'Cannot find latest.yml in the latest release artifacts',
+    }, 'el error, en una línea');
+  }
+
   // ---- Sin red: ni se cae ni enseña nada ----
   {
     const { updater, updates, states } = setup({ checkFails: true });
-    await updates.check();
+    assert.equal((await updates.check()).status, 'error');
     assert.equal(updates.getState().status, 'none');
     assert.equal(states.length, 0);
     assert.doesNotThrow(() => updater.emit('error', new Error('otro')), 'los «error» de electron-updater tienen oyente');

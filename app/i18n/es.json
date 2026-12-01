@@ -34,7 +34,12 @@
     "tipPortable": "Hay una versión nueva de Arky: {version}.\nPulsa para descargar el zip nuevo y descomprímelo encima de esta carpeta: la carpeta «datos» se queda.",
     "tipBusy": "Descargando {version}. Cuando termine, Arky se cierra, la instala y vuelve a abrirse.",
     "failed": "No se pudo descargar la versión nueva: {error}",
-    "done": "Arky ya está en la {version}"
+    "done": "Arky ya está en la {version}",
+    "versionTip": "Tienes Arky {version}.\nPulsa para buscar una versión nueva.",
+    "versionTipDev": "Arky {version}",
+    "checking": "Buscando…",
+    "upToDate": "Ya tienes la última versión ({version})",
+    "checkFailed": "No se pudo buscar una versión nueva: {error}"
   },
   "titlebar": {
     "showChats": "Mostrar chats",

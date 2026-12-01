@@ -1,5 +1,6 @@
 // Versiones nuevas de Arky: la app mira en GitHub si hay una más nueva que la suya y la interfaz la ofrece en la
-// barra de arriba, a la izquierda de «Conectado» (o de «Sin IA»).
+// barra de arriba, a la izquierda de «Conectado» (o de «Sin IA»), junto a la versión que se tiene. Mira al abrir
+// (a los 15 s), cada 6 horas y cuando se pulsa esa versión.
 //
 // Solo cuenta la versión marcada como «Latest» en los releases de Leoocast/arky-wow (las compila GitHub Actions:
 // .github/workflows/build.yml de ese repo, que sube también el latest.yml con el SHA-512 del instalador).
@@ -57,12 +58,16 @@ function createUpdates({ updater, portable, onState, openUrl, timers = { setTime
   // Sin esto, un error (sin red, sin release) tiraría el proceso: EventEmitter lanza los 'error' sin oyente.
   updater.on('error', () => {});
 
+  /** Mira si hay una versión nueva. status: 'available' | 'none' | 'error' (con error: qué pasó, en una línea), o
+   *  'downloading' / 'installing' si ya está en ello. Las vueltas solas no dicen nada si falla (sin red, sin release):
+   *  se vuelve a mirar en la siguiente. Lo usa también la versión de la barra de arriba al pulsarla. */
   async function check() {
-    if (busy()) return;
+    if (busy()) return { status: state.status };
     try {
       await updater.checkForUpdates();
-    } catch {
-      // Sin red o sin release que leer: se vuelve a mirar en la próxima vuelta.
+      return { status: state.status === 'available' ? 'available' : 'none' };
+    } catch (e) {
+      return { status: 'error', error: String(e?.message || e).split('\n')[0] };
     }
   }
 
@@ -91,12 +96,15 @@ function createUpdates({ updater, portable, onState, openUrl, timers = { setTime
   return { start, check, install, getState: () => state };
 }
 
-/** Un updater de mentira para ver el aviso en desarrollo: dice que hay `version` y «descarga» en unos segundos. */
+/** Un updater de mentira para ver el aviso en desarrollo: dice que hay `version` y «descarga» en unos segundos.
+ *  Con 'none' dice que no hay ninguna nueva y con 'error' falla, para ver lo que sale al pulsar la versión. */
 function fakeUpdater(version) {
   const { EventEmitter } = require('node:events');
   const u = new EventEmitter();
   u.checkForUpdates = async () => {
-    u.emit('update-available', { version });
+    if (version === 'error') throw new Error('Sin conexión (prueba)');
+    if (version === 'none') u.emit('update-not-available', {});
+    else u.emit('update-available', { version });
   };
   u.downloadUpdate = async () => {
     for (let percent = 0; percent <= 100; percent += 10) {
