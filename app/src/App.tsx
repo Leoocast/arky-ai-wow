@@ -906,7 +906,8 @@ export default function App() {
                 <Companion size={26} still className="empty-sync-pal" />
                 <div className="addon-missing-text">
                   <strong>{t('chat.addonMissingTitle')}</strong>
-                  <span>{ctx?.addon.wowFound ? t('chat.addonMissing') : t('chat.addonMissingNoWow')}</span>
+                  {/* Con WoW encontrado, solo el título y el botón; sin WoW, cómo seguir */}
+                  {ctx?.addon.wowFound ? null : <span>{t('chat.addonMissingNoWow')}</span>}
                 </div>
                 <button type="button" className="btn-primary btn-small" onClick={installAddonFromChat} disabled={addonBusy}>
                   {addonBusy ? t('settings.installing') : ctx?.addon.wowFound ? t('settings.install') : t('settings.pickFolder')}

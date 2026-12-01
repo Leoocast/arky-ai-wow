@@ -54,7 +54,6 @@
     "needSync": "I don't have your character's data yet. Log in and type {cmd} in the WoW chat.",
     "needRestart": "Addon installed. Close WoW and open it again (/reload isn't enough the first time); once you're in with your character, type {cmd} in the WoW chat.",
     "addonMissingTitle": "The Arky addon isn't installed",
-    "addonMissing": "Without it I can't see your character, quests or bags.",
     "addonMissingNoWow": "I can't find WoW: choose its folder and I'll install it.",
     "thinking": "Thinking ({level})…",
     "copyReply": "Copy reply",

@@ -54,7 +54,6 @@
     "needSync": "Aún no tengo datos de tu personaje. Entra al juego y escribe {cmd} en el chat de WoW.",
     "needRestart": "Addon instalado. Cierra WoW y vuelve a abrirlo (con /reload no basta la primera vez); al entrar con tu personaje, escribe {cmd} en el chat de WoW.",
     "addonMissingTitle": "El addon de Arky no está instalado",
-    "addonMissing": "Sin él no veo tu personaje, tus misiones ni tu mochila.",
     "addonMissingNoWow": "No encuentro WoW: elige su carpeta y lo instalo.",
     "thinking": "Pensando ({level})…",
     "copyReply": "Copiar respuesta",
