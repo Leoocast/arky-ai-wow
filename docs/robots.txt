@@ -3,4 +3,4 @@ Allow: /
 Disallow: /app/
 Disallow: /demo/
 
-Sitemap: https://leoocast.github.io/arky-ai-wow/sitemap.xml
+Sitemap: https://leoocast.github.io/arky-wow/sitemap.xml

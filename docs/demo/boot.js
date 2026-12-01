@@ -32,7 +32,7 @@
   ).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['src'] });
 })();
 
-// Puente falso para ver la interfaz real de Arky AI en un navegador (sin Electron).
+// Puente falso para ver la interfaz real de Arky en un navegador (sin Electron).
 // Lo pega make-boot.cjs en out/appbuild/boot.js, después de poner window.__CTX, __ICONS, __LANG, __PANEL…
 (() => {
   const LANG = window.__LANG || 'es';
@@ -374,7 +374,7 @@ function auctionContextText(auction, question = '', now = Date.now()) {
 /** Sin Auctionator: si pregunta por precios, que la IA sepa por qué no los tiene. */
 function noAuctionText(question = '') {
   if (!AUCTION_TOPIC.test(question)) return '';
-  return 'Subasta: no tienes precios de la subasta porque el jugador no tiene activo el addon Auctionator. Si pregunta cuánto vale algo, dale una idea general si la sabes, sin inventar cifras, y sugiérele instalar Auctionator (CurseForge) y escanear en la casa de subastas: Arky AI leerá los precios y los tendrás aquí.';
+  return 'Subasta: no tienes precios de la subasta porque el jugador no tiene activo el addon Auctionator. Si pregunta cuánto vale algo, dale una idea general si la sabes, sin inventar cifras, y sugiérele instalar Auctionator (CurseForge) y escanear en la casa de subastas: Arky leerá los precios y los tendrás aquí.';
 }
 
 module.exports = {
