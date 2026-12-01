@@ -21,7 +21,7 @@
 </p>
 
 > [!NOTE]
-> **Beta 13.0** Arky acaba de salir y puede tener algún fallo. Si algo no funciona, [abre una incidencia](https://github.com/Leoocast/arky-wow/issues).
+> **Beta 13.1** Arky acaba de salir y puede tener algún fallo. Si algo no funciona, [abre una incidencia](https://github.com/Leoocast/arky-wow/issues).
 
 ## Un vistazo
 
@@ -60,7 +60,7 @@ Puedes probar la app de verdad con un personaje de ejemplo, su Mercado y su repa
 - **Temas.** Moderno (el de por defecto) y Clásico, hechos a partir de los menús de WoW, Juego, con las texturas y fuentes reales de tu juego, o el azul oscuro de siempre. Se eligen en Ajustes → Apariencia, junto con cómo se ve Arky: la original, vestida con un tema, solo el botón u oculta.
 - **Botón flotante.** Arky flota sobre el juego: un clic abre el chat y te avisa cuando llegó una respuesta con el chat oculto. Puede verse solo encima del juego, siempre o nunca (Ajustes → General). Con Arky oculta (Ajustes → Apariencia) tampoco hay botón flotante.
 - **Con o sin IA.** Sin cuenta, Arky te enseña igual el Diario y las misiones en pestañas bajo tu personaje, con el Mercado a un clic. Conecta ChatGPT o Groq cuando quieras el chat (Ajustes → Tu IA).
-- **Se actualiza desde la app.** Cuando sale una versión nueva, arriba, junto a *Conectado*, aparece *Instalar Beta …*. Con un clic, Arky la descarga, se cierra, se actualiza y vuelve a abrirse, con tus chats y ajustes donde estaban. En la versión portable te lleva al zip nuevo. (Desde la Beta 13.0: para llegar a ella desde una anterior, instálala a mano una vez.)
+- **Se actualiza desde la app.** Cuando sale una versión nueva, arriba, junto a *Conectado*, aparece *Instalar Beta …*. Con un clic, Arky la descarga, se cierra, se actualiza y vuelve a abrirse, con tus chats y ajustes donde estaban. En la versión portable te lleva al zip nuevo. Tu versión se ve siempre junto a *Conectado*: púlsala para buscar una nueva al momento. (Desde la Beta 13.0: para llegar a ella desde una anterior, instálala a mano una vez.)
 - **Español e inglés.** La interfaz usa el idioma de tu cliente de WoW. La IA responde en el idioma en que le escribas.
 
 ## Requisitos
@@ -83,9 +83,9 @@ Puedes probar la app de verdad con un personaje de ejemplo, su Mercado y su repa
 
 ## Instalación
 
-1. Descarga `Arky-Setup-1.0.0-beta.13.0.exe` de [la última versión](https://github.com/Leoocast/arky-wow/releases/latest) y ábrelo. Se instala solo para tu usuario de Windows (sin permisos de administrador) y abre Arky al terminar.
+1. Descarga `Arky-Setup-1.0.0-beta.13.1.exe` de [la última versión](https://github.com/Leoocast/arky-wow/releases/latest) y ábrelo. Se instala solo para tu usuario de Windows (sin permisos de administrador) y abre Arky al terminar.
 
-   **O sin instalar:** descarga `Arky-1.0.0-beta.13.0-portable.zip`, descomprímelo donde quieras y abre `Arky.exe`. Guarda todo en la carpeta `datos` que tiene al lado, así que puedes llevarlo a otro PC. Para actualizar, descomprime el zip nuevo encima: tus datos se quedan.
+   **O sin instalar:** descarga `Arky-1.0.0-beta.13.1-portable.zip`, descomprímelo donde quieras y abre `Arky.exe`. Guarda todo en la carpeta `datos` que tiene al lado, así que puedes llevarlo a otro PC. Para actualizar, descomprime el zip nuevo encima: tus datos se quedan.
 
    > El instalador aún no está firmado, así que Windows SmartScreen puede decir «Windows protegió su PC». Pulsa **Más información → Ejecutar de todas formas**.
 
