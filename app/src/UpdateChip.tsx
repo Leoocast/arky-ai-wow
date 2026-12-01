@@ -8,10 +8,12 @@ import type { UpdateState } from './types';
 // Al pulsarla, la instalada se descarga, se cierra, se instala y vuelve a abrirse; la portable abre la página del
 // release para bajar el zip. Sin versión nueva no se ve nada.
 
-/** «1.0.0-beta.13» → «Beta 13», como los títulos de los releases; las demás, tal cual. */
+/** «1.0.0-beta.13.1» → «Beta 13.1», y las de número entero con .0 («1.0.0-beta.13» → «Beta 13.0»), como los
+ *  títulos de los releases; las demás, tal cual. */
 export function versionLabel(version: string) {
-  const beta = /-beta\.(.+)$/.exec(version);
-  return beta ? `Beta ${beta[1]}` : version;
+  const beta = /-beta\.(\d+(?:\.\d+)*)$/.exec(version);
+  if (!beta) return version;
+  return `Beta ${beta[1].includes('.') ? beta[1] : `${beta[1]}.0`}`;
 }
 
 const UPDATED_KEY = 'arky.updatedToast';
