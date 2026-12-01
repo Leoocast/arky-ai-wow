@@ -1,5 +1,5 @@
-// Genera el icono de la app a partir del compañero real (electron/companion.css), para que el icono
-// de la ventana, la bandeja y el .exe sea siempre igual que el compañero.
+// Genera el icono de la app a partir del botón flotante real (electron/companion.css) en modo «Solo botón», para que
+// el icono de la ventana, la bandeja, el .exe y el instalador sea siempre el de Arky (el de la web y el README).
 //   npm run icon    (se ejecuta con Electron: dibuja el compañero y lo captura con fondo transparente)
 // Escribe assets/icon.png (512×512) y assets/icon-tray.png (32×32, un poco más grande para que se lea).
 const fs = require('node:fs');
@@ -10,28 +10,26 @@ const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'assets');
 const SIZE = 512;
 
-// Página mínima con el compañero mirando al frente, sin animaciones (clase rm) y sin brillo exterior.
+// Página mínima con el botón flotante en modo «Solo botón» (tema Moderno), quieto: el icono de Arky, el mismo que el
+// de la web y el README (web/icon.png, que sale de dev/web-shots/icon.html con este mismo marcado).
 function page(fill) {
   const star = 'M12 1.8c.7 5.2 2.9 8.3 8.2 9.2-5.3.9-7.5 4-8.2 9.2-.7-5.2-2.9-8.3-8.2-9.2C9.1 10.1 11.3 7 12 1.8Z';
-  // El dibujo mide 44 px más los cuernitos (sobresalen ~6 px arriba): se escala para llenar el lienzo.
-  const zoom = (SIZE * fill) / 52;
+  const horn = (side) => `<svg class="pal-horn ${side}" viewBox="0 0 24 24"><path d="${star}"/></svg>`;
+  // Con fill 0,9 queda como el de la web (zoom 10,6 en 512 px: el botón con su aro a casi todo el lienzo).
+  const zoom = (10.6 * fill) / 0.9;
   return `<!doctype html><html class="rm"><head><meta charset="utf-8">
 <link rel="stylesheet" href="${path.join(ROOT, 'electron', 'companion.css').replace(/\\/g, '/')}">
 <style>
   html, body { margin: 0; width: ${SIZE}px; height: ${SIZE}px; background: transparent; overflow: hidden; }
   body { display: grid; place-items: center; }
-  .pal { zoom: ${zoom}; margin-top: ${(6 / 52) * 44 * 0.5}px; }
-  .pal-body { box-shadow: none !important; }
-  .pal-horn { filter: none; }
+  .pal { zoom: ${zoom}; }
+  .pal *, .pal *::before, .pal *::after { animation: none !important; transition: none !important; }
 </style></head><body>
-<div class="pal"><div class="pal-bob"><div class="pal-hop">
-  <svg class="pal-horn l" viewBox="0 0 24 24"><path d="${star}"/></svg>
-  <svg class="pal-horn r" viewBox="0 0 24 24"><path d="${star}"/></svg>
+<div class="pal v-boton" data-pal="boton" data-style="moderno"><div class="pal-bob"><div class="pal-hop">
+  <span class="pal-ring"></span>${horn('l')}${horn('r')}
   <div class="pal-body"></div>
-  <div class="pal-face">
-    <span class="pal-eye l"><span class="pal-pupil"></span></span>
-    <span class="pal-eye r"><span class="pal-pupil"></span></span>
-  </div>
+  <svg class="pal-emblem" viewBox="0 0 44 44"><g transform="translate(5.2 6.6) scale(1.4)"><path d="${star}"/></g></svg>
+  <div class="pal-face"></div>
 </div></div></div>
 </body></html>`;
 }
