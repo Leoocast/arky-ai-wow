@@ -10,6 +10,9 @@
 // En desarrollo (sin empaquetar) no mira nada; con --dev y ARKY_FAKE_UPDATE=<versión> finge una para ver el aviso.
 
 const RELEASES_URL = 'https://github.com/Leoocast/arky-wow/releases/latest';
+// Dónde mira. electron-builder lo deja también en resources/app-update.yml, pero solo en la instalada (el zip no lo
+// lleva): así la portable también sabe dónde mirar.
+const FEED = { provider: 'github', owner: 'Leoocast', repo: 'arky-wow' };
 const FIRST_CHECK_MS = 15 * 1000;
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
 
@@ -25,6 +28,7 @@ function createUpdates({ updater, portable, onState, openUrl, timers = { setTime
   };
   const busy = () => state.status === 'downloading' || state.status === 'installing';
 
+  updater.setFeedURL?.(FEED);
   updater.autoDownload = false; // solo cuando se pulsa el aviso
   updater.autoInstallOnAppQuit = false;
   // Las versiones son «1.0.0-beta.N»: sin esto, electron-updater miraría el último release de la lista, esté o no
@@ -105,4 +109,4 @@ function fakeUpdater(version) {
   return u;
 }
 
-module.exports = { createUpdates, fakeUpdater, RELEASES_URL, FIRST_CHECK_MS, CHECK_EVERY_MS };
+module.exports = { createUpdates, fakeUpdater, RELEASES_URL, FEED, FIRST_CHECK_MS, CHECK_EVERY_MS };

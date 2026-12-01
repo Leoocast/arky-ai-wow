@@ -1,12 +1,13 @@
 // Pruebas del aviso de versión nueva (electron/updates.cjs) con un electron-updater de mentira.
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
-const { createUpdates, RELEASES_URL, FIRST_CHECK_MS, CHECK_EVERY_MS } = require('../electron/updates.cjs');
+const { createUpdates, RELEASES_URL, FEED, FIRST_CHECK_MS, CHECK_EVERY_MS } = require('../electron/updates.cjs');
 const pkg = require('../package.json');
 
 function fakeUpdater({ checkFails = false, downloadFails = false } = {}) {
   const u = new EventEmitter();
-  u.calls = { check: 0, download: 0, install: [] };
+  u.calls = { check: 0, download: 0, install: [], feed: [] };
+  u.setFeedURL = (feed) => u.calls.feed.push(feed);
   u.checkForUpdates = async () => {
     u.calls.check++;
     if (checkFails) {
@@ -49,6 +50,8 @@ function setup(opts = {}, portable = false) {
   // ---- Ajustes de electron-updater: nada automático, y solo la versión marcada como Latest ----
   {
     const { updater, updates, timers } = setup();
+    // La portable no lleva resources/app-update.yml: dónde mirar se le dice siempre.
+    assert.deepEqual(updater.calls.feed, [{ provider: 'github', owner: 'Leoocast', repo: 'arky-wow' }]);
     assert.equal(updater.autoDownload, false, 'no descarga sin pulsar');
     assert.equal(updater.autoInstallOnAppQuit, false, 'no instala al salir');
     assert.equal(updater.allowPrerelease, false, 'la versión marcada como Latest, aunque sea beta');
@@ -124,6 +127,7 @@ function setup(opts = {}, portable = false) {
   // ---- package.json: los releases salen de Leoocast/arky-wow y electron-updater va dentro de la app ----
   assert.equal(RELEASES_URL, 'https://github.com/Leoocast/arky-wow/releases/latest');
   assert.deepEqual(pkg.build.publish, [{ provider: 'github', owner: 'Leoocast', repo: 'arky-wow' }]);
+  assert.deepEqual(pkg.build.publish[0], FEED, 'la instalada y la portable miran en el mismo sitio');
   assert.ok(pkg.dependencies['electron-updater'], 'electron-updater en dependencies (no en devDependencies)');
 
   console.log('OK: todas las pruebas de versiones nuevas pasaron');
