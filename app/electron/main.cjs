@@ -18,6 +18,12 @@ const {
 } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
+const { usePortableData } = require('./portable.cjs');
+
+// Lo primero de todo: en la versión portable (el zip), los datos van en la carpeta «datos» junto al .exe. Tiene que
+// ir antes de cualquier app.getPath('userData') y de requestSingleInstanceLock(), que crean la carpeta de datos.
+usePortableData(app);
+
 
 const { buildSystemPrompt } = require('./prompt.cjs');
 const openai = require('./openai.cjs');

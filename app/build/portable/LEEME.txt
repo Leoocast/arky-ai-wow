@@ -1,0 +1,15 @@
+Arky, versión portable
+
+En esta carpeta guarda Arky sus datos: ajustes, chats, sesión de ChatGPT, memoria y Diario.
+Si mueves la carpeta de Arky a otro sitio o a otro PC, tus datos van con ella.
+Para actualizar, descomprime el zip nuevo encima de esta carpeta: tus datos se quedan.
+No la borres: sin ella, Arky guardaría los datos en %APPDATA%, como la versión instalada.
+
+---
+
+Arky, portable version
+
+Arky keeps its data in this folder: settings, chats, ChatGPT session, memory and Journal.
+If you move the Arky folder somewhere else or to another PC, your data goes with it.
+To update, unzip the new zip over this folder: your data stays.
+Don't delete it: without it, Arky would keep its data in %APPDATA%, like the installed version.
