@@ -502,6 +502,64 @@
   color: var(--accent);
 }
 
+/* ---------- Una pestaña sin nada que enseñar: el aviso en el centro (CenterNotice.tsx) ---------- */
+
+.app.noai .panel-inner.is-empty {
+  padding-bottom: 0;
+}
+
+.center-notice {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 0 56px;
+  text-align: center;
+}
+
+.center-notice h2 {
+  margin: 4px 0 0;
+  font-family: var(--f-quest, var(--f-ui, inherit));
+  font-weight: 600;
+  font-size: 22px;
+  line-height: 1.2;
+  color: var(--text);
+  animation: msgIn 0.6s 0.08s var(--out) both;
+}
+
+/* En los temas de WoW, dorado y con la letra de los títulos */
+[data-wow] .center-notice h2 {
+  font-weight: 400;
+  color: #f3d79a;
+  text-shadow: 0 1px 0 #000;
+}
+
+.center-notice p {
+  margin: 0;
+  max-width: 460px;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+  animation: msgIn 0.6s 0.14s var(--out) both;
+}
+
+.center-notice .btn-primary {
+  margin-top: 14px;
+}
+
+.center-notice .way {
+  margin: 10px 0 0;
+}
+
+.center-notice .way code {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: 500 12.5px var(--mono);
+}
+
 /* ---------- Ventana estrecha: todo en una columna ---------- */
 
 /* Misiones: la lista arriba y la ficha debajo, como mucho la mitad del alto */

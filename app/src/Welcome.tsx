@@ -39,6 +39,13 @@ const STEP_LABELS: TKey[] = [
 // Preguntas para estrenar el chat cuando ya se ve al personaje.
 const TRY: TKey[] = ['welcome.try1', 'welcome.try2', 'welcome.try3'];
 
+// Sin IA, en su lugar, lo que va a ver: cada pestaña con el icono de la app.
+const WHAT: { icon: string; name: TKey; text: TKey }[] = [
+  { icon: 'ability_tracking', name: 'panel.huellas', text: 'welcome.whatJournal' },
+  { icon: 'inv_misc_note_01', name: 'panel.quests', text: 'welcome.whatQuests' },
+  { icon: 'inv_misc_coin_02', name: 'market.title', text: 'welcome.whatMarket' },
+];
+
 // Cada cuánto se mira si WoW está abierto mientras se espera al personaje.
 const WOW_POLL_MS = 3000;
 
@@ -163,12 +170,12 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
     advanceTimer.current = window.setTimeout(() => go(STEP.game), 900);
   };
 
-  // «Seguir sin IA»: sin cuenta, sin chat; el resto de la bienvenida (addon y atajo) sigue igual.
-  const continueWithoutAi = async () => {
+  // «Seguir sin IA»: sin cuenta, sin chat; el resto de la bienvenida (addon y atajo) sigue igual. Se queda en el paso,
+  // con la fila «Sin IA» en verde y «Siguiente» activo; «Cambiar» vuelve a enseñar las opciones (otra vez con IA).
+  const setUseAi = async (on: boolean) => {
     setNotice(null);
-    const { settings: next } = await window.arky.saveSettings({ useAi: false });
+    const { settings: next } = await window.arky.saveSettings({ useAi: on });
     onSaved(next);
-    go(STEP.game);
   };
 
   const pickFolder = async () => {
@@ -214,11 +221,6 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
             <div className="w-hero">
               <Companion size={72} mood="idle" className="w-pal" />
               <h1>{t('welcome.langTitle')}</h1>
-              <p className="muted">
-                {t('welcome.langText')}
-                <br />
-                {t('welcome.langText2')}
-              </p>
             </div>
             <div className="w-langs">
               {/* English primero, luego Español (en Ajustes se queda el orden de LANGS). */}
@@ -277,7 +279,7 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
           {/* El primer paso es solo el saludo de arriba y el botón de empezar. */}
           {step === STEP.intro ? null : (
           <div className="w-card" key={step}>
-            {step === STEP.account && useGroq ? (
+            {step === STEP.account && useGroq && useAi ? (
               <>
                 {eyebrow}
                 <h2>{t('welcome.groqTitle')}</h2>
@@ -328,6 +330,20 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
                 {eyebrow}
                 <h2>{t('welcome.accountTitle')}</h2>
                 <p className="w-text">{t('welcome.accountText')}</p>
+                {!useAi ? (
+                  // Eligió «Seguir sin IA»: la fila en verde, sin los botones de cuenta ni la línea de privacidad
+                  <StatusRow
+                    ok
+                    title={t('welcome.noAiTitle')}
+                    sub={t('welcome.noAiHint')}
+                    action={
+                      <button type="button" className="link-btn" onClick={() => setUseAi(true)} disabled={!!busy}>
+                        {t('welcome.change')}
+                      </button>
+                    }
+                  />
+                ) : (
+                <>
                 {settings.ready && settings.authMode !== 'groq' ? (
                   <StatusRow ok title={t('welcome.connectedAs', { email: account.email || account.name || t('settings.yourAccount') })} />
                 ) : account.signedIn && !account.planUsage ? (
@@ -356,7 +372,7 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
                       {t('welcome.useGroq')}
                     </button>
                     {/* Sin cuenta: el Diario, las misiones y el Mercado, sin chat (se cambia luego en Ajustes) */}
-                    <button type="button" className="btn-secondary w-wide" onClick={continueWithoutAi} disabled={!!busy}>
+                    <button type="button" className="btn-secondary w-wide" onClick={() => setUseAi(false)} disabled={!!busy}>
                       {t('welcome.noAi')}
                     </button>
                   </>
@@ -367,12 +383,13 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
                     {t('welcome.apiKey')}
                   </button>
                 </p>
+                </>
+                )}
               </>
             ) : step === STEP.game ? (
               <>
                 {eyebrow}
                 <h2>{t('welcome.gameTitle')}</h2>
-                <p className="w-text">{t('welcome.gameText')}</p>
                 {wowFound ? (
                   <StatusRow
                     ok
@@ -458,7 +475,7 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
                 <span className="w-eyebrow">{t('welcome.allSet')}</span>
                 <h2>{t('welcome.seeYou', { name: gameChar.name })}</h2>
                 <CharCard c={gameChar} />
-                {/* Las preguntas para estrenar el chat, solo con IA */}
+                {/* Con IA, preguntas para estrenar el chat; sin IA, lo que va a ver */}
                 {useAi ? (
                   <>
                     <p className="w-text">{t('welcome.tryAsk')}</p>
@@ -470,7 +487,19 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
                       ))}
                     </div>
                   </>
-                ) : null}
+                ) : (
+                  <>
+                    <p className="w-text">{t('welcome.whatTitle')}</p>
+                    <ul className="w-tips w-what">
+                      {WHAT.map((w) => (
+                        <li key={w.text}>
+                          <Ico name={w.icon} px={22} />
+                          <span>{fill(t(w.text), { name: <b>{t(w.name)}</b> })}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
                 {settings.canOpenAtLogin ? (
                   <SwitchRow title={t('welcome.openAtLogin')} checked={openAtLogin} onChange={setOpenAtLogin} />
                 ) : null}
@@ -501,7 +530,7 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
                     }
                   />
                 ) : (
-                  <p className="hint">{t('welcome.noAddon')}</p>
+                  <p className="hint">{t(useAi ? 'welcome.noAddon' : 'welcome.noAddonNoAi')}</p>
                 )}
                 {settings.canOpenAtLogin ? (
                   <SwitchRow title={t('welcome.openAtLogin')} checked={openAtLogin} onChange={setOpenAtLogin} />
@@ -646,7 +675,7 @@ export function HotkeyKeys({ hotkey }: { hotkey: string }) {
 }
 
 /** Copia un comando para pegarlo en el chat de WoW. */
-async function copyText(text: string): Promise<boolean> {
+export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
     return true;

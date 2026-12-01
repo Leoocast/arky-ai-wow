@@ -7,6 +7,7 @@ import CharacterHeader from './CharacterHeader';
 import ChatList from './ChatList';
 import TooltipLayer from './Tooltip';
 import GamePanel from './GamePanel';
+import CenterNotice from './CenterNotice';
 import Icon from './Icon';
 import MaximizeButton from './MaximizeButton';
 import Seg from './Seg';
@@ -764,6 +765,24 @@ export default function App() {
   const needsSync = Boolean(ctx?.useGameContext && !ctx.summary.available && ctx.addon.installedVersion);
   // Sin el addon en la carpeta AddOns: aviso fijo encima del chat con el botón para instalarlo.
   const addonMissing = Boolean(ctx?.useGameContext && !ctx.summary.available && !ctx.addon.installedVersion);
+  // Sin IA no hay chat donde decirlo: si ninguna pestaña tiene nada que enseñar, el aviso va en el centro del
+  // contenido (recién instalado con WoW abierto, sin addon o sin WoW, o sin datos del personaje).
+  const installButton = (
+    <button type="button" className="btn-primary" onClick={installAddonFromChat} disabled={addonBusy}>
+      {addonBusy ? t('settings.installing') : ctx?.addon.wowFound ? t('settings.install') : t('settings.pickFolder')}
+    </button>
+  );
+  const noAiNotice = !noAi ? null : needsSync && restartWow ? (
+    <CenterNotice title={t('welcome.installed')} text={t('panel.restartText')} cmd="/arky sync" />
+  ) : addonMissing ? (
+    <CenterNotice
+      title={t('chat.addonMissingTitle')}
+      text={ctx?.addon.wowFound ? undefined : t('chat.addonMissingNoWow')}
+      action={installButton}
+    />
+  ) : needsSync ? (
+    <CenterNotice title={t('panel.noDataTitle')} text={t('panel.noDataText')} cmd="/arky sync" />
+  ) : null;
 
   const status = {
     checking: { label: t('status.checking'), cls: 'muted' },
@@ -881,7 +900,8 @@ export default function App() {
               onSelectCharacter={async (key) => setCtx(await window.arky.selectCharacter(key))}
             />
 
-            {addonMissing ? (
+            {/* Sin IA este aviso va en el centro del contenido (noAiNotice) */}
+            {addonMissing && !noAi ? (
               <div className="addon-missing" role="alert">
                 <Companion size={26} still className="empty-sync-pal" />
                 <div className="addon-missing-text">
@@ -1149,6 +1169,7 @@ export default function App() {
             game={game}
             noAddon={addonMissing}
             noAi={noAi}
+            notice={noAiNotice}
             open={noAi ? noAiTab : settings.rightPanel}
             onToggle={noAi ? (p) => setNoAiTab(p === 'quests' ? 'quests' : 'huellas') : toggleRightPanel}
             onAttach={attach}

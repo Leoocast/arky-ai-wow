@@ -5632,6 +5632,16 @@ a.btn-secondary {
   color: var(--accent);
 }
 
+/* Sin IA, en el último paso: lo que va a ver, cada pestaña con su icono de WoW */
+.w-what li {
+  align-items: center;
+}
+
+.w-what .ico {
+  flex: none;
+  border-radius: 5px;
+}
+
 /* El compañero se escala con zoom (dibujo de 44 px): sin width propio, o se aplasta. Los px de aquí
    van en px del dibujo (×18/44): ~3 px de margen para que quepan los cuernitos. */
 .w-tip-pal {

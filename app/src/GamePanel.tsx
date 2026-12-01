@@ -5,6 +5,7 @@ import ContextMenu, { type MenuItem } from './ContextMenu';
 import Seg from './Seg';
 import { Doll, ItemCard, type ItemHover } from './Inventory';
 import WayBlock, { CopyButton } from './WayButton';
+import CenterNotice from './CenterNotice';
 import { equipmentAttachment, itemAttachment, professionAttachment, questAttachment } from './attachments';
 import { qualityColor } from './wow';
 import { FALLBACK_ICON, fold, groupItems, ringColor } from './gear';
@@ -34,6 +35,8 @@ interface Props {
    * panel va a lo ancho, Misiones lleva la ficha de la elegida y el clic derecho no pregunta a la IA.
    */
   noAi?: boolean;
+  /** Sin IA, cuando ninguna pestaña tiene nada que enseñar (sin addon, sin datos…): el aviso que va en su lugar. */
+  notice?: React.ReactNode;
 }
 
 type PanelId = Exclude<RightPanel, ''>;
@@ -150,6 +153,7 @@ export default function GamePanel({
   onResizeReset,
   noAddon,
   noAi = false,
+  notice = null,
 }: Props) {
   const t = useT();
   const lang = useLang();
@@ -730,6 +734,12 @@ export default function GamePanel({
   const shownMenu = menu ? menuItems(menu) : [];
   // Sin IA, la ficha de la misión elegida al lado de la lista (con datos y sin el esqueleto de carga).
   const questCard = noAi && shown === 'quests' && details && !loading && questShown ? questShown : null;
+  // Sin IA, lo que va en lugar del contenido cuando la pestaña no tiene nada que enseñar: el aviso de App (para todas)
+  // o, en el Diario, que aún está vacío.
+  const centerNotice = !noAi
+    ? null
+    : (notice ??
+      (shown === 'huellas' && huellas && !hDays.length ? <CenterNotice title={t('huellas.emptyTitle')} text={t('huellas.emptyText')} /> : null));
   const marketTipLines = [marketTip, marketGain ? t('market.railGain', { n: marketGain }) : ''];
 
   return (
@@ -786,7 +796,11 @@ export default function GamePanel({
             onDoubleClick={onResizeReset}
           />
         ) : null}
-        {shown ? (
+        {shown && centerNotice ? (
+          <div className="panel-inner is-empty" data-panel={shown}>
+            {centerNotice}
+          </div>
+        ) : shown ? (
           <div className={`panel-inner ${questCard ? 'has-card' : ''}`} data-panel={shown}>
             {noAi ? (
               // Sin IA el título ya está en la pestaña: en el Diario se queda el selector del día (y lo nuevo).
