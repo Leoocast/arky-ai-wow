@@ -1,4 +1,4 @@
-// Memoria entre chats: cosas que el jugador quiere que Arky AI recuerde (objetivos, preferencias, con quién juega…).
+// Memoria entre chats: cosas que el jugador quiere que Arky recuerde (objetivos, preferencias, con quién juega…).
 // Se guarda en un archivo JSON en la carpeta de datos de la app.
 //
 // La IA guarda u olvida escribiendo etiquetas en su respuesta, que la app quita antes de mostrarla:
@@ -70,7 +70,7 @@ function createMemoryStore({ file }) {
     try {
       fs.writeFileSync(file, JSON.stringify(items, null, 2), 'utf8');
     } catch {
-      // sin disco: la memoria dura hasta cerrar Arky AI
+      // sin disco: la memoria dura hasta cerrar Arky
     }
   };
 

@@ -829,7 +829,7 @@ export default function Market({ open, onClose, updatedAt, onAsk, search }: Prop
     mrowsRef.current?.scrollTo({ top: 0 });
   }, []);
 
-  // Teclas: Esc cierra el menú de clic derecho si está abierto y, si no, el Mercado (nunca Arky AI: se escucha antes
+  // Teclas: Esc cierra el menú de clic derecho si está abierto y, si no, el Mercado (nunca Arky: se escucha antes
   // que el resto de la app y no deja pasar la tecla). Ctrl+F busca; Re Pág y Av Pág cambian de página.
   useEffect(() => {
     if (!open) return;

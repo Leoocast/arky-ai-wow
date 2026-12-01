@@ -53,7 +53,7 @@ function cleanSites(list) {
  * @param {() => string[]} o.getTrusted          sitios que se abren sin preguntar
  * @param {(sites: string[]) => void} o.setTrusted
  * @param {() => Electron.BrowserWindow | null} [o.parent]  ventana sobre la que sale la pregunta
- * @param {() => Electron.BrowserWindow} [o.createHost]  si no hay ventana a la vista (Arky AI oculto), una de
+ * @param {() => Electron.BrowserWindow} [o.createHost]  si no hay ventana a la vista (Arky oculto), una de
  *   apoyo invisible y siempre encima que se cierra al responder: sin padre, la pregunta saldría detrás del
  *   juego y de las ventanas siempre encima (el compañero, el mini reproductor).
  */
@@ -77,7 +77,7 @@ function createLinkOpener({ dialog, shell, tr, getTrusted, setTrusted, parent = 
       const shown = url.href.length > MAX_URL_SHOWN ? `${url.href.slice(0, MAX_URL_SHOWN)}…` : url.href;
       const options = {
         type: download ? 'warning' : 'question',
-        title: 'Arky AI',
+        title: 'Arky',
         message: tr(download ? 'links.downloadTitle' : 'links.openTitle', { site }),
         detail: `${shown}\n\n${tr(download ? 'links.downloadWarn' : 'links.openHint')}`,
         buttons: [tr(download ? 'links.downloadAnyway' : 'links.open'), tr('links.cancel')],
@@ -109,7 +109,7 @@ function createLinkOpener({ dialog, shell, tr, getTrusted, setTrusted, parent = 
 }
 
 /**
- * Ventana de apoyo para preguntar con Arky AI oculto: 1×1 px, transparente y siempre encima, en el centro
+ * Ventana de apoyo para preguntar con Arky oculto: 1×1 px, transparente y siempre encima, en el centro
  * de la pantalla donde está el ratón (la pregunta sale centrada sobre ella).
  * @param {{ BrowserWindow: typeof Electron.BrowserWindow, screen: Electron.Screen }} electron
  */
@@ -130,7 +130,7 @@ function createDialogHost({ BrowserWindow, screen }) {
     hasShadow: false,
     show: false,
     alwaysOnTop: true,
-    title: 'Arky AI',
+    title: 'Arky',
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
   });
   host.setAlwaysOnTop(true, 'screen-saver');

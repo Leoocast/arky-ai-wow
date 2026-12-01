@@ -147,7 +147,7 @@ export default function Icon({ name, className = '', size }: { name: IconName; c
   );
 }
 
-/** Estrella de Arky AI (relleno). */
+/** Estrella de Arky (relleno). */
 export function Spark({ className = 'spark' }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" aria-hidden>

@@ -798,7 +798,7 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [player, info]);
 
-  // En grande: Esc lo cierra (y no oculta Arky AI).
+  // En grande: Esc lo cierra (y no oculta Arky).
   useEffect(() => {
     if (!onClose) return;
     const key = (e: KeyboardEvent) => {

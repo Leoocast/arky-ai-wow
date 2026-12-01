@@ -1,4 +1,4 @@
-// Proceso principal de Arky AI: ventana overlay, atajo global, ajustes y llamadas a OpenAI.
+// Proceso principal de Arky: ventana overlay, atajo global, ajustes y llamadas a OpenAI.
 const {
   app,
   BrowserWindow,
@@ -127,7 +127,7 @@ const DEFAULT_SETTINGS = {
   // Idioma de la interfaz: 'auto' (el del cliente de WoW), 'es' o 'en'. La IA responde en el idioma en que se le escriba.
   language: 'auto',
   // Vista de inventario expandida (se recuerda: al abrir Objetos o Equipo vuelve así).
-  // Botón flotante sobre el juego para abrir Arky AI con un clic (y su posición, si se movió).
+  // Botón flotante sobre el juego para abrir Arky con un clic (y su posición, si se movió).
   bubble: true,
   // Con el botón activado: verlo siempre (true) o solo con WoW delante (false).
   bubbleAlways: false,
@@ -276,9 +276,9 @@ const links = createLinkOpener({
     persistSettings();
     if (win && !win.isDestroyed()) win.webContents.send('settings:changed', publicSettings());
   },
-  // Sobre la ventana de Arky AI si está a la vista (así sale encima del juego).
+  // Sobre la ventana de Arky si está a la vista (así sale encima del juego).
   parent: () => (win && !win.isDestroyed() && win.isVisible() ? win : null),
-  // Con Arky AI oculto (enlace del mini reproductor): una ventana de apoyo, para que no salga detrás.
+  // Con Arky oculto (enlace del mini reproductor): una ventana de apoyo, para que no salga detrás.
   createHost: () => createDialogHost({ BrowserWindow, screen }),
 });
 
@@ -516,7 +516,7 @@ function boundsFillScreen(b) {
   return b.width >= w.width - 16 && b.height >= w.height - 16;
 }
 
-// ¿Está Arky AI encima de WoW a pantalla completa (en esta misma pantalla)? Entonces el juego tapa la barra
+// ¿Está Arky encima de WoW a pantalla completa (en esta misma pantalla)? Entonces el juego tapa la barra
 // de tareas, y maximizar normal (que la respeta) dejaría abajo una franja del juego sin cubrir.
 function overFullscreenGame() {
   if (!win) return false;
@@ -568,7 +568,7 @@ function createWindow() {
     skipTaskbar: true,
     show: false,
     backgroundColor: '#14171d',
-    title: 'Arky AI',
+    title: 'Arky',
     icon: path.join(__dirname, '..', 'assets', 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -756,7 +756,7 @@ function showOverlay() {
 function hideOverlay() {
   if (!win || !win.isVisible()) return;
   const hadFocus = win.isFocused();
-  // Con el foco aún en Arky AI, Windows nos deja pasárselo al juego. Se repite justo después de ocultar
+  // Con el foco aún en Arky, Windows nos deja pasárselo al juego. Se repite justo después de ocultar
   // porque al ocultarse la ventana, Windows activa "la siguiente" (a veces la barra de tareas).
   if (hadFocus) focusKeeper.restore();
   win.hide();
@@ -772,7 +772,7 @@ function toggleOverlay() {
 }
 
 // El atajo global: avisa a la interfaz (la bienvenida enseña a usarlo y celebra cuando funciona) y
-// muestra u oculta Arky AI. Va antes de mostrarla para que la interfaz sepa que vino del atajo.
+// muestra u oculta Arky. Va antes de mostrarla para que la interfaz sepa que vino del atajo.
 function onHotkey() {
   win?.webContents.send('overlay:hotkey');
   toggleOverlay();
@@ -801,7 +801,7 @@ function createTray() {
   const trayImg = nativeImage.createFromPath(path.join(assets, 'icon-tray.png'));
   const img = trayImg.isEmpty() ? nativeImage.createFromPath(path.join(assets, 'icon.png')).resize({ width: 32, height: 32 }) : trayImg;
   tray = new Tray(img);
-  tray.setToolTip('Arky AI — WoW Companion');
+  tray.setToolTip('Arky — WoW Companion');
   buildTrayMenu();
   tray.on('click', toggleOverlay);
 }
@@ -1042,7 +1042,7 @@ function memoryChar(key = '') {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/** Foto de la ventana de WoW (sin Arky AI encima). Si no la encuentra, de la pantalla con Arky AI oculto. */
+/** Foto de la ventana de WoW (sin Arky encima). Si no la encuentra, de la pantalla con Arky oculto. */
 async function captureWow() {
   const sources = await desktopCapturer.getSources({
     types: ['window'],
@@ -1053,7 +1053,7 @@ async function captureWow() {
     sources.find((s) => /^World of Warcraft$/i.test(s.name)) || sources.find((s) => /World of Warcraft/i.test(s.name));
   if (wowSrc && !wowSrc.thumbnail.isEmpty()) return images.save(wowSrc.thumbnail);
 
-  // Plan B: la pantalla donde está Arky AI, ocultándolo un momento para que no salga en la foto.
+  // Plan B: la pantalla donde está Arky, ocultándolo un momento para que no salga en la foto.
   const display = screen.getDisplayMatching(win.getBounds());
   const wasVisible = win.isVisible();
   if (wasVisible) win.hide();
@@ -1203,7 +1203,7 @@ function registerIpc() {
   ipcMain.handle('auth:signin', async (_e, opts) => {
     try {
       await auth.signIn({ forceConsent: Boolean(opts && opts.forceConsent) });
-      showOverlay(); // vuelve a Arky AI después del navegador
+      showOverlay(); // vuelve a Arky después del navegador
       return { ok: true, settings: publicSettings() };
     } catch (err) {
       showOverlay();
@@ -1321,7 +1321,7 @@ function registerIpc() {
   ipcMain.handle('models:list', () => listModels());
   ipcMain.handle('chat:send', async (e, payload) => {
     const res = await sendChat(e.sender, payload);
-    // Respuesta lista con Arky AI oculto: aviso ("¡Hey!" y punto) en el botón flotante. Solo si salió
+    // Respuesta lista con Arky oculto: aviso ("¡Hey!" y punto) en el botón flotante. Solo si salió
     // bien: un error o una respuesta cancelada no son motivo para llamar al jugador.
     const answered = res && res.ok && !res.aborted && typeof res.text === 'string' && res.text.trim();
     if (answered && win && !win.isVisible()) bubble?.setUnread(true);
@@ -1332,8 +1332,8 @@ function registerIpc() {
   // Botón de la barra: maximizar o volver al tamaño de antes (como al arrastrar la ventana maximizada).
   ipcMain.handle('overlay:isMaximized', () => isFilled());
   ipcMain.handle('overlay:toggleMaximize', () => toggleMaximize());
-  // Enlace que hay que usar con Arky AI a la vista (p. ej. "Conseguir clave": copiar la clave y pegarla
-  // aquí). Arky AI sigue encima, así que si está maximizado se achica para que se vea el navegador.
+  // Enlace que hay que usar con Arky a la vista (p. ej. "Conseguir clave": copiar la clave y pegarla
+  // aquí). Arky sigue encima, así que si está maximizado se achica para que se vea el navegador.
   // Solo si el enlace llegó a abrirse (no si el jugador canceló la pregunta).
   ipcMain.handle('link:openBeside', async (_e, url) => {
     const opened = await links.open(String(url || ''));
@@ -1435,7 +1435,7 @@ if (!app.requestSingleInstanceLock()) {
       onChange: (slot) => {
         if (win && !win.isDestroyed()) win.webContents.send('video:mini', slot);
       },
-      // De vuelta al chat: se abre Arky AI y el vídeo sigue ahí donde iba.
+      // De vuelta al chat: se abre Arky y el vídeo sigue ahí donde iba.
       onRestore: (v) => {
         if (win && !win.isDestroyed()) win.webContents.send('video:restore', v);
         showOverlay();

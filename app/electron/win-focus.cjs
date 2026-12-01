@@ -1,7 +1,7 @@
-// Devolver el foco a WoW al ocultar Arky AI (solo Windows).
+// Devolver el foco a WoW al ocultar Arky (solo Windows).
 //
 // Al ocultar una ventana "siempre encima", Windows activa la siguiente ventana visible, que a menudo es
-// la barra de tareas y no el juego. Por eso al MOSTRAR Arky AI se guarda qué ventana estaba delante (WoW),
+// la barra de tareas y no el juego. Por eso al MOSTRAR Arky se guarda qué ventana estaba delante (WoW),
 // y al OCULTARLO se le devuelve el foco con SetForegroundWindow.
 let api;
 
@@ -25,7 +25,7 @@ function load() {
       GetWindowTextW: user32.func('int __stdcall GetWindowTextW(intptr_t hWnd, _Out_ uint16_t *lpString, int nMaxCount)'),
     };
   } catch (err) {
-    console.warn('[Arky AI] No se pudo cargar user32 para el foco:', err.message);
+    console.warn('[Arky] No se pudo cargar user32 para el foco:', err.message);
     api = null;
   }
   return api;
@@ -71,7 +71,7 @@ function createFocusKeeper() {
   let previous = 0;
 
   return {
-    /** Llamar justo antes de mostrar Arky AI: recuerda la ventana que estaba delante. */
+    /** Llamar justo antes de mostrar Arky: recuerda la ventana que estaba delante. */
     remember(win) {
       const u = load();
       if (!u) return;

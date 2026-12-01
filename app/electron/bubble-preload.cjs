@@ -1,4 +1,4 @@
-// Puente del botón flotante de Arky AI con el proceso principal.
+// Puente del botón flotante de Arky con el proceso principal.
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('bubble', {

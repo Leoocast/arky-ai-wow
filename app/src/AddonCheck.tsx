@@ -3,7 +3,7 @@ import { useT, type TKey } from './i18n';
 import { daysSince } from './prices';
 import type { ContextSummary, RecommendedAddon } from './types';
 
-// Ajustes → addons de otros autores con los que Arky AI responde mejor (QuestieDB, Auctionator, uno de
+// Ajustes → addons de otros autores con los que Arky responde mejor (QuestieDB, Auctionator, uno de
 // waypoints, OpenMap para el mapa del Diario y Spy para sus peleas). No son obligatorios: aquí se ve cuáles
 // tienes, con su versión, y, si falta alguno, el enlace para instalarlo.
 
@@ -37,7 +37,7 @@ export default function AddonCheck({ game, wowPath }: { game?: ContextSummary; w
     void check();
   }, [wowPath]);
 
-  // Lo que dice el juego (el addon de Arky AI), además de los archivos: si está instalado pero apagado.
+  // Lo que dice el juego (el addon de Arky), además de los archivos: si está instalado pero apagado.
   const gameNote = (a: RecommendedAddon): { text: string; warn?: boolean } | null => {
     if (!a.installed || !game?.available) return null;
     if (a.id === 'questie' && game.questieDB === false) return { text: t('addons.notActive'), warn: true };

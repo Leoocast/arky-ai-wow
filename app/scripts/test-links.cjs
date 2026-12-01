@@ -79,7 +79,7 @@ async function main() {
   answer = { response: 0, checkboxChecked: true };
   parentWin = win;
   await links.open('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
-  assert.equal(asked.at(-1).parent, win, 'sale sobre la ventana de Arky AI si está a la vista');
+  assert.equal(asked.at(-1).parent, win, 'sale sobre la ventana de Arky si está a la vista');
   assert.deepEqual(trusted, ['youtube.com']);
   const before = asked.length;
   assert.equal(await links.open('https://youtube.com/watch?v=abcdefghijk'), true);
@@ -125,7 +125,7 @@ async function main() {
   await links.open(`https://largo.com/${'a'.repeat(2000)}`);
   assert.ok(asked.at(-1).options.detail.split('\n')[0].length <= 301);
 
-  // 7b. Con Arky AI oculto: la pregunta sale sobre una ventana de apoyo, que se cierra al responder.
+  // 7b. Con Arky oculto: la pregunta sale sobre una ventana de apoyo, que se cierra al responder.
   const hosts = [];
   const hidden = createLinkOpener({
     dialog,

@@ -143,7 +143,7 @@ const server = http.createServer(async (req, res) => {
 server.listen(0, '127.0.0.1', async () => {
   base = `http://127.0.0.1:${server.address().port}`;
   let stored = {};
-  // Simula el navegador: sigue la redirección hasta el servidor local de Arky AI.
+  // Simula el navegador: sigue la redirección hasta el servidor local de Arky.
   const browser = (u) => setTimeout(() => fetch(u).catch(() => {}), 10);
   const make = (openBrowser = browser) =>
     createChatGPTAuth({
@@ -170,7 +170,7 @@ server.listen(0, '127.0.0.1', async () => {
     );
     const a1 = seen.authorize[0];
     assert.equal(a1.client_id, 'dynamic_agent_client');
-    assert.equal(a1.agent_name_hint, 'Arky AI');
+    assert.equal(a1.agent_name_hint, 'Arky');
     assert.match(a1.ext_agent_host_id, /^urn:uuid:[0-9a-f-]{36}$/);
     assert.match(a1.redirect_uri, /^http:\/\/127\.0\.0\.1:\d+\/auth\/callback$/);
     assert.equal(a1.code_challenge_method, 'S256');
@@ -200,14 +200,14 @@ server.listen(0, '127.0.0.1', async () => {
       { role: 'assistant', content: 'Depende' },
       { role: 'user', content: 'para oro' },
     ];
-    const r = await streamPlanResponse(plan, 'Eres Arky AI', msgs, { onDelta: (d) => deltas.push(d) });
+    const r = await streamPlanResponse(plan, 'Eres Arky', msgs, { onDelta: (d) => deltas.push(d) });
     assert.deepEqual(r, { ok: true, text: 'Minería y Desuello' });
     assert.deepEqual(deltas, ['Mine', 'ría y ', 'Desuello']);
     const sent = seen.responses[0];
     assert.equal(sent.auth, 'Bearer at-1');
     assert.equal(sent.body.store, false);
     assert.equal(sent.body.stream, true);
-    assert.equal(sent.body.instructions, 'Eres Arky AI');
+    assert.equal(sent.body.instructions, 'Eres Arky');
     assert.equal(sent.body.input.length, 3);
     assert.deepEqual(sent.body.input[1], { type: 'message', role: 'assistant', content: 'Depende' });
     assert.ok(!('temperature' in sent.body) && !('max_output_tokens' in sent.body));

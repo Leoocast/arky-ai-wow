@@ -1,5 +1,5 @@
 /* =====================================================================
-   Compañero de Arky AI: el cuerpo azul de la app con ojitos y dos cuernitos (las estrellas ✦).
+   Compañero de Arky: el cuerpo azul de la app con ojitos y dos cuernitos (las estrellas ✦).
    Lo usan el botón flotante (electron/bubble.html) y el chat nuevo de la app (src/Companion.tsx).
 
    Estructura (cada animación en su capa, para que ninguna reinicie a otra):
@@ -68,7 +68,7 @@
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.14), transparent);
 }
 
-/* ---------- Cuernitos: las estrellas de Arky AI a los lados ---------- */
+/* ---------- Cuernitos: las estrellas de Arky a los lados ---------- */
 .pal-horn {
   position: absolute;
   top: -6px;
@@ -351,7 +351,7 @@
   transform: scale(1);
 }
 
-/* ---------- Mientras Arky AI responde (avatar del chat) ---------- */
+/* ---------- Mientras Arky responde (avatar del chat) ---------- */
 
 /* Pensando: mira hacia arriba a la derecha, hacia la nubecita, cavilando */
 .pal.thinking .pal-pupil {

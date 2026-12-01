@@ -3,7 +3,7 @@ import { reducedMotion } from './motion';
 import { currentMascot, subscribeMascot } from './skin';
 import type { Mascot, Skin } from './types';
 
-// El compañero de Arky AI (el mismo del botón flotante; estilos en electron/companion.css).
+// El compañero de Arky (el mismo del botón flotante; estilos en electron/companion.css).
 // Por defecto los ojos siguen al ratón dentro de la ventana y parpadea de vez en cuando; al pasarle el
 // ratón se pone feliz. `size` escala todo el dibujo (el diseño base mide 44 px).
 //

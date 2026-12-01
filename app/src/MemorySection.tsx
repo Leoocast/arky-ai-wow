@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useT } from './i18n';
 import type { MemoryItem } from './types';
 
-// Sección "Memoria" de Ajustes: lo que Arky AI recuerda entre chats. Se puede añadir, editar y borrar.
+// Sección "Memoria" de Ajustes: lo que Arky recuerda entre chats. Se puede añadir, editar y borrar.
 
 export default function MemorySection() {
   const t = useT();

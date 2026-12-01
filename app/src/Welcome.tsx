@@ -82,7 +82,7 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
     if (step === STEP.game && !wowFound) window.arky.detectWow().then(onCtx);
   }, [step]); // solo al entrar en el paso
 
-  // Paso del atajo: se prueba el de verdad. Con Arky AI delante, el atajo lo esconde; al volver a
+  // Paso del atajo: se prueba el de verdad. Con Arky delante, el atajo lo esconde; al volver a
   // pulsarlo (o si estaba detrás del juego) llega "shown" después del aviso del atajo: ya sabe usarlo.
   useEffect(() => {
     if (step !== STEP.hotkey) return;

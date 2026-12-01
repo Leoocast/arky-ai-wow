@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import Icon from './Icon';
 import { useT } from './i18n';
 
-// Vídeos de YouTube incrustados en las respuestas de Arky AI.
+// Vídeos de YouTube incrustados en las respuestas de Arky.
 // Primero se muestra la miniatura (ligera); el reproductor solo se carga al pulsar.
 // A la derecha de cada vídeo: minimizar (sigue sonando en un mini reproductor junto al compañero
 // flotante, ver electron/video-mini.cjs) y quitar (se queda una línea para volver a mostrarlo).
@@ -66,7 +66,7 @@ const YT_ORIGIN = 'https://www.youtube-nocookie.com';
 // Qué vídeo del chat está minimizado junto al compañero (lo decide el proceso principal: solo uno).
 let miniSlot: string | null = null;
 const miniListeners = new Set<() => void>();
-// Vídeos quitados de la pantalla (hasta cerrar Arky AI; al cambiar de chat y volver siguen quitados).
+// Vídeos quitados de la pantalla (hasta cerrar Arky; al cambiar de chat y volver siguen quitados).
 const hiddenSlots = new Set<string>();
 // Cada vídeo del chat a la vista escucha cuándo le devuelven el vídeo del mini reproductor.
 const restoreHandlers = new Map<string, (t: number) => void>();

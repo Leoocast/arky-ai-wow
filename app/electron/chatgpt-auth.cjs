@@ -47,7 +47,7 @@ class AuthError extends Error {
   }
 }
 
-const CALLBACK_PAGE = (title, body) => `<!doctype html><html lang="${getLang()}"><head><meta charset="utf-8"><title>Arky AI</title>
+const CALLBACK_PAGE = (title, body) => `<!doctype html><html lang="${getLang()}"><head><meta charset="utf-8"><title>Arky</title>
 <style>body{background:#14171d;color:#e7e9ee;font:16px 'Segoe UI',system-ui,sans-serif;display:grid;place-items:center;height:100vh;margin:0}
 main{max-width:420px;text-align:center}h1{font-size:20px}p{color:#98a1b0}</style></head>
 <body><main><h1>${title}</h1><p>${body}</p></main></body></html>`;
@@ -183,7 +183,7 @@ function createChatGPTAuth({ save, load, openBrowser, endpoints = {} }) {
         code_challenge_method: 'S256',
         ext_agent_host_id: hostId(),
       });
-      if (!registered) params.set('agent_name_hint', 'Arky AI');
+      if (!registered) params.set('agent_name_hint', 'Arky');
       if (registered && state.idToken) params.set('id_token_hint', state.idToken);
       if (registered && state.email) params.set('login_hint', state.email);
       if (forceConsent) params.set('prompt', 'consent');

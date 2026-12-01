@@ -50,9 +50,9 @@ export interface PublicSettings {
   language: LangSetting;
   /** Opacidad de la ventana con el foco (60–100). */
   opacity: number;
-  /** Botón flotante sobre el juego para abrir Arky AI con un clic. */
+  /** Botón flotante sobre el juego para abrir Arky con un clic. */
   bubble: boolean;
-  /** El botón flotante se ve siempre (con Arky AI oculto), aunque el juego no esté abierto. */
+  /** El botón flotante se ve siempre (con Arky oculto), aunque el juego no esté abierto. */
   bubbleAlways: boolean;
   /** Sin animaciones ni transiciones. */
   reduceMotion: boolean;
@@ -202,7 +202,7 @@ export interface ChatMessage extends ApiMessage {
   /** 'searching' mientras el modelo busca en la web. */
   status?: string;
   attachments?: Attachment[];
-  /** Solo respuestas de Arky AI: recuerdos guardados u olvidados. */
+  /** Solo respuestas de Arky: recuerdos guardados u olvidados. */
   memory?: MemoryChange;
 }
 
@@ -693,7 +693,7 @@ export interface AuthResult {
   settings: PublicSettings;
 }
 
-/** Addon de otro autor con el que Arky AI responde mejor (basta con una de sus opciones). */
+/** Addon de otro autor con el que Arky responde mejor (basta con una de sus opciones). */
 export interface RecommendedAddon {
   id: 'questie' | 'auctionator' | 'waypoints' | 'openmap' | 'spy';
   installed: boolean;
@@ -730,7 +730,7 @@ export interface ArkyBridge {
   abortChat(requestId: string): void;
   onChunk(cb: (p: { requestId: string; delta: string }) => void): () => void;
   onShown(cb: () => void): () => void;
-  /** Se pulsó el atajo global (justo antes de mostrar u ocultar Arky AI). */
+  /** Se pulsó el atajo global (justo antes de mostrar u ocultar Arky). */
   onHotkey(cb: () => void): () => void;
   hide(): void;
   isMaximized(): Promise<boolean>;

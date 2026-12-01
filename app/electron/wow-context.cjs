@@ -1,4 +1,4 @@
-// Contexto del juego: busca el archivo que escribe el addon Arky AI (SavedVariables),
+// Contexto del juego: busca el archivo que escribe el addon de Arky (SavedVariables),
 // lo vigila y convierte los datos en texto para la IA.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -879,11 +879,11 @@ function buildContextText(snapshot, question = '', { updatedAt, auction = null, 
 
   if (away) {
     out.push(
-      `Datos del juego leídos por el addon Arky AI. Ojo: el jugador ha elegido en la app este personaje, pero no es con el que está jugando ahora${away.last ? ` (el último con el que jugó es ${away.last})` : ''}. Estos datos son de la última vez que jugó con él${updatedAt ? ` (${agoText(updatedAt)})` : ''}: háblale de él tal como lo dejó, sin dar por hecho que está conectado ni dónde está ahora.`,
+      `Datos del juego leídos por el addon de Arky. Ojo: el jugador ha elegido en la app este personaje, pero no es con el que está jugando ahora${away.last ? ` (el último con el que jugó es ${away.last})` : ''}. Estos datos son de la última vez que jugó con él${updatedAt ? ` (${agoText(updatedAt)})` : ''}: háblale de él tal como lo dejó, sin dar por hecho que está conectado ni dónde está ahora.`,
     );
   } else {
     out.push(
-      `Datos del juego leídos por el addon Arky AI${updatedAt ? ` (última sincronización ${agoText(updatedAt)}; pueden haber cambiado desde entonces)` : ''}.`,
+      `Datos del juego leídos por el addon de Arky${updatedAt ? ` (última sincronización ${agoText(updatedAt)}; pueden haber cambiado desde entonces)` : ''}.`,
     );
   }
 
@@ -1176,7 +1176,7 @@ function hasAddon(wowPath, folder) {
   }
 }
 
-// Addons de otros autores con los que Arky AI responde mejor. Ninguno es obligatorio. En cada uno basta
+// Addons de otros autores con los que Arky responde mejor. Ninguno es obligatorio. En cada uno basta
 // con una de sus opciones. QuestieDB no tiene página propia: se instala con Questie.
 const RECOMMENDED_ADDONS = [
   {

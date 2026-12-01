@@ -1,7 +1,7 @@
-// Mini reproductor de vídeos de YouTube junto al compañero flotante de Arky AI.
+// Mini reproductor de vídeos de YouTube junto al compañero flotante de Arky.
 //
 // Al minimizar un vídeo del chat, sigue sonando en una ventanita aparte, siempre encima y que no toma
-// el foco (WoW sigue activo). Sale pegada al botón de Arky AI y lo sigue si se arrastra; arrastrando el
+// el foco (WoW sigue activo). Sale pegada al botón de Arky y lo sigue si se arrastra; arrastrando el
 // propio vídeo (o el botón de mover) se lleva a cualquier sitio de la pantalla y se queda ahí la próxima
 // vez (doble clic en el botón de mover la devuelve junto a Arky). Un clic en el vídeo pausa o sigue; lleva
 // sus propios controles (los de YouTube quedarían debajo de la capa para arrastrar).
@@ -156,7 +156,7 @@ function createVideoMini({ anchor, onChange, onRestore, tr, getSettings, getSkin
       hasShadow: false,
       show: false,
       alwaysOnTop: true,
-      title: 'Arky AI',
+      title: 'Arky',
       backgroundColor: '#00000000',
       webPreferences: {
         preload: path.join(__dirname, 'video-mini-preload.cjs'),

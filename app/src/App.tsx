@@ -184,7 +184,7 @@ export default function App() {
   const [models, setModels] = useState<ModelOption[]>([]);
   const [store, setStore] = useState<ChatStore>(loadChats);
   const [input, setInput] = useState('');
-  // Mensaje de Arky AI que se está escribiendo y el chat al que pertenece.
+  // Mensaje de Arky que se está escribiendo y el chat al que pertenece.
   const [streaming, setStreaming] = useState<{ messageId: string; chatId: string } | null>(null);
   const [ctx, setCtx] = useState<ContextState | null>(null);
   // Instalar el addon desde el aviso del chat. restartWow: se instaló por primera vez con WoW abierto
@@ -400,7 +400,7 @@ export default function App() {
     return () => ro.disconnect();
   }, [store.activeId, view]);
 
-  // Esc: cierra el cajón o los ajustes; si no hay nada abierto, oculta Arky AI.
+  // Esc: cierra el cajón o los ajustes; si no hay nada abierto, oculta Arky.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
@@ -418,7 +418,7 @@ export default function App() {
     if (view === 'chat' && (!drawerOpen || !chatsOverlay())) inputRef.current?.focus();
   }, [view, store.activeId, drawerOpen]);
 
-  /** Pide la respuesta de Arky AI para `history` y la va escribiendo en el mensaje `assistant`. */
+  /** Pide la respuesta de Arky para `history` y la va escribiendo en el mensaje `assistant`. */
   const runChat = useCallback(
     async (chatId: string, history: ChatMessage[], assistant: ChatMessage, char = '') => {
       const apiHistory: ApiMessage[] = history
@@ -485,7 +485,7 @@ export default function App() {
     [active, attachments, streaming, updateChat, runChat, t, charKey],
   );
 
-  /** Vuelve a pedir la última respuesta de Arky AI. */
+  /** Vuelve a pedir la última respuesta de Arky. */
   const regenerate = (assistantId: string) => {
     if (streaming || !active) return;
     const idx = active.messages.findIndex((m) => m.id === assistantId);
@@ -506,7 +506,7 @@ export default function App() {
     }
   };
 
-  /** Deshace un recuerdo que Arky AI acaba de guardar. */
+  /** Deshace un recuerdo que Arky acaba de guardar. */
   const undoMemory = async (messageId: string, text: string) => {
     const list = await window.arky.memoryList();
     const item = list.find((m) => m.text === text);
@@ -791,7 +791,7 @@ export default function App() {
   const minimizeTip = `${t('titlebar.minimize')}\n${t(settings.hotkeyActive ? 'footer.tipToggle' : 'footer.tipUnavailable', { hotkey: settings.hotkey })}`;
   const hideTip = `${t('titlebar.hide')}\n${t(settings.hotkeyActive ? 'footer.tipToggle' : 'footer.tipUnavailable', { hotkey: settings.hotkey })}`;
   const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
-  const title = active ? displayTitle(active, t('chats.untitled')) : 'Arky AI';
+  const title = active ? displayTitle(active, t('chats.untitled')) : 'Arky';
   // Sin IA no hay lista de chats (ni a la izquierda ni encima).
   const chatsOpen = drawerOpen && !noAi;
 

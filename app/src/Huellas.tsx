@@ -315,7 +315,7 @@ export function DayPicker({ days, selected, anchor, onPick, onClose }: { days: H
     setPos({ left, top });
   }, [anchor, month]);
 
-  // Clic fuera o Esc: se cierra (Esc no oculta Arky AI mientras está abierto).
+  // Clic fuera o Esc: se cierra (Esc no oculta Arky mientras está abierto).
   useEffect(() => {
     const down = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node) && !anchor.contains(e.target as Node)) onClose();

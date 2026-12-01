@@ -1,14 +1,14 @@
--- Arky AI: recopila el contexto del personaje y lo guarda en ArkyDB (SavedVariables).
+-- Arky: recopila el contexto del personaje y lo guarda en ArkyDB (SavedVariables).
 -- WoW escribe ArkyDB en disco al hacer /reload, cerrar sesión o salir del juego,
--- y la app de escritorio Arky AI lee ese archivo para dar contexto a la IA.
+-- y la app de escritorio Arky lee ese archivo para dar contexto a la IA.
 --
 -- El addon solo LEE información del juego: no automatiza nada ni envía nada a internet.
 
-local VERSION = "1.0.6"
+local VERSION = "1.0.7"
 local SCHEMA = 1
 local DEBOUNCE_SECONDS = 3
 
-local PREFIX = "|cff7ea6ffArky AI|r: "
+local PREFIX = "|cff7ea6ffArky|r: "
 
 local function say(msg)
   DEFAULT_CHAT_FRAME:AddMessage(PREFIX .. msg)
@@ -21,16 +21,16 @@ local STRINGS = {
     counts = "%d misiones, %d habilidades, %d objetos equipados, %d tipos de objeto en bolsas.",
     collapsed = "ojo: hay categorías de misiones plegadas en tu registro; sus misiones no se incluyen.",
     errors = "algunas secciones fallaron: ",
-    whenSent = "La app Arky AI recibe estos datos al hacer /reload, cerrar sesión o con /arky sync.",
+    whenSent = "La app Arky recibe estos datos al hacer /reload, cerrar sesión o con /arky sync.",
     commands = "comandos:",
     helpSync = "  /arky sync — envía tus datos actuales a la app (recarga la interfaz)",
     helpStatus = "  /arky estado — muestra qué datos se están guardando",
     firstLogin = "¡hola! Ya estoy listo con este personaje. Escribe /arky sync para que la app te vea ahora mismo (si no, te verá al cerrar sesión).",
     bindingSync = "Enviar datos a la app (recarga la interfaz)",
-    helpKey = "  %s — lo mismo que /arky sync (cámbiala en las opciones de teclas del juego, sección Arky AI)",
-    helpNoKey = "  Puedes poner una tecla para /arky sync en las opciones de teclas del juego (sección Arky AI)",
-    keyAssigned = "atajo listo: pulsa %s para enviar tus datos a la app. Puedes cambiarlo en las opciones de teclas del juego (sección Arky AI).",
-    keyMoved = "el atajo para enviar tus datos a la app ahora es %s (antes %s). Puedes cambiarlo en las opciones de teclas del juego (sección Arky AI).",
+    helpKey = "  %s — lo mismo que /arky sync (cámbiala en las opciones de teclas del juego, sección Arky)",
+    helpNoKey = "  Puedes poner una tecla para /arky sync en las opciones de teclas del juego (sección Arky)",
+    keyAssigned = "atajo listo: pulsa %s para enviar tus datos a la app. Puedes cambiarlo en las opciones de teclas del juego (sección Arky).",
+    keyMoved = "el atajo para enviar tus datos a la app ahora es %s (antes %s). Puedes cambiarlo en las opciones de teclas del juego (sección Arky).",
     inCombat = "en combate no se puede recargar la interfaz. Prueba cuando salgas del combate.",
     auction = "%d precios de la subasta (Auctionator) listos para la app.",
     auctionEmpty = "Auctionator aún no tiene precios: escanea en la casa de subastas y la app los verá.",
@@ -42,16 +42,16 @@ local STRINGS = {
     counts = "%d quests, %d skills, %d equipped items, %d item types in bags.",
     collapsed = "heads up: some quest log categories are collapsed; their quests are not included.",
     errors = "some sections failed: ",
-    whenSent = "The Arky AI app receives this data on /reload, logout or /arky sync.",
+    whenSent = "The Arky app receives this data on /reload, logout or /arky sync.",
     commands = "commands:",
     helpSync = "  /arky sync — sends your current data to the app (reloads the UI)",
     helpStatus = "  /arky status — shows what data is being saved",
     firstLogin = "hi! I'm ready for this character. Type /arky sync so the app can see you right now (otherwise it will when you log out).",
     bindingSync = "Send data to the app (reloads the UI)",
-    helpKey = "  %s — same as /arky sync (change it in the game's key bindings, Arky AI section)",
-    helpNoKey = "  You can set a key for /arky sync in the game's key bindings (Arky AI section)",
-    keyAssigned = "shortcut ready: press %s to send your data to the app. You can change it in the game's key bindings (Arky AI section).",
-    keyMoved = "the shortcut to send your data to the app is now %s (it was %s). You can change it in the game's key bindings (Arky AI section).",
+    helpKey = "  %s — same as /arky sync (change it in the game's key bindings, Arky section)",
+    helpNoKey = "  You can set a key for /arky sync in the game's key bindings (Arky section)",
+    keyAssigned = "shortcut ready: press %s to send your data to the app. You can change it in the game's key bindings (Arky section).",
+    keyMoved = "the shortcut to send your data to the app is now %s (it was %s). You can change it in the game's key bindings (Arky section).",
     inCombat = "the UI can't be reloaded in combat. Try again once you're out of combat.",
     auction = "%d auction house prices (Auctionator) ready for the app.",
     auctionEmpty = "Auctionator has no prices yet: scan at the auction house and the app will see them.",
@@ -62,7 +62,7 @@ local STRINGS = {
 local L = STRINGS[(GetLocale() or ""):sub(1, 2) == "es" and "es" or "en"]
 
 -- Nombres que muestra la ventana de asignación de teclas del juego (Bindings.xml).
-BINDING_HEADER_ARKYAI = "Arky AI"
+BINDING_HEADER_ARKYAI = "Arky"
 BINDING_NAME_ARKYAI_SYNC = L.bindingSync
 
 local function round(n, decimals)
@@ -485,7 +485,7 @@ end
 -- por dentro, se queda sin precios y lo demás sigue igual.
 -- ---------------------------------------------------------------------------
 
-local AUCTIONATOR_CALLER = "Arky AI"
+local AUCTIONATOR_CALLER = "Arky"
 
 local function auctionator()
   local a = _G.Auctionator

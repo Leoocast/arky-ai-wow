@@ -1,8 +1,8 @@
-// Botón flotante de Arky AI encima del juego: un clic abre o cierra Arky AI (como el atajo) y se mueve
-// arrastrándolo. Solo se ve mientras WoW está delante y Arky AI está oculto (y nunca con la mascota oculta).
+// Botón flotante de Arky encima del juego: un clic abre o cierra Arky (como el atajo) y se mueve
+// arrastrándolo. Solo se ve mientras WoW está delante y Arky está oculto (y nunca con la mascota oculta).
 //
 // Es una ventana aparte, pequeña y transparente, que no toma el foco: al pulsarla WoW sigue activo
-// hasta que se abre Arky AI.
+// hasta que se abre Arky.
 const path = require('node:path');
 const { BrowserWindow, ipcMain, Menu, screen } = require('electron');
 const { isWowInFront } = require('./win-focus.cjs');
@@ -18,7 +18,7 @@ const LOOK_RANGE = 160; // a esta distancia (px) o más, mira del todo hacia ese
 
 // Globo "¡Hey!": otra ventanita transparente encima del compañero (o debajo, si arriba no cabe), para
 // no tocar el tamaño ni la posición guardada del botón. Se ve unos segundos al aparecer el aviso; el
-// punto de aviso se queda hasta que se abre Arky AI.
+// punto de aviso se queda hasta que se abre Arky.
 const HEY_W = 130;
 const HEY_H = 46;
 const HEY_MS = 8000;
@@ -30,8 +30,8 @@ const PAL_BOTTOM = SIZE - 16;
  * @param {object} o
  * @param {() => any} o.getSettings  ajustes actuales (bubble, bubblePos)
  * @param {(patch: object) => void} o.save  guarda cambios de ajustes
- * @param {() => boolean} o.isOverlayVisible  ¿Arky AI está abierto?
- * @param {() => void} o.onClick  abrir o cerrar Arky AI
+ * @param {() => boolean} o.isOverlayVisible  ¿Arky está abierto?
+ * @param {() => void} o.onClick  abrir o cerrar Arky
  * @param {(key: string, vars?: object) => string} o.tr  traducciones
  * @param {() => string} o.hotkey  atajo actual (para el texto de ayuda)
  * @param {() => void} [o.onMove]  el compañero se movió (el mini reproductor de vídeos lo sigue)
@@ -40,7 +40,7 @@ function createBubble({ getSettings, save, isOverlayVisible, onClick, tr, hotkey
   let win = null;
   let timer = null;
   let unread = false;
-  let thinking = false; // hay una respuesta de Arky AI a medio escribir
+  let thinking = false; // hay una respuesta de Arky a medio escribir
   let dragFrom = null;
   let lookTimer = null;
   let lastCursor = null;
@@ -145,7 +145,7 @@ function createBubble({ getSettings, save, isOverlayVisible, onClick, tr, hotkey
       hasShadow: false,
       show: false,
       alwaysOnTop: true,
-      title: 'Arky AI',
+      title: 'Arky',
       backgroundColor: '#00000000',
       webPreferences: {
         preload: path.join(__dirname, 'bubble-preload.cjs'),
@@ -190,7 +190,7 @@ function createBubble({ getSettings, save, isOverlayVisible, onClick, tr, hotkey
       hasShadow: false,
       show: false,
       alwaysOnTop: true,
-      title: 'Arky AI',
+      title: 'Arky',
       backgroundColor: '#00000000',
       webPreferences: {
         preload: path.join(__dirname, 'bubble-hey-preload.cjs'),
@@ -278,7 +278,7 @@ function createBubble({ getSettings, save, isOverlayVisible, onClick, tr, hotkey
     const palShown = Boolean(win && !win.isDestroyed() && win.isVisible());
     if (palShown && unread && heyPending) showHey();
     else if (!palShown && heyVisible()) {
-      // Si se escondió antes de tiempo (Arky AI o WoW dejaron de estar delante), vuelve a salir luego.
+      // Si se escondió antes de tiempo (Arky o WoW dejaron de estar delante), vuelve a salir luego.
       const cutShort = heyLive;
       hideHey();
       heyPending = unread && cutShort;
@@ -288,7 +288,7 @@ function createBubble({ getSettings, save, isOverlayVisible, onClick, tr, hotkey
   function update() {
     const s = getSettings();
     const front = isWowInFront();
-    // Sin forma de saber si WoW está delante (fuera de Windows), se muestra siempre que Arky AI esté oculto.
+    // Sin forma de saber si WoW está delante (fuera de Windows), se muestra siempre que Arky esté oculto.
     // «Siempre» (Ajustes → General): aunque WoW no esté delante ni abierto. Con la mascota oculta (Ajustes →
     // Apariencia) no sale en ningún sitio, tampoco aquí.
     const show =
@@ -391,7 +391,7 @@ function createBubble({ getSettings, save, isOverlayVisible, onClick, tr, hotkey
       return { ...pos, size: SIZE, inset: (SIZE - 44) / 2 };
     },
     /**
-     * Arky AI respondió mientras estaba oculto: punto de aviso en el botón (se quita al abrir Arky AI)
+     * Arky respondió mientras estaba oculto: punto de aviso en el botón (se quita al abrir Arky)
      * y el globo "¡Hey!" en cuanto el compañero esté a la vista.
      */
     setUnread(v) {
@@ -401,7 +401,7 @@ function createBubble({ getSettings, save, isOverlayVisible, onClick, tr, hotkey
       sendState();
       update();
     },
-    /** Arky AI está respondiendo (aunque esté oculto): el compañero se pone a pensar hasta que termine. */
+    /** Arky está respondiendo (aunque esté oculto): el compañero se pone a pensar hasta que termine. */
     setThinking(v) {
       if (thinking === Boolean(v)) return;
       thinking = Boolean(v);

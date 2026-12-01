@@ -827,7 +827,7 @@ export default function GamePanel({
                     spellCheck={false}
                     onChange={(e) => setSearch(e.target.value)}
                     onKeyDown={(e) => {
-                      // Esc limpia la búsqueda (sin ocultar Arky AI) si hay algo escrito.
+                      // Esc limpia la búsqueda (sin ocultar Arky) si hay algo escrito.
                       if (e.key === 'Escape' && search) {
                         e.stopPropagation();
                         setSearch('');

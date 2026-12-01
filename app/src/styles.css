@@ -1,5 +1,5 @@
 /* =====================================================================
-   Arky AI — estilos de la interfaz
+   Arky — estilos de la interfaz
    ===================================================================== */
 
 :root {
@@ -755,7 +755,7 @@ kbd {
   gap: 10px;
 }
 
-/* Avatar de Arky AI en cada respuesta: el compañero (con la cara de lo que está haciendo). */
+/* Avatar de Arky en cada respuesta: el compañero (con la cara de lo que está haciendo). */
 .ai-av {
   width: 28px;
   height: 28px;
@@ -1402,7 +1402,7 @@ li > .way {
   font-size: 13px;
 }
 
-/* Acciones al pasar por un mensaje de Arky AI */
+/* Acciones al pasar por un mensaje de Arky */
 .msg-actions {
   display: flex;
   gap: 2px;
@@ -4537,7 +4537,7 @@ input[type='range'] {
   border-radius: 8px;
 }
 
-/* Ajustes → addons que ayudan a Arky AI */
+/* Ajustes → addons que ayudan a Arky */
 .addon-check {
   margin: 14px 0 6px;
 }

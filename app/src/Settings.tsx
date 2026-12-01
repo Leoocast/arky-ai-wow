@@ -74,7 +74,7 @@ type Notice = { kind: 'ok' | 'warn'; text: string } | null;
 export const GROQ_KEY_URL = 'https://console.groq.com/keys';
 
 /**
- * Abre la página de claves de Groq. Arky AI se queda encima (hay que pegar la clave aquí), así que si
+ * Abre la página de claves de Groq. Arky se queda encima (hay que pegar la clave aquí), así que si
  * está maximizado se achica para que el navegador se vea al lado.
  */
 export function openGroqKeys(e: React.MouseEvent) {

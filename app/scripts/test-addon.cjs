@@ -800,7 +800,7 @@ async function testAuction() {
   runLua(A, AUCTIONATOR_MOCK, 'auctionator');
   runLua(A, fs.readFileSync(path.join(ADDON_DIR, 'ArkyAI.lua'), 'utf8'), 'ArkyAI.lua');
   runLua(A, 'FireEvent("PLAYER_LOGIN"); RunTimers()', 'a-login');
-  assert.equal(runLua(A, 'return apiCalls[1]', 'a-caller'), 'Arky AI', 'el addon se identifica ante la API de Auctionator');
+  assert.equal(runLua(A, 'return apiCalls[1]', 'a-caller'), 'Arky', 'el addon se identifica ante la API de Auctionator');
   // Antes del primer cierre de sesión solo se sabe el reino: la lista de precios se guarda al salir.
   assert.equal(runLua(A, 'return ArkyDB.chars["Arky-Shadowheart"].auction.realm', 'a-realm'), 'Shadowheart Horde');
   assert.equal(runLua(A, 'return ArkyDB.auction == nil', 'a-not-yet'), true);
@@ -974,8 +974,8 @@ try {
 
   runLua(L, 'SlashCmdList.ARKY("")', 'help');
   const help = runLua(L, 'return table.concat(chat, "\\n")', 'chat2');
-  assert.match(help, /^\|cff7ea6ffArky AI\|r: /m, 'los mensajes llevan el nombre nuevo');
-  assert.match(help, /v1.0.6 — comandos:/);
+  assert.match(help, /^\|cff7ea6ffArky\|r: /m, 'los mensajes llevan el nombre nuevo');
+  assert.match(help, /v1.0.7 — comandos:/);
   assert.match(help, /\/arky sync/);
   assert.match(help, /\/arky estado/);
   assert.match(help, /Alt-Mayús-Q — lo mismo que \/arky sync/, 'la ayuda dice qué tecla tiene asignada');
@@ -1064,7 +1064,7 @@ try {
   const bindingsXml = fs.readFileSync(path.join(ADDON_DIR, 'Bindings.xml'), 'utf8');
   assert.match(bindingsXml, /<Binding name="ARKYAI_SYNC" header="ARKYAI">\s*ArkyAI_Sync\(\)\s*<\/Binding>/);
   assert.equal(runLua(L, 'return BINDING_HEADER_ARKYAI .. " / " .. BINDING_NAME_ARKYAI_SYNC', 'binding-names'),
-    'Arky AI / Enviar datos a la app (recarga la interfaz)');
+    'Arky / Enviar datos a la app (recarga la interfaz)');
 
   // ---- La app lo lee ----
   const { ArkyDB } = parseSavedVariables(svText);
@@ -1178,16 +1178,16 @@ try {
   fs.mkdirSync(svDir, { recursive: true });
 
   assert.deepEqual(wow.addonStatus(fakeWow, ADDON_DIR), {
-    wowFound: true, installedVersion: '', bundledVersion: '1.0.6',
+    wowFound: true, installedVersion: '', bundledVersion: '1.0.7',
   });
   const installed = wow.installAddon(fakeWow, ADDON_DIR);
-  assert.deepEqual(installed, { version: '1.0.6' });
+  assert.deepEqual(installed, { version: '1.0.7' });
   assert.equal(installed.version, wow.addonStatus(fakeWow, ADDON_DIR).bundledVersion);
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.lua')));
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc')));
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'Bindings.xml')));
   assert.deepEqual(wow.addonStatus(fakeWow, ADDON_DIR), {
-    wowFound: true, installedVersion: '1.0.6', bundledVersion: '1.0.6',
+    wowFound: true, installedVersion: '1.0.7', bundledVersion: '1.0.7',
   });
   assert.throws(() => wow.installAddon(path.join(fakeWow, 'no-existe'), ADDON_DIR), /No encuentro la carpeta/);
 
@@ -1206,7 +1206,7 @@ try {
   fs.mkdirSync(bare);
   fs.writeFileSync(path.join(bare, 'Wow.exe'), '');
   assert.equal(wow.isWowFolder(bare), true);
-  assert.equal(wow.installAddon(bare, ADDON_DIR).version, '1.0.6');
+  assert.equal(wow.installAddon(bare, ADDON_DIR).version, '1.0.7');
   assert.ok(fs.existsSync(path.join(bare, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc')));
   fs.rmSync(wowRoot, { recursive: true, force: true });
 

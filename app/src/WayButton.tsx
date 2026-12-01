@@ -48,7 +48,7 @@ export function CopyButton({
   );
 }
 
-/** Bloque con el comando /way y su botón de copiar (en las respuestas de Arky AI). */
+/** Bloque con el comando /way y su botón de copiar (en las respuestas de Arky). */
 export default function WayBlock({ command }: { command: string }) {
   const t = useT();
   return (
