@@ -8,7 +8,7 @@
 // El tiempo es el jugado: las sesiones una detrás de otra, sin los huecos entre ellas («p», en segundos). La hora
 // del día de un momento es clockOf(p).
 import { decodeKills, decodeTrail, type Kill, type TrailLine, type TrailMode } from './trail';
-import type { DeathCause, HuellasDay, HuellasGrave, HuellasStop, PvpFight } from './types';
+import type { DeathCause, GatherKind, HuellasDay, HuellasGrave, HuellasStop, HuellasTurnIn, PvpFight } from './types';
 
 export interface ReplayPoint {
   x: number;
@@ -33,6 +33,26 @@ export type ReplayEvent = { t: number; p: number } & (
   | { kind: 'logout' }
   | { kind: 'kill'; name: string; times: number[] }
   | { kind: 'pvp'; fight: PvpFight }
+  // (addon 1.0.8; lo recogido, lo fabricado y las subidas seguidas de lo mismo van en una sola línea que va sumando)
+  | { kind: 'quest'; turnIn: HuellasTurnIn }
+  | { kind: 'gather'; how: GatherKind; item: string; id: number; parts: Part[] }
+  | { kind: 'craft'; item: string; id: number; parts: Part[] }
+  | { kind: 'skill'; name: string; icon: string | null; ranks: { t: number; rank: number }[] }
+);
+
+/** Un trozo de una línea que va sumando: el segundo del día y cuántos. */
+export type Part = { t: number; n: number };
+
+/** Lo que se lleva hasta t (incluido) de una línea que va sumando. */
+export const sumUntil = (parts: Part[], t: number) => parts.reduce((n, x) => (x.t <= t ? n + x.n : n), 0);
+/** El nivel de una profesión en t (el primero, si aún no ha subido más). */
+export const rankUntil = (ranks: { t: number; rank: number }[], t: number) => ranks.reduce((r, x) => (x.t <= t ? x.rank : r), ranks[0].rank);
+
+/** Lo que sale un momento encima del mapa al pasar (addon 1.0.8): cada misión, cada recogida y cada subida. */
+export type Toast = { t: number; p: number } & (
+  | { kind: 'quest'; name: string; xp: number }
+  | { kind: 'gather'; how: GatherKind; items: { id: number; name: string; n: number }[] }
+  | { kind: 'skill'; name: string; rank: number; icon: string | null }
 );
 
 export type PlacedFight = PvpFight & { x: number; y: number };
@@ -55,6 +75,8 @@ export interface Timeline {
   meters: number;
   /** Lo que pasó, en orden. */
   events: ReplayEvent[];
+  /** Lo que sale encima del mapa al pasar, en orden. */
+  toasts: Toast[];
   /** Momentos a los que saltan ⏮ y ⏭: sitios nuevos, muertes y vueltas al juego. */
   keys: number[];
   playedOf(t: number): number;
@@ -313,17 +335,68 @@ export function buildTimeline(day: HuellasDay): Timeline | null {
   }
   const fights = (day.pvp ?? []).filter((f): f is PlacedFight => f.x !== null && f.y !== null);
   for (const f of day.pvp ?? []) evs.push({ t: f.t, kind: 'pvp', fight: f });
-  const ORDER: Record<ReplayEvent['kind'], number> = { logout: 0, login: 1, place: 2, kill: 3, pvp: 4, death: 5, alive: 6 };
+
+  // Misiones, recolección y profesiones (addon 1.0.8): en la lista, como los mobs (lo mismo seguido, una línea que
+  // va sumando); encima del mapa, cada una.
+  const byT = <E extends { t: number }>(list: E[] | undefined) => [...(list ?? [])].sort((a, b) => a.t - b.t);
+  const turnIns = byT(day.turnIns);
+  const gathers = byT(day.gathers);
+  const trade = byT(day.trade);
+  type ToastAt = Toast extends infer E ? (E extends unknown ? Omit<E, 'p'> : never) : never;
+  const toastList: ToastAt[] = [];
+  for (const q of turnIns) {
+    evs.push({ t: q.t, kind: 'quest', turnIn: q });
+    toastList.push({ t: q.t, kind: 'quest', name: q.name, xp: q.xp });
+  }
+  let gat: (Ev & { kind: 'gather' }) | null = null;
+  for (const g of gathers) {
+    const main = g.items[0];
+    const last = gat?.parts[gat.parts.length - 1];
+    if (gat && last && gat.how === g.kind && gat.item === main.name && g.t - last.t <= GROUP_KILLS) gat.parts.push({ t: g.t, n: main.n });
+    else {
+      gat = { t: g.t, kind: 'gather', how: g.kind, item: main.name, id: main.id, parts: [{ t: g.t, n: main.n }] };
+      evs.push(gat);
+    }
+    toastList.push({ t: g.t, kind: 'gather', how: g.kind, items: g.items });
+  }
+  let made: (Ev & { kind: 'craft' }) | null = null;
+  let rose: (Ev & { kind: 'skill' }) | null = null;
+  for (const o of trade) {
+    if (o.kind === 'craft') {
+      const last = made?.parts[made.parts.length - 1];
+      if (made && last && made.item === o.name && o.t - last.t <= GROUP_KILLS) made.parts.push({ t: o.t, n: o.n });
+      else {
+        made = { t: o.t, kind: 'craft', item: o.name, id: o.id, parts: [{ t: o.t, n: o.n }] };
+        evs.push(made);
+      }
+      continue;
+    }
+    const last = rose?.ranks[rose.ranks.length - 1];
+    if (rose && last && rose.name === o.name && o.t - last.t <= GROUP_KILLS) rose.ranks.push({ t: o.t, rank: o.rank });
+    else {
+      rose = { t: o.t, kind: 'skill', name: o.name, icon: o.icon, ranks: [{ t: o.t, rank: o.rank }] };
+      evs.push(rose);
+    }
+    toastList.push({ t: o.t, kind: 'skill', name: o.name, rank: o.rank, icon: o.icon });
+  }
+
+  const ORDER: Record<ReplayEvent['kind'], number> = {
+    logout: 0, login: 1, place: 2, kill: 3, quest: 4, gather: 5, craft: 6, skill: 7, pvp: 8, death: 9, alive: 10,
+  };
   const events = evs
     .filter((e) => e.t >= sessions[0][0] - 60)
     .sort((a, b) => a.t - b.t || ORDER[a.kind] - ORDER[b.kind])
     .map((e) => ({ ...e, p: playedOf(e.t) }) as ReplayEvent);
+  const toasts = toastList
+    .filter((e) => e.t >= sessions[0][0] - 60)
+    .sort((a, b) => a.t - b.t)
+    .map((e) => ({ ...e, p: playedOf(e.t) }) as Toast);
   // (dos casi a la vez cuentan como uno)
   const keys = [0, ...events.filter((e) => (e.kind === 'place' && e.first) || e.kind === 'death' || e.kind === 'login').map((e) => e.p)];
   for (let i = keys.length - 1; i > 0; i--) if (keys[i] - keys[i - 1] < 30) keys.splice(i, 1);
 
   return {
     lines, pts, length, kills, graves, fights, sessions, total, exact: marks.length > 0, meters: day.total,
-    events, keys, playedOf, clockOf, posAt, placeAt,
+    events, toasts, keys, playedOf, clockOf, posAt, placeAt,
   };
 }

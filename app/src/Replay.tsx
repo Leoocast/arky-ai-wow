@@ -8,8 +8,8 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'reac
 import Seg from './Seg';
 import { causeTitle } from './deaths';
 import { useLang, useT, type T } from './i18n';
-import type { ReplayEvent, Timeline } from './replayTimeline';
-import { FILM, GifBar, snapText, useCut, type GifCut, type Snap } from './ReplayGif';
+import { rankUntil, sumUntil, type ReplayEvent, type Timeline } from './replayTimeline';
+import { FILM, GATHER_KEY, GifBar, snapText, useCut, type GifCut, type Snap } from './ReplayGif';
 import './replay.css';
 
 const SPEEDS = ['30', '60', '120', '300'] as const;
@@ -172,8 +172,34 @@ function Rich({ t, k, vars, mark, cls }: { t: T; k: Parameters<T>[0]; vars: Reco
   );
 }
 
-function EventText({ e, tNow, t }: { e: ReplayEvent; tNow: number; t: T }) {
+function EventText({ e, tNow, t, locale }: { e: ReplayEvent; tNow: number; t: T; locale: string }) {
   switch (e.kind) {
+    case 'quest':
+      return (
+        <span>
+          <b className="rp-q" aria-hidden="true">
+            ?
+          </b>
+          {e.turnIn.name ? (
+            <Rich t={t} k="huellas.replay.evQuest" vars={{ name: e.turnIn.name }} mark="name" cls="qt" />
+          ) : (
+            <span>{t('huellas.replay.evQuestUnknown')}</span>
+          )}
+          {e.turnIn.xp > 0 ? <span className="xp">{t('huellas.replay.xp', { n: e.turnIn.xp.toLocaleString(locale) })}</span> : null}
+        </span>
+      );
+    case 'gather':
+    case 'craft': {
+      const n = sumUntil(e.parts, tNow);
+      return (
+        <span>
+          <Rich t={t} k={e.kind === 'craft' ? 'huellas.replay.evCraft' : GATHER_KEY[e.how]} vars={{ item: e.item }} mark="item" cls="it" />
+          {n > 1 ? ` ×${n}` : ''}
+        </span>
+      );
+    }
+    case 'skill':
+      return <Rich t={t} k="huellas.replay.evSkill" vars={{ skill: e.name, rank: String(rankUntil(e.ranks, tNow)) }} mark="skill" cls="sk" />;
     case 'place':
       return (
         <>
@@ -214,6 +240,7 @@ function EventText({ e, tNow, t }: { e: ReplayEvent; tNow: number; t: T }) {
 export function ReplayFeed({ player }: { player: Player }) {
   usePlayer(player);
   const t = useT();
+  const locale = useLang() === 'es' ? 'es-ES' : 'en-US';
   if (!player.live) return null;
   const tl = player.tl;
   const tNow = tl.clockOf(player.p);
@@ -225,7 +252,7 @@ export function ReplayFeed({ player }: { player: Player }) {
       {shown.map((e, i) => (
         <div key={from + i} className={`rp-ev ${e.kind === 'death' || (e.kind === 'pvp' && e.fight.result === 'L') ? 'death' : ''}`} style={{ opacity: [0.5, 0.68, 0.84, 1][4 - shown.length + i] }}>
           <time>{clock(e.t)}</time>
-          <EventText e={e} tNow={tNow} t={t} />
+          <EventText e={e} tNow={tNow} t={t} locale={locale} />
         </div>
       ))}
     </div>

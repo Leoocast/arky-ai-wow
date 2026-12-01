@@ -51,7 +51,8 @@ const { tr } = i18n;
 
 // Protocolo propio para los iconos de WoW (se guardan en disco; ver icon-store.cjs).
 protocol.registerSchemesAsPrivileged([
-  { scheme: 'arky-icon', privileges: { standard: true, secure: true, supportFetchAPI: true } },
+  // (con CORS: el repaso del Diario dibuja iconos en el lienzo del mapa y hace de él un GIF; ver replayToasts.ts)
+  { scheme: 'arky-icon', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
   // Texturas y fuentes del juego para el tema «Juego» (ver game-textures.cjs); las fuentes van con CORS.
   { scheme: 'arkytex', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
   // El mapa del mundo de OpenMap para el Diario, si el jugador lo tiene instalado (ver openmap.cjs).

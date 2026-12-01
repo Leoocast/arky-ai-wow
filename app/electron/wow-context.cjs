@@ -441,6 +441,43 @@ const KILLS = /^(?:[A-Za-z0-9+/]{11})*$/;
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 // Lo que mata sin que sea nadie (el resumen de muerte del juego lo llama así).
 const DEATH_ENVS = new Set(['FALLING', 'DROWNING', 'FATIGUE', 'FIRE', 'LAVA', 'SLIME']);
+// Cómo recogiste algo (addon 1.0.8): minería, herboristería, desuello y pesca.
+const GATHER_KINDS = { min: 'mine', her: 'herb', des: 'skin', pes: 'fish' };
+const text = (v) => (typeof v === 'string' ? v : '');
+
+/**
+ * Misiones, recolección y profesiones de un día (addon 1.0.8), para el repaso: cada cosa con su segundo y dónde
+ * estabas (0 y 0 si no se sabe). Las listas del addon: entregas, recogidas y oficios (ver ArkyAI.lua).
+ */
+function dayDoings(d) {
+  const at = (e) => ({ t: Math.round(finite(e[0])), x: finite(e[1]), y: finite(e[2]) });
+  const turnIns = asList(d.entregas)
+    .map(asList)
+    .filter((e) => typeof e[3] === 'string')
+    .map((e) => ({ ...at(e), name: e[3], xp: finite(e[4]), money: finite(e[5]), id: finite(e[6]) }));
+  const gathers = asList(d.recogidas)
+    .map(asList)
+    .filter((e) => GATHER_KINDS[e[3]])
+    .map((e) => ({
+      ...at(e),
+      kind: GATHER_KINDS[e[3]],
+      from: text(e[4]),
+      items: asList(e[5])
+        .map(asList)
+        .filter((i) => text(i[1]))
+        .map((i) => ({ id: finite(i[0]), name: i[1], n: Math.max(1, finite(i[2])) })),
+    }))
+    .filter((g) => g.items.length);
+  const trade = [];
+  for (const e of asList(d.oficios).map(asList)) {
+    if (e[3] === 's' && text(e[4]) && finite(e[5]) > 0) {
+      trade.push({ ...at(e), kind: 'skill', name: e[4], rank: finite(e[5]), icon: icons.professionIcon(e[4]) });
+    } else if (e[3] === 'c' && text(e[5])) {
+      trade.push({ ...at(e), kind: 'craft', id: finite(e[4]), name: e[5], n: Math.max(1, finite(e[6])) });
+    }
+  }
+  return { turnIns, gathers, trade };
+}
 
 /**
  * Quién o qué te mató (addon 1.0.6, el verdugo de cada lápida): { name, spell, amount, env } o null si no se
@@ -563,6 +600,8 @@ function summarizeHuellas(book) {
         deathsAt: graves.filter((g) => g.x > 0 && g.y > 0),
         kills: typeof d.presas === 'string' && KILLS.test(d.presas) ? d.presas : '',
         killNames: asList(d.presasN).map((n) => (typeof n === 'string' ? n : '')),
+        // Las misiones entregadas, lo recogido y las profesiones (addon 1.0.8), para el repaso.
+        ...dayDoings(d),
       };
     })
     // Días sin nada (solo se abrió el juego un momento) no cuentan.

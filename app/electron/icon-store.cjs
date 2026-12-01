@@ -109,7 +109,10 @@ function iconProtocolHandler(store) {
     const name = decodeURIComponent(rawName).replace(/\.jpg$/, '');
     const buf = await store.get(name, size);
     if (!buf) return new Response('', { status: 404 });
-    return new Response(buf, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=31536000' } });
+    // (con CORS, para dibujarlos en un lienzo que luego se lee: el GIF del repaso)
+    return new Response(buf, {
+      headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=31536000', 'Access-Control-Allow-Origin': '*' },
+    });
   };
 }
 

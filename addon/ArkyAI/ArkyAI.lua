@@ -4,7 +4,7 @@
 --
 -- El addon solo LEE información del juego: no automatiza nada ni envía nada a internet.
 
-local VERSION = "1.0.7"
+local VERSION = "1.0.8"
 local SCHEMA = 1
 local DEBOUNCE_SECONDS = 3
 
@@ -1004,7 +1004,7 @@ end
 --         moriste: 1 si moriste allí),
 --       vuelos = { { desde, hasta } }, mz = { [mazmorra] = { segundos, metros } }, durmio = sitio,
 --       traza = { línea, ... }, trazaT = texto, lapidas = { { segundo, x, y, verdugo } }, presas = texto,
---       presasN = { nombre, ... } } } }
+--       presasN = { nombre, ... }, entregas = { ... }, recogidas = { ... }, oficios = { ... } } } }
 --
 -- Cada TICK segundos se mira cómo te mueves y cuánto: la diferencia de posición (UnitPosition o, si no,
 -- el mapa) o, donde no se puede leer la posición (mazmorras), la velocidad por el tiempo. Todo se lee
@@ -1026,6 +1026,14 @@ end
 -- mobs que mataste, 11 caracteres cada uno en la misma base 64: x e y (3 y 3, en décimas de unidad; tu posición al
 -- matarlo), el segundo del día (3) y su nombre (2: su número en presasN, desde 1; 0 si no se supo). El nombre sale
 -- de tu objetivo, el de tu mascota, el ratón o las placas de nombre, o de cuando lo tuviste de objetivo.
+--
+-- Misiones, recolección y profesiones (addon 1.0.8), para que salgan en el repaso del día: cada una con el segundo
+-- del día y dónde estabas (x e y como las lápidas: 0 y 0 si no se sabe, en una mazmorra).
+--   entregas = { { segundo, x, y, misión, experiencia, cobre, id de la misión } }
+--   recogidas = { { segundo, x, y, tipo, de dónde, { { id, objeto, cantidad }, ... } } } (tipo: "min" minería,
+--     "her" herboristería, "des" desuello, "pes" pesca; de dónde: el filón, la hierba o el mob, "" pescando)
+--   oficios = { { segundo, x, y, "s", profesión, nivel } } al subir una profesión
+--     y { { segundo, x, y, "c", id, objeto, cantidad } } al fabricar algo
 -- ---------------------------------------------------------------------------
 
 local TICK = 2             -- segundos entre lecturas
@@ -1049,6 +1057,7 @@ local TRAIL = {
   MAX_POINTS = 4000, MAX_LINES = 300, -- por día
   KEEP_DAYS = 120, -- días que guardan su traza y sus mobs (lo demás de cada día dura los KEEP_DAYS de arriba)
   MAX_KILLS = 3000, MAX_GRAVES = 100, -- mobs y muertes con sitio, por día
+  MAX_QUESTS = 300, MAX_GATHER = 1000, MAX_TRADE = 1500, -- misiones, recogidas y profesiones, por día
   MARK_EVERY = 30, MAX_MARKS = 3000, -- la hora del recorrido: cada cuántos segundos en marcha, y cuántas por día
   B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/",
 }
@@ -1121,14 +1130,17 @@ local function dayRecord(book, key)
     -- La traza pesa más: solo la de los últimos TRAIL.KEEP_DAYS días.
     for i = 1, #keys - TRAIL.KEEP_DAYS do
       local old = book.dias[keys[i]]
-      if type(old) == "table" then old.traza, old.trazaT, old.presas, old.presasN = nil, nil, nil, nil end
+      if type(old) == "table" then
+        old.traza, old.trazaT, old.presas, old.presasN = nil, nil, nil, nil
+        old.entregas, old.recogidas, old.oficios = nil, nil, nil
+      end
     end
   end
   for _, f in ipairs(DAY_FIELDS) do d[f] = tonumber(d[f]) or 0 end
   if type(d.m) ~= "table" then d.m = {} end
   for _, k in ipairs(MODES) do d.m[k] = tonumber(d.m[k]) or 0 end
   if type(d.oro) ~= "table" then d.oro = { 0, 0 } end
-  for _, k in ipairs({ "ses", "ruta", "vuelos", "traza", "lapidas", "presasN" }) do
+  for _, k in ipairs({ "ses", "ruta", "vuelos", "traza", "lapidas", "presasN", "entregas", "recogidas", "oficios" }) do
     if type(d[k]) ~= "table" then d[k] = {} end
   end
   if type(d.mz) ~= "table" then d.mz = {} end
@@ -1715,17 +1727,46 @@ local function onUnitDied(guid)
   if ours then countKill(guid) end
 end
 
--- Lo que recibes en el chat de botín ("Recibes botín: [Objeto]x3."), según el idioma del cliente.
-local lootPatterns
+-- Un mensaje del juego hecho patrón ("Recibes botín: %sx%d." -> "^Recibes botín: (.+)x(%d+)%.$").
+local function chatPattern(fmt)
+  if type(fmt) ~= "string" then return nil end
+  local pat = fmt:gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%s", "(.+)"):gsub("%%d", "(%%d+)")
+  return "^" .. pat .. "$"
+end
+
+-- Lo que recibes en el chat de botín ("Recibes botín: [Objeto]x3.") y lo que fabricas ("Creas: [Objeto]x5."), según
+-- el idioma del cliente.
+local lootPatterns, createPatterns
 local function buildLootPatterns()
-  lootPatterns = {}
+  lootPatterns, createPatterns = {}, {}
   for _, name in ipairs({ "LOOT_ITEM_SELF_MULTIPLE", "LOOT_ITEM_PUSHED_SELF_MULTIPLE", "LOOT_ITEM_SELF", "LOOT_ITEM_PUSHED_SELF" }) do
-    local fmt = _G[name]
-    if type(fmt) == "string" then
-      local pat = fmt:gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%s", "(.+)"):gsub("%%d", "(%%d+)")
-      lootPatterns[#lootPatterns + 1] = "^" .. pat .. "$"
-    end
+    lootPatterns[#lootPatterns + 1] = chatPattern(_G[name])
   end
+  for _, name in ipairs({ "LOOT_ITEM_CREATED_SELF_MULTIPLE", "LOOT_ITEM_CREATED_SELF" }) do
+    createPatterns[#createPatterns + 1] = chatPattern(_G[name])
+  end
+end
+
+-- El id y el nombre de un objeto de un enlace ("|cff...|Hitem:2589::...|h[Tela de lino]|h|r"); sin enlace, el texto.
+local function itemOfLink(text)
+  if type(text) ~= "string" then return 0, "" end
+  local id = tonumber(text:match("item:(%d+)")) or 0
+  return id, text:match("%[(.-)%]") or text
+end
+
+-- Dónde estás, en unidades del mundo con un decimal (0 y 0 si no se sabe: en una mazmorra).
+local function placeXY()
+  local x, y = worldPoint()
+  return x and round(x, 1) or 0, y and round(y, 1) or 0
+end
+
+-- Algo que fabricaste (addon 1.0.8): uno por mensaje, con su cantidad.
+local function noteCraft(item, n)
+  local d = today()
+  if #d.oficios >= TRAIL.MAX_TRADE then return end
+  local id, name = itemOfLink(item)
+  local x, y = placeXY()
+  d.oficios[#d.oficios + 1] = { secOfDay(), x, y, "c", id, name, math.max(1, tonumber(n) or 1) }
 end
 
 local function onLoot(msg)
@@ -1740,16 +1781,188 @@ local function onLoot(msg)
       return
     end
   end
+  for _, pat in ipairs(createPatterns) do
+    local item, n = msg:match(pat)
+    if item then
+      pcall(noteCraft, item, n)
+      return
+    end
+  end
 end
 
-local function onFishingLoot()
-  if not safe(IsFishingLoot) then return end
-  local n = safe(GetNumLootItems) or 0
-  local d = today()
-  for slot = 1, n do
-    local ok, _, name, qty, _, _, _, _, _, _, isCoin = pcall(GetLootSlotInfo, slot)
-    if ok and readable(name) and not readable(isCoin) then d.peces = d.peces + math.max(1, tonumber(readable(qty)) or 1) end
+-- ---- Recolección (addon 1.0.8) ----
+-- Al recoger de un filón, una hierba o un mob desollado, el juego lanza el hechizo de la profesión: con
+-- UNIT_SPELLCAST_SENT se sabe qué es y de dónde (el nombre del filón, la hierba o el mob) y, si sale bien, el botín
+-- que se abre justo después es lo recogido. Pescando, el juego lo dice (IsFishingLoot).
+local GATHER_SPELLS = {
+  min = { 2575, 2576, 3564, 10248, 29354, 50310 }, -- Minería
+  her = { 2366, 2368, 3570, 11993, 28695, 50300 }, -- Herboristería
+  des = { 8613, 8617, 8618, 10768, 32678, 50305 }, -- Desollar
+}
+local GATHER_WAIT = 8 -- segundos como mucho entre lanzar el hechizo y que se abra el botín
+local gatherIDs, gatherNames
+
+local function spellName(id)
+  if C_Spell and C_Spell.GetSpellName then
+    local name = safe(C_Spell.GetSpellName, id)
+    if type(name) == "string" and name ~= "" then return name end
   end
+  local name = safe(GetSpellInfo, id)
+  return type(name) == "string" and name ~= "" and name or nil
+end
+
+-- "min", "her", "des" o nil: por su id o, si es otro rango, por su nombre en el idioma del juego.
+local function gatherKind(spellID)
+  spellID = tonumber(readable(spellID))
+  if not spellID then return nil end
+  if not gatherIDs then
+    gatherIDs, gatherNames = {}, {}
+    for kind, ids in pairs(GATHER_SPELLS) do
+      for _, id in ipairs(ids) do
+        gatherIDs[id] = kind
+        local name = spellName(id)
+        if name then gatherNames[name] = kind end
+      end
+    end
+  end
+  if gatherIDs[spellID] then return gatherIDs[spellID] end
+  local name = spellName(spellID)
+  return name and gatherNames[name] or nil
+end
+
+local function onSpellSent(unit, target, _, spellID)
+  if unit ~= "player" then return end
+  local kind = gatherKind(spellID)
+  if not kind then return end
+  target = readable(target)
+  H.gather = { kind = kind, node = type(target) == "string" and target or "", spell = tonumber(readable(spellID)), at = safe(GetTime) or 0 }
+end
+
+local function onSpellDone(unit, _, spellID)
+  local g = H.gather
+  if unit ~= "player" or not g or tonumber(readable(spellID)) ~= g.spell then return end
+  g.done = safe(GetTime) or 0
+end
+
+local function onSpellFailed(unit, _, spellID)
+  local g = H.gather
+  if unit ~= "player" or not g or g.done or tonumber(readable(spellID)) ~= g.spell then return end
+  H.gather = nil
+end
+
+-- Lo que hay en el botín abierto: { { id, objeto, cantidad }, ... } (sin el dinero).
+local function lootItems()
+  local items = {}
+  for slot = 1, safe(GetNumLootItems) or 0 do
+    local ok, _, name, qty, _, _, _, _, _, _, isCoin = pcall(GetLootSlotInfo, slot)
+    name = ok and readable(name)
+    if type(name) == "string" and name ~= "" and not readable(isCoin) then
+      local id = itemOfLink(safe(GetLootSlotLink, slot))
+      items[#items + 1] = { id, name, math.max(1, tonumber(readable(qty)) or 1) }
+    end
+  end
+  return items
+end
+
+local function onLootOpened()
+  local d = today()
+  local kind, node
+  if safe(IsFishingLoot) then
+    kind, node = "pes", ""
+  else
+    local g = H.gather
+    local now = safe(GetTime) or 0
+    if g and now - (g.done or g.at) <= GATHER_WAIT then
+      kind, node = g.kind, g.node
+      H.gather = nil
+    end
+  end
+  if not kind then return end
+  local items = lootItems()
+  if kind == "pes" then
+    for _, it in ipairs(items) do d.peces = d.peces + it[3] end
+  end
+  if #items == 0 or #d.recogidas >= TRAIL.MAX_GATHER then return end
+  local x, y = placeXY()
+  d.recogidas[#d.recogidas + 1] = { secOfDay(), x, y, kind, node, items }
+end
+
+-- ---- Misiones entregadas (addon 1.0.8) ----
+-- El nombre sale de la ventana de la recompensa (QUEST_COMPLETE, justo antes de entregarla), del registro de
+-- misiones de la última instantánea, del juego o de QuestieDB.
+local function questName(questID)
+  local q = H.quest
+  if q and q.title and (q.id == questID or (not q.id and (safe(GetTime) or 0) - q.at < 60)) then return q.title end
+  local snap = ArkyDB and ArkyDB.chars and ArkyDB.chars[charKey()]
+  local list = type(snap) == "table" and type(snap.quests) == "table" and snap.quests.list
+  for _, it in ipairs(type(list) == "table" and list or {}) do
+    if type(it) == "table" and it.id == questID and type(it.title) == "string" then return it.title end
+  end
+  if questID and C_QuestLog then
+    for _, fn in ipairs({ "GetTitleForQuestID", "GetQuestInfo" }) do
+      local title = safe(C_QuestLog[fn], questID)
+      if type(title) == "string" and title ~= "" then return title end
+    end
+  end
+  local QuestDB = _G.QuestDB
+  if questID and QuestDB and QuestDB.Get then
+    local ok, title = pcall(QuestDB.Get, questID, "name")
+    if ok and type(title) == "string" then return title end
+  end
+  return ""
+end
+
+local function onQuestComplete()
+  local title = safe(GetTitleText)
+  H.quest = { id = tonumber((safe(GetQuestID))), title = type(title) == "string" and title ~= "" and title or nil, at = safe(GetTime) or 0 }
+end
+
+local function onQuestTurnedIn(questID, xp, money)
+  local d = today()
+  d.misiones = d.misiones + 1
+  questID = tonumber(readable(questID))
+  local name = questName(questID)
+  H.quest = nil
+  if #d.entregas >= TRAIL.MAX_QUESTS then return end
+  local x, y = placeXY()
+  d.entregas[#d.entregas + 1] = { secOfDay(), x, y, name, math.max(0, math.floor(tonumber(readable(xp)) or 0)),
+    math.max(0, math.floor(tonumber(readable(money)) or 0)), questID or 0 }
+end
+
+-- ---- Profesiones (addon 1.0.8): cada vez que sube una ----
+-- El mensaje del juego ("Tu habilidad en Minería ha aumentado a 76.") también sale con las armas: solo cuentan las
+-- profesiones (las que se pueden abandonar o, por si acaso, por su nombre).
+local PROFESSION_NAMES = {}
+for _, n in ipairs({ "Alquimia", "Herrería", "Encantamiento", "Ingeniería", "Herboristería", "Peletería", "Marroquinería",
+  "Minería", "Desuello", "Sastrería", "Cocina", "Primeros auxilios", "Pesca", "Alchemy", "Blacksmithing", "Enchanting",
+  "Engineering", "Herbalism", "Leatherworking", "Mining", "Skinning", "Tailoring", "Cooking", "First Aid", "Fishing" }) do
+  PROFESSION_NAMES[n] = true
+end
+
+local function isProfession(name)
+  if PROFESSION_NAMES[name] then return true end
+  if not (GetNumSkillLines and GetSkillLineInfo) then return false end
+  for i = 1, safe(GetNumSkillLines) or 0 do
+    local ok, skill, header, _, _, _, _, _, abandonable = pcall(GetSkillLineInfo, i)
+    if ok and readable(skill) == name and not readable(header) then return readable(abandonable) and true or false end
+  end
+  return false
+end
+
+local skillPattern
+local function onSkillMsg(msg)
+  msg = readable(msg)
+  if type(msg) ~= "string" then return end
+  skillPattern = skillPattern or chatPattern(SKILL_RANK_UP) or false
+  if not skillPattern then return end
+  local a, b = msg:match(skillPattern)
+  local name, rank = a, tonumber(b)
+  if not rank then name, rank = b, tonumber(a) end -- (en algún idioma el nivel va antes)
+  if type(name) ~= "string" or not rank or not isProfession(name) then return end
+  local d = today()
+  if #d.oficios >= TRAIL.MAX_TRADE then return end
+  local x, y = placeXY()
+  d.oficios[#d.oficios + 1] = { secOfDay(), x, y, "s", name, rank }
 end
 
 local function onMoney()
@@ -1894,11 +2107,14 @@ local HUELLAS_EVENTS = {
   end,
   PLAYER_TARGET_CHANGED = function() rememberName("target") end,
   CHAT_MSG_LOOT = onLoot,
-  LOOT_OPENED = onFishingLoot,
-  QUEST_TURNED_IN = function()
-    local d = today()
-    d.misiones = d.misiones + 1
-  end,
+  LOOT_OPENED = onLootOpened,
+  UNIT_SPELLCAST_SENT = onSpellSent,
+  UNIT_SPELLCAST_SUCCEEDED = onSpellDone,
+  UNIT_SPELLCAST_FAILED = onSpellFailed,
+  UNIT_SPELLCAST_INTERRUPTED = onSpellFailed,
+  QUEST_COMPLETE = onQuestComplete,
+  QUEST_TURNED_IN = onQuestTurnedIn,
+  CHAT_MSG_SKILL = onSkillMsg,
   PLAYER_DEAD = onDead,
   PLAYER_MONEY = onMoney,
   PLAYER_XP_UPDATE = onXP,
@@ -2034,7 +2250,11 @@ local UPDATE_EVENTS = {
 }
 
 -- Eventos de Huellas que no cambian la instantánea (los demás también la rehacen).
-local HUELLAS_ONLY = { PARTY_KILL = true, UNIT_DIED = true, UNIT_TARGET = true, CHAT_MSG_LOOT = true, LOOT_OPENED = true, PLAYER_DEAD = true }
+local HUELLAS_ONLY = {
+  PARTY_KILL = true, UNIT_DIED = true, UNIT_TARGET = true, CHAT_MSG_LOOT = true, LOOT_OPENED = true, PLAYER_DEAD = true,
+  UNIT_SPELLCAST_SENT = true, UNIT_SPELLCAST_SUCCEEDED = true, UNIT_SPELLCAST_FAILED = true, UNIT_SPELLCAST_INTERRUPTED = true,
+  QUEST_COMPLETE = true, CHAT_MSG_SKILL = true,
+}
 
 frame:SetScript("OnEvent", function(_, event, ...)
   local huellas = HUELLAS_EVENTS[event]

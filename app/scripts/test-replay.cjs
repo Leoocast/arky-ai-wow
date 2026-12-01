@@ -18,7 +18,7 @@ async function load() {
   return import(pathToFileURL(path.join(dir, 'replayTimeline.mjs')).href);
 }
 
-load().then(({ buildTimeline, decodeMarks }) => {
+load().then(({ buildTimeline, decodeMarks, sumUntil, rankUntil }) => {
 
 // Lo que guarda el addon: números de 3 caracteres en base 64 (décimas), líneas y marcas.
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -147,6 +147,56 @@ const base = {
   const alive = tl.events.find((e) => e.kind === 'alive');
   assert.ok(alive && alive.t > death.t, 'vuelve a la vida después de morir');
   assert.ok(tl.keys.includes(tl.playedOf(8 * H + 300)), 'la muerte es un salto de ⏮ ⏭');
+}
+
+// ---- Misiones, recolección y profesiones (addon 1.0.8): en la lista, lo mismo seguido suma; encima del mapa, cada una ----
+{
+  const at = (t) => ({ t: 9 * H + t, x: 70, y: 70 });
+  const day = {
+    ...base,
+    sessions: [[9 * H, 9 * H + 1000]],
+    trail: [line('s', [70, 70], [80, 70])],
+    trailTimes: [mark(1, 70, 70, 9 * H), mark(1, 80, 70, 9 * H + 1000)].join(''),
+    route: [],
+    turnIns: [{ ...at(100), name: 'El cuerno de la bestia', xp: 450, money: 120, id: 901 }],
+    gathers: [
+      { ...at(200), kind: 'mine', from: 'Filón de cobre', items: [{ id: 2770, name: 'Mineral de cobre', n: 2 }, { id: 774, name: 'Malaquita', n: 1 }] },
+      { ...at(260), kind: 'mine', from: 'Filón de cobre', items: [{ id: 2770, name: 'Mineral de cobre', n: 3 }] },
+      { ...at(600), kind: 'mine', from: 'Filón de cobre', items: [{ id: 2770, name: 'Mineral de cobre', n: 1 }] }, // 340 s después: otra línea
+    ],
+    trade: [
+      { ...at(210), kind: 'skill', name: 'Minería', rank: 76, icon: 'trade_mining' },
+      { ...at(265), kind: 'skill', name: 'Minería', rank: 77, icon: 'trade_mining' },
+      { ...at(700), kind: 'craft', id: 1251, name: 'Venda de lino', n: 1 },
+      { ...at(705), kind: 'craft', id: 1251, name: 'Venda de lino', n: 2 },
+    ],
+  };
+  const tl = buildTimeline(day);
+  assert.deepEqual(
+    tl.events.map((e) => e.kind),
+    ['quest', 'gather', 'skill', 'gather', 'craft'],
+    'el mismo mineral y la misma profesión seguidos, en una línea; lo fabricado, también',
+  );
+  const [quest, ore, skill, ore2, craft] = tl.events;
+  assert.equal(quest.turnIn.name, 'El cuerno de la bestia');
+  assert.equal(quest.p, 100);
+  assert.equal(ore.item, 'Mineral de cobre');
+  assert.equal(sumUntil(ore.parts, 9 * H + 230), 2, 'a los 230 s, el primer filón');
+  assert.equal(sumUntil(ore.parts, 9 * H + 300), 5, 'y luego los dos');
+  assert.equal(sumUntil(ore2.parts, 9 * H + 600), 1);
+  assert.equal(rankUntil(skill.ranks, 9 * H + 230), 76);
+  assert.equal(rankUntil(skill.ranks, 9 * H + 300), 77);
+  assert.equal(sumUntil(craft.parts, 9 * H + 800), 3);
+  assert.deepEqual(
+    tl.toasts.map((x) => `${x.kind} ${x.p}`),
+    ['quest 100', 'gather 200', 'skill 210', 'gather 260', 'skill 265', 'gather 600'],
+    'encima del mapa: cada misión, recogida y subida (lo fabricado no)',
+  );
+  assert.deepEqual(tl.toasts[1].items.map((i) => i.name), ['Mineral de cobre', 'Malaquita'], 'con todo lo que dio');
+  // Un día de antes del addon 1.0.8: nada de esto.
+  const old = buildTimeline({ ...day, turnIns: undefined, gathers: undefined, trade: undefined });
+  assert.equal(old.events.length, 0);
+  assert.equal(old.toasts.length, 0);
 }
 
 // ---- Sin raya no hay repaso ----

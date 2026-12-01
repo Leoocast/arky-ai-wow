@@ -439,8 +439,26 @@ function UnitGUID(u) if u == "player" then return "Player-1-ABC" elseif u == "ta
 function UnitIsTapDenied() return false end
 fishing = false
 function IsFishingLoot() return fishing end
-function GetNumLootItems() return 1 end
-function GetLootSlotInfo() return "icon", "Pargo de lodo", 1, nil, 1, false, false, nil, true, false end
+-- El botín abierto: { nombre, cantidad, id } (y monedas, sin id).
+loot = { { "Pargo de lodo", 1, 6291 } }
+function GetNumLootItems() return #loot end
+function GetLootSlotInfo(slot)
+  local it = loot[slot]
+  return "icon", it[1], it[2], nil, 1, false, false, nil, true, it[3] == nil
+end
+function GetLootSlotLink(slot)
+  local it = loot[slot]
+  if it[3] then return "|cffffffff|Hitem:" .. it[3] .. "::::::::|h[" .. it[1] .. "]|h|r" end
+end
+-- Recolección, misiones y profesiones (1.0.8).
+spellNames = { [2575] = "Minería", [2576] = "Minería", [2366] = "Herboristería", [8613] = "Desollar", [77777] = "Herboristería" }
+function GetSpellInfo(id) return spellNames[id] end
+questTitle, questNow = nil, nil
+function GetTitleText() return questTitle end
+function GetQuestID() return questNow end
+SKILL_RANK_UP = "Tu habilidad en %s ha aumentado a %d."
+LOOT_ITEM_CREATED_SELF = "Creas: %s."
+LOOT_ITEM_CREATED_SELF_MULTIPLE = "Creas: %sx%d."
 -- Explorado antes de instalar: Cerrotajo, en Durotar. El Cruce no.
 C_Map.GetMapChildrenInfo = function(cont) if cont == 1414 then return { { mapID = 1411, name = "Durotar" } } end return {} end
 C_MapExplorationInfo = { GetExploredAreaIDsAtPosition = function(mapID) if mapID == 1411 then return { 362 } end end }
@@ -580,6 +598,49 @@ function testHuellas() {
   assert.equal(get(`${day}.peces`), '1');
   assert.equal(get(`${day}.misiones`), '1');
   assert.equal(get(`${day}.xp`), '300');
+  // Misiones, recolección y profesiones (1.0.8): cada una con su segundo y su sitio.
+  const entregas = `${day}.entregas`;
+  assert.equal(get(`#${entregas}`), '1');
+  assert.equal(get(`${entregas}[1][4]`), 'Lomopelos de la llanura', 'el nombre, del registro de la última instantánea');
+  assert.equal([5, 6, 7].map((i) => get(`${entregas}[1][${i}]`)).join(' '), '500 120 845', 'experiencia, cobre e id');
+  assert.ok(Number(get(`${entregas}[1][2]`)) > 0 && Number(get(`${entregas}[1][3]`)) > 0, 'con su sitio');
+  const rec = `${day}.recogidas`;
+  assert.equal(get(`${rec}[1][4]`) + ' ' + get(`${rec}[1][6][1][2]`), 'pes Pargo de lodo', 'pescando');
+  runLua(H, [
+    // Con la ventana de la recompensa abierta: el nombre, de ahí. Y una que no se sabe.
+    'questTitle, questNow = "El cuerno de la bestia", 901; FireEvent("QUEST_COMPLETE"); FireEvent("QUEST_TURNED_IN", 901, 0, 35)',
+    'questTitle, questNow = nil, nil; FireEvent("QUEST_TURNED_IN", 999, 10, 0)',
+    // Minería (otro rango, por su id): el filón y lo que dio (sin las monedas).
+    'FireEvent("UNIT_SPELLCAST_SENT", "player", "Filón de cobre", "Cast-1", 2576); gameTime = gameTime + 3',
+    'FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-1", 2576)',
+    'loot = { { "Mineral de cobre", 2, 2770 }, { "Malaquita", 1, 774 }, { "4 de cobre", 1 } }; FireEvent("LOOT_OPENED")',
+    // Herboristería con un id que no está en la lista: por el nombre del hechizo.
+    'FireEvent("UNIT_SPELLCAST_SENT", "player", "Hojaplata", "Cast-2", 77777); gameTime = gameTime + 2',
+    'FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-2", 77777); loot = { { "Hojaplata", 3, 765 } }; FireEvent("LOOT_OPENED")',
+    // Uno que falla, otro de otro jugador y uno de hace mucho: lo que se abra después no es recolección.
+    'FireEvent("UNIT_SPELLCAST_SENT", "player", "Filón de estaño", "Cast-3", 2575); FireEvent("UNIT_SPELLCAST_FAILED", "player", "Cast-3", 2575); FireEvent("LOOT_OPENED")',
+    'FireEvent("UNIT_SPELLCAST_SENT", "party1", "Filón de cobre", "Cast-4", 2575); FireEvent("UNIT_SPELLCAST_SUCCEEDED", "party1", "Cast-4", 2575); FireEvent("LOOT_OPENED")',
+    'FireEvent("UNIT_SPELLCAST_SENT", "player", "Jabalí", "Cast-5", 8613); FireEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "Cast-5", 8613); gameTime = gameTime + 30; FireEvent("LOOT_OPENED")',
+    // Profesiones: sube Minería (las armas no cuentan) y lo que fabricas.
+    'FireEvent("CHAT_MSG_SKILL", "Tu habilidad en Minería ha aumentado a 76.")',
+    'FireEvent("CHAT_MSG_SKILL", "Tu habilidad en Espadas ha aumentado a 45.")',
+    'FireEvent("CHAT_MSG_LOOT", "Creas: |cffffffff|Hitem:1251::::::::|h[Venda de lino]|h|rx2.")',
+    'loot = { { "Pargo de lodo", 1, 6291 } }',
+  ].join('\n'), 'h-doings');
+  assert.equal(get(`#${entregas}`), '3');
+  assert.equal(get(`${entregas}[2][4]`) + ' ' + get(`${entregas}[2][6]`), 'El cuerno de la bestia 35');
+  assert.equal(get(`${entregas}[3][4]`), '', 'sin nombre');
+  assert.equal(get(`${day}.misiones`), '3');
+  assert.equal(get(`#${rec}`), '3', 'pescando, el filón y la hierba; lo demás no');
+  assert.equal([4, 5].map((i) => get(`${rec}[2][${i}]`)).join(' '), 'min Filón de cobre');
+  assert.equal(get(`#${rec}[2][6]`), '2', 'el mineral y la gema, sin las monedas');
+  assert.equal([1, 2, 3].map((i) => get(`${rec}[2][6][1][${i}]`)).join(' '), '2770 Mineral de cobre 2');
+  assert.equal([4, 5].map((i) => get(`${rec}[3][${i}]`)).join(' ') + ' ' + get(`${rec}[3][6][1][3]`), 'her Hojaplata 3');
+  const ofi = `${day}.oficios`;
+  assert.equal(get(`#${ofi}`), '2', 'la subida de Minería y la venda; las espadas no');
+  assert.equal([4, 5, 6].map((i) => get(`${ofi}[1][${i}]`)).join(' '), 's Minería 76');
+  assert.equal([4, 5, 6, 7].map((i) => get(`${ofi}[2][${i}]`)).join(' '), 'c 1251 Venda de lino 2');
+  assert.equal(get(`${day}.objetos`), '3', 'lo fabricado no es botín');
   // AFK y quieto (más de un minuto sin moverse).
   // (la primera lectura fuera de la mazmorra empieza línea, con su marca)
   runLua(H, 'Tick(2)', 'h-back');
@@ -667,6 +728,20 @@ function testHuellas() {
   assert.equal(d27.mobs, 2);
   assert.equal(d27.goldIn, 500);
   assert.equal(d27.goldOut, 300);
+  // Misiones, recolección y profesiones (1.0.8), para el repaso.
+  assert.deepEqual(
+    d27.turnIns.map((q) => [q.name, q.xp, q.money, q.id]),
+    [['Lomopelos de la llanura', 500, 120, 845], ['El cuerno de la bestia', 0, 35, 901], ['', 10, 0, 999]],
+  );
+  assert.ok(d27.turnIns[0].t >= 72000 && d27.turnIns[0].x > 0 && d27.turnIns[0].y > 0, 'con su segundo y su sitio');
+  assert.deepEqual(
+    d27.gathers.map((g) => [g.kind, g.from, g.items.map((i) => `${i.id} ${i.name} ${i.n}`).join(', ')]),
+    [['fish', '', '6291 Pargo de lodo 1'], ['mine', 'Filón de cobre', '2770 Mineral de cobre 2, 774 Malaquita 1'], ['herb', 'Hojaplata', '765 Hojaplata 3']],
+  );
+  assert.deepEqual(
+    d27.trade.map((o) => (o.kind === 'skill' ? ['skill', o.name, o.rank, o.icon] : ['craft', o.id, o.name, o.n])),
+    [['skill', 'Minería', 76, 'trade_mining'], ['craft', 1251, 'Venda de lino', 2]],
+  );
   // La traza llega tal cual; el primer punto: Los Baldíos en (0,1, 0,1) de su mapa, en píxeles del de Azeroth.
   assert.equal(d27.trail.length, 5);
   const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -711,7 +786,7 @@ function testHuellas() {
   assert.match(text, /mobs que mató: Jabaespín ×1;/, 'la IA sabe qué mobs mató');
   assert.match(text, /PvP \(de Spy\): ganó a Seal-Bow, Karacha-Gb; perdió contra Morrigan-Noir/, 'y sus peleas');
   assert.match(text, /mazmorras: Cuevas de los Lamentos \(\d+ min, unos 64 m estimados\)/);
-  assert.match(text, /1 misión entregada, 2 mobs matados, 1 muerte, oro: ganó 5p y gastó 3p/);
+  assert.match(text, /3 misiones entregadas, 2 mobs matados, 1 muerte, oro: ganó 5p y gastó 3p/);
   assert.match(text, /cerró sesión descansando en El Cruce/);
   // Sin Huellas (addon anterior) no se manda nada.
   assert.doesNotMatch(wow.buildContextText(ctx.snap, '¿qué hice ayer?'), /Diario:/);
@@ -975,7 +1050,7 @@ try {
   runLua(L, 'SlashCmdList.ARKY("")', 'help');
   const help = runLua(L, 'return table.concat(chat, "\\n")', 'chat2');
   assert.match(help, /^\|cff7ea6ffArky\|r: /m, 'los mensajes llevan el nombre nuevo');
-  assert.match(help, /v1.0.7 — comandos:/);
+  assert.match(help, /v1.0.8 — comandos:/);
   assert.match(help, /\/arky sync/);
   assert.match(help, /\/arky estado/);
   assert.match(help, /Alt-Mayús-Q — lo mismo que \/arky sync/, 'la ayuda dice qué tecla tiene asignada');
@@ -1178,16 +1253,16 @@ try {
   fs.mkdirSync(svDir, { recursive: true });
 
   assert.deepEqual(wow.addonStatus(fakeWow, ADDON_DIR), {
-    wowFound: true, installedVersion: '', bundledVersion: '1.0.7',
+    wowFound: true, installedVersion: '', bundledVersion: '1.0.8',
   });
   const installed = wow.installAddon(fakeWow, ADDON_DIR);
-  assert.deepEqual(installed, { version: '1.0.7' });
+  assert.deepEqual(installed, { version: '1.0.8' });
   assert.equal(installed.version, wow.addonStatus(fakeWow, ADDON_DIR).bundledVersion);
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.lua')));
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc')));
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'Bindings.xml')));
   assert.deepEqual(wow.addonStatus(fakeWow, ADDON_DIR), {
-    wowFound: true, installedVersion: '1.0.7', bundledVersion: '1.0.7',
+    wowFound: true, installedVersion: '1.0.8', bundledVersion: '1.0.8',
   });
   assert.throws(() => wow.installAddon(path.join(fakeWow, 'no-existe'), ADDON_DIR), /No encuentro la carpeta/);
 
@@ -1206,7 +1281,7 @@ try {
   fs.mkdirSync(bare);
   fs.writeFileSync(path.join(bare, 'Wow.exe'), '');
   assert.equal(wow.isWowFolder(bare), true);
-  assert.equal(wow.installAddon(bare, ADDON_DIR).version, '1.0.7');
+  assert.equal(wow.installAddon(bare, ADDON_DIR).version, '1.0.8');
   assert.ok(fs.existsSync(path.join(bare, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc')));
   fs.rmSync(wowRoot, { recursive: true, force: true });
 

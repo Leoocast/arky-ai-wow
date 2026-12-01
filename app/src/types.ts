@@ -297,7 +297,41 @@ export interface HuellasDay {
   killNames?: string[];
   /** Las peleas contra jugadores de ese día, de Spy si está instalado (x, y: null si no se sabe dónde cae su zona). */
   pvp?: PvpFight[];
+  /** Las misiones entregadas (addon 1.0.8). */
+  turnIns?: HuellasTurnIn[];
+  /** Lo recogido de filones, hierbas, mobs desollados y pescando (addon 1.0.8). */
+  gathers?: HuellasGather[];
+  /** Las subidas de las profesiones y lo fabricado (addon 1.0.8). */
+  trade?: HuellasTrade[];
 }
+
+/** El segundo del día y dónde estabas (unidades del mundo; 0 y 0 si no se sabe, en una mazmorra). Addon 1.0.8. */
+interface HuellasAt {
+  t: number;
+  x: number;
+  y: number;
+}
+
+/** Una misión entregada: su nombre ('' si no se supo), la experiencia y el cobre que dio, y su id (0 si no se supo). */
+export interface HuellasTurnIn extends HuellasAt {
+  name: string;
+  xp: number;
+  money: number;
+  id: number;
+}
+
+export type GatherKind = 'mine' | 'herb' | 'skin' | 'fish';
+
+/** Lo recogido de una vez: de dónde (el filón, la hierba o el mob; '' pescando) y los objetos (id 0 si no se supo). */
+export interface HuellasGather extends HuellasAt {
+  kind: GatherKind;
+  from: string;
+  items: { id: number; name: string; n: number }[];
+}
+
+/** Una profesión que sube (con su icono, si se conoce) o algo fabricado. */
+export type HuellasTrade = HuellasAt &
+  ({ kind: 'skill'; name: string; rank: number; icon: string | null } | { kind: 'craft'; id: number; name: string; n: number });
 
 /** Una pelea contra un jugador (de Spy): W ganaste, L perdiste, P probablemente ganaste. */
 export interface PvpFight {

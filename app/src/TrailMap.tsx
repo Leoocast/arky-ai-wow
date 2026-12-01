@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from './Icon';
-import { useLang, useT, type TKey } from './i18n';
+import { useLang, useT, type T, type TKey } from './i18n';
 import { canDeepZoom, DEEP_MAX_SCALE, drawGameLayers, FLAT_MAX_SCALE, prefetchGameLayers } from './mapLayers';
 import { BASE, clamp, onLoaded, tile, tileAnyLevel, tilesPending, tilesSettled, worldUrl, zoneUrl } from './mapTiles';
 import { blowText, causeTitle } from './deaths';
 import { Player, ReplayBar, ReplayFeed } from './Replay';
 import { cutFrameRect, drawCutFrame, drawGifOverlay, GifCard, GifCut, useCut, type GifRenderer } from './ReplayGif';
 import { buildTimeline, type PlacedFight, type ReplayPoint, type ReplayPos, type Timeline } from './replayTimeline';
+import { drawToasts, wantItemIcons } from './replayToasts';
 import { decodeKills, decodeTrail, trailBounds, type Kill, type TrailLine, type TrailMode } from './trail';
 import type { HuellasDay, HuellasGrave, OpenMapInfo, PvpFight } from './types';
 
@@ -197,6 +198,9 @@ interface Moment {
   pulse: boolean;
   a?: number;
   b?: number;
+  /** Para los textos de lo que sale encima del mapa (replayToasts.ts). */
+  t: T;
+  locale: string;
 }
 
 type Run = { line: number; mode: TrailMode; pts: { x: number; y: number }[] };
@@ -351,6 +355,9 @@ function drawReplay(ctx: CanvasRenderingContext2D, m: Moment, ox: number, oy: nu
   ctx.lineWidth = 2.5;
   ctx.strokeStyle = 'rgba(28, 16, 6, 0.9)';
   ctx.stroke();
+
+  // Encima de todo: las misiones, lo recogido y las profesiones de hace un momento.
+  drawToasts(ctx, tl, p, m.speed, X, Y, w, h, m.t, m.locale, m.a ?? -Infinity);
 }
 
 /** Lo que se dibuja del día (además del mapa). */
@@ -515,7 +522,11 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
     const tl = big && day ? buildTimeline(day) : null;
     return tl ? new Player(tl) : null;
   }, [big, day]);
-  useEffect(() => () => bigPlayer?.dispose(), [bigPlayer]);
+  useEffect(() => {
+    // (los iconos de lo recogido, para lo que sale encima del mapa: así ya están al repasar o al hacer el GIF)
+    if (bigPlayer) wantItemIcons(bigPlayer.tl);
+    return () => bigPlayer?.dispose();
+  }, [bigPlayer]);
   const bigCut = useMemo(() => (bigPlayer ? new GifCut(bigPlayer) : null), [bigPlayer]);
   useEffect(() => () => bigCut?.dispose(), [bigCut]);
   const animating = useRef(false); // la vista va de un sitio a otro sola (animateTo): la cámara del repaso espera
@@ -577,6 +588,7 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
     const [y, m, d] = date.split('-').map(Number);
     const when = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'long' }).format(new Date(y, m - 1, d));
     bigCut.meta = { who: who ? `${who}, ${when}` : when, file: who || 'Arky', date };
+    bigCut.locale = locale;
   }, [bigCut, who, date, locale]);
 
   const minScale = () => Math.min(size.current.w / WORLD_W, size.current.h / WORLD_H) * 0.9;
@@ -669,6 +681,8 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
             speed: gif ? gif.speed : rp.speed,
             pulse: rp.playing || Boolean(gif?.previewing),
             ...(gif ? { a: gif.a, b: gif.b } : {}),
+            t: state.current.t,
+            locale: state.current.locale,
           }
         : null;
     paintMap(ctx, off.current, sc, view.current, w, h, dpr, moment);
@@ -1033,7 +1047,7 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
         const work = document.createElement('canvas');
         const tl = cut.player.tl;
         const paint = async (p: number, ms: number, vg: View) => {
-          const m: Moment = { tl, p, now: ms, speed: cut.speed, pulse: true, a: cut.a, b: cut.b };
+          const m: Moment = { tl, p, now: ms, speed: cut.speed, pulse: true, a: cut.a, b: cut.b, t: state.current.t, locale: state.current.locale };
           const once = () => {
             paintMap(g, work, { ...sc, hoverLine: -1 }, vg, W, H, 1, m);
             drawGifOverlay(g, cut, p, W, H, state.current.t);

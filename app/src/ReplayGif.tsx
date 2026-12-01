@@ -16,7 +16,8 @@ import { causeTitle } from './deaths';
 import { useLang, useT, type TKey, type T } from './i18n';
 import { toast } from './toast';
 import type { Player } from './Replay';
-import type { ReplayEvent, Timeline } from './replayTimeline';
+import { rankUntil, sumUntil, type ReplayEvent, type Timeline } from './replayTimeline';
+import type { GatherKind } from './types';
 
 /** Fotogramas por segundo del GIF. */
 export const FPS = 15;
@@ -105,6 +106,8 @@ export class GifCut {
   renderer: GifRenderer | null = null;
   /** Quién y qué día (arriba en el GIF) y el principio del nombre del archivo. */
   meta = { who: '', file: 'Arky', date: '' };
+  /** Cómo se escriben los números (la experiencia de las misiones). Lo pone TrailMap.tsx. */
+  locale = 'es-ES';
   private chosen = false; // ya se eligió un tramo: al volver a abrirlo, el mismo
   private before: { started: boolean; p: number } | null = null;
   private version = 0;
@@ -504,8 +507,20 @@ function around(t: T, k: TKey, vars: Record<string, string>, mark: string, color
   return [{ text: pre }, { text: vars[mark], color, bold }, { text: rest.join('') }].filter((x) => x.text);
 }
 
+/** Los colores de las misiones, la experiencia y las profesiones (los mismos que encima del mapa y en replay.css). */
+export const QUEST_GOLD = '#ffd100';
+export const XP_COLOR = '#c8a6ff';
+export const SKILL_BLUE = '#8fb8ff';
+/** Cómo se dice lo recogido según cómo (minando, recogiendo hierbas, desollando o pescando). */
+export const GATHER_KEY: Record<GatherKind, TKey> = {
+  mine: 'huellas.replay.evMine',
+  herb: 'huellas.replay.evHerb',
+  skin: 'huellas.replay.evSkin',
+  fish: 'huellas.replay.evFish',
+};
+
 /** Lo que dice un suceso (como la lista de abajo a la izquierda del repaso), en trozos de color. */
-function eventPieces(t: T, e: ReplayEvent, tNow: number): Piece[] {
+function eventPieces(t: T, e: ReplayEvent, tNow: number, locale: string): Piece[] {
   switch (e.kind) {
     case 'place':
       return [
@@ -536,6 +551,22 @@ function eventPieces(t: T, e: ReplayEvent, tNow: number): Piece[] {
       const k = lost ? 'huellas.map.pvpLoss' : e.fight.result === 'P' ? 'huellas.map.pvpProbable' : 'huellas.map.pvpWin';
       return around(t, k, { name: e.fight.name }, 'name', lost ? '#ff7a6b' : '#ff9c8f', lost);
     }
+    case 'quest': {
+      const q = e.turnIn;
+      return [
+        { text: '? ', color: QUEST_GOLD, bold: true },
+        ...(q.name ? around(t, 'huellas.replay.evQuest', { name: q.name }, 'name', QUEST_GOLD, true) : [{ text: t('huellas.replay.evQuestUnknown') }]),
+        ...(q.xp > 0 ? [{ text: `  ${t('huellas.replay.xp', { n: q.xp.toLocaleString(locale) })}`, color: XP_COLOR, small: true }] : []),
+      ];
+    }
+    case 'gather':
+    case 'craft': {
+      const n = sumUntil(e.parts, tNow);
+      const k = e.kind === 'craft' ? 'huellas.replay.evCraft' : GATHER_KEY[e.how];
+      return [...around(t, k, { item: e.item }, 'item', '#ffffff', true), ...(n > 1 ? [{ text: ` ×${n}` }] : [])];
+    }
+    case 'skill':
+      return around(t, 'huellas.replay.evSkill', { skill: e.name, rank: String(rankUntil(e.ranks, tNow)) }, 'skill', SKILL_BLUE, true);
   }
 }
 const pieceFont = (p: Piece) => `${p.bold ? 600 : 500} ${p.small ? 10.5 : 12}px ${SANS}`;
@@ -636,7 +667,7 @@ export function drawGifOverlay(ctx: CanvasRenderingContext2D, cut: GifCut, p: nu
     let y = H - SH - 10;
     for (let i = past.length - 1; i >= 0; i--) {
       const e = past[i];
-      const pieces = eventPieces(t, e, tNow);
+      const pieces = eventPieces(t, e, tNow, cut.locale);
       ctx.font = `500 10.5px ${MONO}`;
       const tw = ctx.measureText(clock(e.t)).width;
       let cw = 8 + tw + 7;

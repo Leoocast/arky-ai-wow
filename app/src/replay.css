@@ -357,6 +357,37 @@
   font-weight: 600;
 }
 
+/* Misiones, recolección y profesiones (addon 1.0.8): los colores de ReplayGif.tsx (QUEST_GOLD, XP_COLOR, SKILL_BLUE). */
+.rp-ev .rp-q {
+  margin-right: 5px;
+  color: #ffd100;
+  font-weight: 800;
+  text-shadow: 0 0 2px #000, 0 1px 1px #000;
+}
+
+.rp-ev .qt {
+  color: #ffd100;
+  font-weight: 600;
+}
+
+.rp-ev .it {
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.rp-ev .sk {
+  color: #8fb8ff;
+  font-weight: 600;
+}
+
+.rp-ev .xp {
+  margin-left: 6px;
+  color: #c8a6ff;
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .rp-ev .new {
   margin-left: 6px;
   color: #f2b84b;
