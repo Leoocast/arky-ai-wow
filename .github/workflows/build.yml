@@ -146,9 +146,14 @@ jobs:
             exit 0
           fi
 
+          # «1.0.0-beta.12.1» → «Beta 12.1»; las de número entero, con .0 («1.0.0-beta.13» → «Beta 13.0»).
           version="${TAG#v}"
           case "$version" in
-            *-beta.*) title="Beta ${version#*-beta.}" ;;
+            *-beta.*)
+              beta="${version#*-beta.}"
+              case "$beta" in *.*) ;; *) beta="$beta.0" ;; esac
+              title="Beta $beta"
+              ;;
             *) title="Arky $version" ;;
           esac
           notes="$RUNNER_TEMP/notes.md"
