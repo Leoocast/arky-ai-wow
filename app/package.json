@@ -18,7 +18,7 @@
     "start": "vite build && electron .",
     "icon": "electron scripts/gen-icon.cjs",
     "typecheck": "tsc --noEmit",
-    "test": "node scripts/test-chatgpt.cjs && node scripts/test-openai.cjs && node scripts/test-addon.cjs && node scripts/test-characters.cjs && node scripts/test-market.cjs && node scripts/test-map.cjs && node --no-warnings scripts/test-replay.cjs && node scripts/test-memory.cjs && node scripts/test-video-check.cjs && node scripts/test-i18n.cjs && node scripts/test-rename-userdata.cjs && node scripts/test-links.cjs && node scripts/test-portable.cjs",
+    "test": "node scripts/test-chatgpt.cjs && node scripts/test-openai.cjs && node scripts/test-addon.cjs && node scripts/test-characters.cjs && node scripts/test-market.cjs && node scripts/test-map.cjs && node --no-warnings scripts/test-replay.cjs && node scripts/test-memory.cjs && node scripts/test-video-check.cjs && node scripts/test-i18n.cjs && node scripts/test-rename-userdata.cjs && node scripts/test-links.cjs && node scripts/test-portable.cjs && node scripts/test-updates.cjs",
     "dist": "vite build && electron-builder --win nsis",
     "dist:zip": "vite build && electron-builder --win zip --config electron-builder.zip.cjs"
   },
@@ -48,6 +48,13 @@
       "target": "nsis",
       "icon": "assets/icon.png"
     },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Leoocast",
+        "repo": "arky-wow"
+      }
+    ],
     "nsis": {
       "oneClick": false,
       "perMachine": false,
@@ -64,6 +71,7 @@
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
     "@fontsource/jetbrains-mono": "^5.3.0",
+    "electron-updater": "^6.8.11",
     "gifenc": "^1.0.3",
     "koffi": "^3.3.6",
     "react": "^19.3.1",

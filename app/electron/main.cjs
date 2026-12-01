@@ -45,6 +45,7 @@ const { createOpenMap } = require('./openmap.cjs');
 const { createImageStore } = require('./images.cjs');
 const { createMemoryStore } = require('./memory.cjs');
 const { createLinkOpener, createDialogHost, cleanSites } = require('./external-links.cjs');
+const { createUpdates, fakeUpdater } = require('./updates.cjs');
 const i18n = require('./i18n.cjs');
 const { tr } = i18n;
 
@@ -63,6 +64,8 @@ const focusKeeper = createFocusKeeper();
 // escuchando en 127.0.0.1:5173, con acceso al puente de la app (ajustes, capturas…).
 const isDev = !app.isPackaged && process.argv.includes('--dev');
 const startHidden = process.argv.includes('--hidden');
+// El instalador abre la app con --updated al terminar de actualizarla (la interfaz lo dice una vez).
+const startUpdated = process.argv.includes('--updated');
 
 // Texturas del juego: las saca la app de los archivos de WoW de este PC a %APPDATA%\Arky\wow-textures (ver
 // refreshGameTextures). Son arte de Blizzard: no se suben al repositorio.
@@ -1417,6 +1420,35 @@ function registerIpc() {
   ipcMain.handle('video:closeMini', () => videoMini?.close());
   ipcMain.handle('video:restoreMini', () => videoMini?.pull());
   ipcMain.handle('video:miniSlot', () => videoMini?.current() ?? null);
+
+  // Versión nueva de Arky (updates.cjs): el aviso de la barra de arriba.
+  ipcMain.handle('update:get', () => ({
+    state: updates?.getState() ?? { status: 'none' },
+    current: app.getVersion(),
+    updated: startUpdated,
+  }));
+  ipcMain.handle('update:install', () => updates?.install() ?? { ok: false });
+}
+
+// ---------- Versiones nuevas ----------
+
+let updates = null;
+
+/** Mira en GitHub si hay una versión nueva (ver updates.cjs). Solo la app empaquetada; en desarrollo, con
+ *  ARKY_FAKE_UPDATE=<versión> finge que la hay, para ver el aviso sin publicar nada. */
+function startUpdates() {
+  const fake = isDev ? process.env.ARKY_FAKE_UPDATE : '';
+  if (!app.isPackaged && !fake) return;
+  updates = createUpdates({
+    updater: fake ? fakeUpdater(fake) : require('electron-updater').autoUpdater,
+    portable: Boolean(portableDir),
+    onState: (state) => {
+      if (win && !win.isDestroyed()) win.webContents.send('update:state', state);
+    },
+    openUrl: (url) => shell.openExternal(url),
+  });
+  if (fake) void updates.check();
+  else updates.start();
 }
 
 // ---------- Arranque ----------
@@ -1467,6 +1499,7 @@ if (!app.requestSingleInstanceLock()) {
     });
     registerIpc();
     createWindow();
+    startUpdates();
     refreshGameTextures(2500);
     contextWatcher.start();
     watchAddonStatus();

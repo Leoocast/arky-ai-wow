@@ -25,6 +25,17 @@
     "tipDefault": "AI connection status",
     "tipGroq": "Connected to Groq"
   },
+  "update": {
+    "install": "Install {version}",
+    "download": "Download {version}",
+    "downloading": "Downloading {n}%",
+    "installing": "Installing…",
+    "tip": "There's a new version of Arky: {version}.\nClick to install it: Arky closes, updates and opens again. Your chats and settings stay.",
+    "tipPortable": "There's a new version of Arky: {version}.\nClick to download the new zip, then unzip it over this folder: the «datos» folder stays.",
+    "tipBusy": "Downloading {version}. When it's done, Arky closes, installs it and opens again.",
+    "failed": "Couldn't download the new version: {error}",
+    "done": "Arky is now on {version}"
+  },
   "titlebar": {
     "showChats": "Show chats",
     "hideChats": "Hide chats",

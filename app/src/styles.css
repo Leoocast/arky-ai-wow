@@ -332,6 +332,34 @@ kbd {
   color: var(--muted);
 }
 
+/* Versión nueva (UpdateChip.tsx), a la izquierda de «Conectado»: con el color de acento, y se pulsa */
+.status.update {
+  gap: 6px;
+  background: rgba(var(--accent-rgb), 0.14);
+  color: var(--accent);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.15s;
+}
+
+.status.update:hover:not(:disabled) {
+  background: rgba(var(--accent-rgb), 0.24);
+}
+
+.status.update:disabled {
+  cursor: progress;
+}
+
+.status.update:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.status.update .i {
+  width: 14px;
+  height: 14px;
+}
+
 .pulse {
   position: relative;
   width: 7px;

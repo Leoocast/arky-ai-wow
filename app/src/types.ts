@@ -701,6 +701,14 @@ export interface RecommendedAddon {
   options: { title: string; url: string; installed: boolean; version?: string }[];
 }
 
+/** Versión nueva de Arky en GitHub (electron/updates.cjs). percent: lo descargado, mientras se descarga. */
+export interface UpdateState {
+  status: 'none' | 'available' | 'downloading' | 'installing';
+  version?: string;
+  portable?: boolean;
+  percent?: number;
+}
+
 export interface ArkyBridge {
   getSettings(): Promise<PublicSettings>;
   saveSettings(patch: SettingsPatch): Promise<{ settings: PublicSettings; warnings: string[] }>;
@@ -773,6 +781,12 @@ export interface ArkyBridge {
   saveGif?(bytes: Uint8Array, name: string): Promise<{ ok: boolean; path?: string; canceled?: boolean; error?: string }>;
   /** Enseña en el Explorador un GIF que se acaba de guardar. */
   showInFolder?(path: string): Promise<void>;
+  /** Versión nueva de Arky (electron/updates.cjs). current: la que está abierta; updated: se abrió al actualizar.
+   *  (Opcionales: no están en la demo.) */
+  getUpdate?(): Promise<{ state: UpdateState; current: string; updated: boolean }>;
+  /** Instalada: descarga e instala (Arky se cierra y vuelve a abrirse). Portable: abre la página del release. */
+  installUpdate?(): Promise<{ ok: boolean; opened?: boolean; error?: string }>;
+  onUpdate?(cb: (s: UpdateState) => void): () => void;
   imageFromData(dataUrl: string): Promise<ImageResult>;
   /** Imagen a tamaño completo (data URL) o null si ya no existe. */
   getImage(id: string): Promise<string | null>;

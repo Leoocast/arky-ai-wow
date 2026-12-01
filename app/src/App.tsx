@@ -24,6 +24,7 @@ import { qualityColor } from './wow';
 import { applyMascot, applySkin, DEFAULT_MASCOT } from './skin';
 import { buildLexicon, remarkGameLinks, setGameLexicon } from './game-links';
 import { LangContext, resolveLang, translate, useT, type T, type TKey } from './i18n';
+import UpdateChip from './UpdateChip';
 import {
   autoTitle,
   displayTitle,
@@ -829,6 +830,7 @@ export default function App() {
               <div className="brand">
                 <span className="brand-name">Arky</span>
               </div>
+              <UpdateChip t={t} />
               <button type="button" className="noai-chip" data-tip={t('titlebar.noAiTip')} onClick={() => openSettings('ia')}>
                 <span className="noai-dot" aria-hidden />
                 {t('titlebar.noAi')}
@@ -851,6 +853,7 @@ export default function App() {
                   {title}
                 </span>
               </div>
+              <UpdateChip t={t} />
               <button
                 type="button"
                 className={`status ${status.cls}`}
