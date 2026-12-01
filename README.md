@@ -2,7 +2,7 @@
   <img src="docs/icon.png" width="96" alt="The Arky AI button: a golden star in a golden ring" />
 </p>
 
-<h1 align="center">Arky AI</h1>
+<h1 align="center">Arky</h1>
 
 <p align="center">
   <b>A companion for World of Warcraft.</b><br />
