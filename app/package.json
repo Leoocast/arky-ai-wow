@@ -1,6 +1,6 @@
 {
   "name": "arky-ai",
-  "productName": "Arky AI",
+  "productName": "Arky",
   "version": "1.0.0-beta.11",
   "description": "A companion for World of Warcraft, over the game with Alt+Q",
   "author": "Leoocast",
@@ -18,13 +18,13 @@
     "start": "vite build && electron .",
     "icon": "electron scripts/gen-icon.cjs",
     "typecheck": "tsc --noEmit",
-    "test": "node scripts/test-chatgpt.cjs && node scripts/test-openai.cjs && node scripts/test-addon.cjs && node scripts/test-characters.cjs && node scripts/test-market.cjs && node scripts/test-map.cjs && node --no-warnings scripts/test-replay.cjs && node scripts/test-memory.cjs && node scripts/test-video-check.cjs && node scripts/test-i18n.cjs && node scripts/test-links.cjs && node scripts/test-portable.cjs",
+    "test": "node scripts/test-chatgpt.cjs && node scripts/test-openai.cjs && node scripts/test-addon.cjs && node scripts/test-characters.cjs && node scripts/test-market.cjs && node scripts/test-map.cjs && node --no-warnings scripts/test-replay.cjs && node scripts/test-memory.cjs && node scripts/test-video-check.cjs && node scripts/test-i18n.cjs && node scripts/test-rename-userdata.cjs && node scripts/test-links.cjs && node scripts/test-portable.cjs",
     "dist": "vite build && electron-builder --win nsis",
     "dist:zip": "vite build && electron-builder --win zip --config electron-builder.zip.cjs"
   },
   "build": {
     "appId": "com.arky.ai",
-    "productName": "Arky AI",
+    "productName": "Arky",
     "directories": {
       "output": "release"
     },
@@ -54,7 +54,7 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Arky AI",
+      "shortcutName": "Arky",
       "runAfterFinish": true,
       "deleteAppDataOnUninstall": false,
       "include": "build/installer.nsh",

@@ -1,5 +1,26 @@
 ; Extras del instalador de Arky (electron-builder, NSIS).
-;
+
+; Hasta la Beta 11 la app se llamaba "Arky AI": se instalaba en ...\Programs\Arky AI con el programa
+; "Arky AI.exe". Al actualizar, electron-builder vuelve a usar la carpeta de la instalación anterior
+; (InstallLocation en el registro); si se llama "Arky AI", se instala en su lugar en una "Arky" al lado.
+; La antigua la borra su propio desinstalador, que el instalador ejecuta antes de copiar la nueva, y los
+; accesos directos "Arky AI" se cambian por "Arky". Si "Arky AI.exe" sigue abierta, el aviso de "Arky
+; está abierta" la cierra igual: busca los procesos cuyo .exe está dentro de la carpeta de instalación
+; (...\Programs\Arky es el principio de ...\Programs\Arky AI\Arky AI.exe).
+; Los datos (%APPDATA%) los mueve la propia app al arrancar (electron/rename-userdata.cjs).
+!macro customInit
+  ${if} $perUserInstallationFolder != ""
+  ${andIf} $INSTDIR == $perUserInstallationFolder
+    Push $0
+    StrCpy $0 $INSTDIR "" -8
+    ${if} $0 == "\Arky AI"
+      StrCpy $0 $INSTDIR -8
+      StrCpy $INSTDIR "$0\Arky"
+    ${endIf}
+    Pop $0
+  ${endIf}
+!macroend
+
 ; Al desinstalar se quita "Abrir con Windows" (el valor que crea app.setLoginItemSettings con el
 ; AppUserModelId de la app). Al actualizar no: el instalador nuevo desinstala el viejo y se perdería.
 !macro customUnInstall

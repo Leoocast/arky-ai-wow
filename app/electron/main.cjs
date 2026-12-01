@@ -19,10 +19,14 @@ const {
 const path = require('node:path');
 const fs = require('node:fs');
 const { usePortableData } = require('./portable.cjs');
+const { moveOldUserData } = require('./rename-userdata.cjs');
 
-// Lo primero de todo: en la versión portable (el zip), los datos van en la carpeta «datos» junto al .exe. Tiene que
-// ir antes de cualquier app.getPath('userData') y de requestSingleInstanceLock(), que crean la carpeta de datos.
-usePortableData(app);
+// Lo primero de todo, dónde van los datos (antes de cualquier app.getPath('userData') y de requestSingleInstanceLock(),
+// que crean la carpeta): en la versión portable (el zip), en la carpeta «datos» junto al .exe; en la instalada, en
+// %APPDATA%\Arky. Si siguen en %APPDATA%\Arky AI (el nombre de la app hasta la Beta 11), se mueven ahí
+// (rename-userdata.cjs).
+const portableDir = usePortableData(app);
+if (!portableDir) moveOldUserData(app);
 
 const { buildSystemPrompt } = require('./prompt.cjs');
 const openai = require('./openai.cjs');
@@ -60,7 +64,7 @@ const focusKeeper = createFocusKeeper();
 const isDev = !app.isPackaged && process.argv.includes('--dev');
 const startHidden = process.argv.includes('--hidden');
 
-// Texturas del juego: las saca la app de los archivos de WoW de este PC a %APPDATA%\Arky AI\wow-textures (ver
+// Texturas del juego: las saca la app de los archivos de WoW de este PC a %APPDATA%\Arky\wow-textures (ver
 // refreshGameTextures). Son arte de Blizzard: no se suben al repositorio.
 const gameTextures = createGameTextures({
   dirs: () => [
@@ -446,6 +450,24 @@ function setOpenAtLogin(on) {
   // En desarrollo se registraría electron.exe: no se toca.
   if (!app.isPackaged) return;
   app.setLoginItemSettings({ openAtLogin: Boolean(on), ...loginItemOptions() });
+}
+
+// Hasta la Beta 11 el programa era «Arky AI.exe», en ...\Programs\Arky AI; ahora es Arky.exe, en ...\Programs\Arky (ver
+// build/installer.nsh). Si «Abrir con Windows» estaba puesto, sigue apuntando al .exe de antes, que el instalador ya
+// quitó: se vuelve a poner con este (si estaba desactivado en el Administrador de tareas, sigue desactivado).
+function moveOldLoginItem() {
+  if (!app.isPackaged || portableDir || getOpenAtLogin()) return;
+  const dir = path.dirname(process.execPath);
+  for (const exe of [path.join(dir, 'Arky AI.exe'), path.join(path.dirname(dir), 'Arky AI', 'Arky AI.exe')]) {
+    try {
+      const old = app.getLoginItemSettings({ path: exe, args: ['--hidden'] });
+      if (!old.openAtLogin) continue;
+      app.setLoginItemSettings({ openAtLogin: true, enabled: old.executableWillLaunchAtLogin !== false, ...loginItemOptions() });
+      return;
+    } catch {
+      // Si no se puede leer el registro, no hay nada que arreglar.
+    }
+  }
 }
 
 // ---------- Carpeta de WoW y addon ----------
@@ -1382,6 +1404,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.whenReady().then(() => {
     loadSettings();
+    moveOldLoginItem();
     auth = createChatGPTAuth({
       load: loadAuthState,
       save: saveAuthState,
