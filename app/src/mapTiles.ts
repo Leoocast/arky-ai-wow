@@ -5,6 +5,7 @@ import type { OpenMapInfo } from './types';
 // El mapa de Azeroth, todas las zonas en un nivel pequeño (BASE) y las máscaras se piden al abrir el mapa y no se
 // tiran: así, mientras llega el detalle, siempre hay algo debajo. Del resto (el detalle) se guardan las últimas
 // MAX_DETAIL.
+// Se piden con CORS (el protocolo lo permite): así el lienzo se puede leer y hacer de él un GIF (ReplayGif.tsx).
 
 export const BASE = 5; // 16 px por tesela de zonas
 const MAX_DETAIL = 300;
@@ -12,6 +13,32 @@ const base = new Map<string, HTMLImageElement | null>(); // null: no se pudo car
 const detail = new Map<string, HTMLImageElement | null>();
 /** Se llama cada vez que llega una imagen (los mapas abiertos se vuelven a dibujar). */
 export const onLoaded = new Set<() => void>();
+/** Las que se han pedido y aún no han llegado (ni fallado). */
+let pending = 0;
+const idleWaiters = new Set<() => void>();
+const settled = () => {
+  pending = Math.max(0, pending - 1);
+  if (pending) return;
+  for (const fn of idleWaiters) fn();
+  idleWaiters.clear();
+};
+
+/** Hay algo pedido que aún no ha llegado. */
+export const tilesPending = () => pending > 0;
+
+/** Espera a que llegue todo lo pedido (como mucho ms): para dibujar un fotograma del GIF ya con su detalle. */
+export function tilesSettled(ms = 4000): Promise<void> {
+  if (!pending) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      idleWaiters.delete(done);
+      resolve();
+    };
+    const timer = setTimeout(done, ms);
+    idleWaiters.add(done);
+  });
+}
 
 const v = (map: OpenMapInfo) => `?v=${encodeURIComponent(map.version)}`;
 export const zoneUrl = (map: OpenMapInfo, level: number, i: number, j: number) => `arkymap://t/z${level}/${i}_${j}.png${v(map)}`;
@@ -31,8 +58,16 @@ export function tile(url: string, keep: boolean, load = true): HTMLImageElement 
   if (!load) return null;
   const img = new Image();
   img.decoding = 'async';
-  img.onload = () => onLoaded.forEach((fn) => fn());
-  img.onerror = () => store.set(url, null);
+  img.crossOrigin = 'anonymous';
+  pending++;
+  img.onload = () => {
+    onLoaded.forEach((fn) => fn());
+    settled();
+  };
+  img.onerror = () => {
+    store.set(url, null);
+    settled();
+  };
   img.src = url;
   store.set(url, img);
   if (!keep && detail.size > MAX_DETAIL) detail.delete(detail.keys().next().value!);

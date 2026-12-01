@@ -9,6 +9,7 @@ import Seg from './Seg';
 import { causeTitle } from './deaths';
 import { useLang, useT, type T } from './i18n';
 import type { ReplayEvent, Timeline } from './replayTimeline';
+import { FILM, GifBar, snapText, useCut, type GifCut, type Snap } from './ReplayGif';
 import './replay.css';
 
 const SPEEDS = ['30', '60', '120', '300'] as const;
@@ -111,6 +112,20 @@ export class Player {
 
   setSpeed(k: number) {
     this.speed = k;
+    this.emit();
+  }
+
+  /** Pone el momento p sin más (el modo recorte del GIF lo mueve así: las asas, «Ver»). */
+  show(p: number) {
+    this.started = true;
+    this.p = clamp(p, 0, this.tl.total);
+    this.emit();
+  }
+
+  /** Vuelve a como estaba (al salir del modo recorte). */
+  restore(started: boolean, p: number) {
+    this.started = started;
+    this.p = clamp(p, 0, this.tl.total);
     this.emit();
   }
 
@@ -242,8 +257,12 @@ const svg = (d: React.ReactNode) => (
 // (los botones de la barra no se quedan con el foco: así Espacio sigue siendo «reproducir» después de pulsarlos)
 const keepFocus = (e: React.MouseEvent) => e.preventDefault();
 
-/** La línea del tiempo: solo lo jugado, con los mobs de cada momento, los sitios nuevos, las muertes y los huecos. */
-function Track({ player }: { player: Player }) {
+/**
+ * La línea del tiempo: solo lo jugado, con los mobs de cada momento, los sitios nuevos, las muertes y los huecos. En el
+ * modo recorte del GIF (cut.on), con el tramo: dos asas que se pegan a los sucesos (con Alt, no), arrastrando en la
+ * línea se marca uno nuevo y un clic lleva allí el asa más cercana.
+ */
+function Track({ player, cut }: { player: Player; cut?: GifCut }) {
   const t = useT();
   const tl = player.tl;
   const wrap = useRef<HTMLDivElement>(null);
@@ -251,7 +270,10 @@ function Track({ player }: { player: Player }) {
   const [width, setWidth] = useState(0);
   const [hover, setHover] = useState<{ x: number; text: string } | null>(null);
   const [drag, setDrag] = useState(false);
-  const p = player.live ? player.p : tl.total;
+  const [lit, setLit] = useState<number | null>(null); // el suceso al que se pegaría el asa
+  const grab = useRef<{ h: 'a' | 'b' | 'new'; x0: number; from: number; moved: boolean } | null>(null);
+  const crop = cut?.on ? cut : null;
+  const p = crop || player.live ? player.p : tl.total;
 
   useEffect(() => {
     const el = wrap.current;
@@ -300,18 +322,45 @@ function Track({ player }: { player: Player }) {
     const r = wrap.current!.getBoundingClientRect();
     return { x: clamp(clientX - r.left, 0, r.width), q: clamp((clientX - r.left) / r.width, 0, 1) * tl.total, w: r.width };
   };
-  const describe = (clientX: number) => {
+  const describe = (clientX: number, snap?: Snap | null) => {
     const { x, q, w } = at(clientX);
     const near = (k: number) => Math.abs((k / tl.total) * w - x) <= 6;
     const ev = marks.find((e) => near(e.p));
     const gap = gaps.find((g) => near(g.p));
     const time = tl.clockOf(q);
     let text = `${clock(time)} ${tl.placeAt(time)?.place ?? ''}`;
-    if (ev?.kind === 'death') text = `${clock(ev.t)} ${ev.by ? `${causeTitle(t, ev.by)}, ${ev.place}` : t('huellas.replay.evDeath', { place: ev.place })}`;
+    if (snap) text = `${clock(snap.t)} ${snapText(t, snap)}`;
+    else if (snap === null) {
+      /* (en el modo recorte, sin suceso: la hora y el sitio) */
+    } else if (ev?.kind === 'death') text = `${clock(ev.t)} ${ev.by ? `${causeTitle(t, ev.by)}, ${ev.place}` : t('huellas.replay.evDeath', { place: ev.place })}`;
     else if (ev?.kind === 'place') text = `${clock(ev.t)} ${ev.place}: ${t('huellas.firstTag')}`;
     else if (gap) text = t('huellas.replay.gap', { a: clock(gap.from), b: clock(gap.to) });
     setHover({ x, text });
   };
+
+  // Modo recorte: el momento bajo el ratón, pegado al suceso que haya a menos de 8 px (con Alt, sin pegarse).
+  const snapOf = (e: React.PointerEvent) => {
+    const { q, w } = at(e.clientX);
+    if (!crop || e.altKey) return { q, s: null };
+    let best: { d: number; s: Snap } | null = null;
+    for (const s of crop.snaps) {
+      const d = Math.abs(((s.p - q) / tl.total) * w);
+      if (d <= 8 && (!best || d < best.d)) best = { d, s };
+    }
+    return best ? { q: best.s.p, s: best.s } : { q, s: null };
+  };
+  /** El asa bajo el ratón (a 9 px o menos), si hay. */
+  const handleNear = (clientX: number): 'a' | 'b' | null => {
+    if (!crop) return null;
+    const { x, w } = at(clientX);
+    const xa = (crop.a / tl.total) * w;
+    const da = Math.abs(x - xa);
+    const db = Math.abs(x - (crop.b / tl.total) * w);
+    if (Math.min(da, db) > 9) return null;
+    return da < db || (da === db && x <= xa) ? 'a' : 'b';
+  };
+  const isLit = (q: number) => crop !== null && (q === lit || q === crop.hot);
+  const g = grab.current;
 
   return (
     <div
@@ -329,35 +378,92 @@ function Track({ player }: { player: Player }) {
         e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);
         setDrag(true);
-        player.seek(at(e.clientX).q);
+        if (!crop) return player.seek(at(e.clientX).q);
+        crop.stopPreview();
+        crop.closeMenu();
+        grab.current = { h: handleNear(e.clientX) ?? 'new', x0: e.clientX, from: snapOf(e).q, moved: false };
       }}
       onPointerMove={(e) => {
-        describe(e.clientX);
-        if (drag) player.seek(at(e.clientX).q);
+        if (!crop) {
+          describe(e.clientX);
+          if (drag) player.seek(at(e.clientX).q);
+          return;
+        }
+        const sp = snapOf(e);
+        describe(e.clientX, sp.s);
+        setLit(sp.s ? sp.s.p : null);
+        const gr = grab.current;
+        if (!gr) return;
+        if (gr.h === 'new') {
+          if (!gr.moved && Math.abs(e.clientX - gr.x0) < 4) return;
+          gr.moved = true;
+          crop.setRange(Math.min(gr.from, sp.q), Math.max(gr.from, sp.q), sp.q >= gr.from ? 'b' : 'a');
+        } else {
+          gr.moved = true;
+          crop.setHandle(gr.h, sp.q);
+        }
       }}
-      onPointerUp={() => setDrag(false)}
-      onPointerCancel={() => setDrag(false)}
-      onPointerLeave={() => !drag && setHover(null)}
+      onPointerUp={() => {
+        setDrag(false);
+        const gr = grab.current;
+        if (!crop || !gr) return;
+        grab.current = null;
+        // Un clic sin arrastrar: el asa más cercana va ahí.
+        if (gr.h === 'new' && !gr.moved) crop.setHandle(Math.abs(gr.from - crop.a) <= Math.abs(gr.from - crop.b) ? 'a' : 'b', gr.from);
+        crop.aimAgain();
+      }}
+      onPointerCancel={() => {
+        setDrag(false);
+        grab.current = null;
+      }}
+      onPointerLeave={() => {
+        if (drag) return;
+        setHover(null);
+        setLit(null);
+      }}
     >
       <canvas ref={hist} className="rp-hist" />
       <div className="rp-rail">
-        <div className="rp-fill" style={{ width: pct(p) }} />
+        <div className="rp-fill" style={crop ? { marginLeft: pct(crop.a), width: pct(p - crop.a) } : { width: pct(p) }} />
       </div>
-      {gaps.map((g) => (
-        <div key={g.p} className="rp-gap" style={{ left: pct(g.p) }} />
+      {crop ? <div className="rp-band" style={{ left: pct(crop.a), width: pct(crop.b - crop.a) }} /> : null}
+      {gaps.map((gp) => (
+        <div key={gp.p} className={`rp-gap ${isLit(gp.p) ? 'snap' : ''}`} style={{ left: pct(gp.p) }} />
       ))}
       {marks.map((e, i) =>
         e.kind === 'death' ? (
-          <svg key={i} className="rp-mk death" style={{ left: pct(e.p) }} viewBox="0 0 16 16" aria-hidden="true">
+          <svg key={i} className={`rp-mk death ${isLit(e.p) ? 'snap' : ''}`} style={{ left: pct(e.p) }} viewBox="0 0 16 16" aria-hidden="true">
             <path d="M8 1.5a6 6 0 0 0-6 6c0 2 1 3.4 2.4 4.2V14h7.2v-2.3A5 5 0 0 0 14 7.5a6 6 0 0 0-6-6Z" />
             <circle cx="5.7" cy="7.6" r="1.4" />
             <circle cx="10.3" cy="7.6" r="1.4" />
           </svg>
         ) : (
-          <i key={i} className="rp-mk first" style={{ left: pct(e.p) }} />
+          <i key={i} className={`rp-mk first ${isLit(e.p) ? 'snap' : ''}`} style={{ left: pct(e.p) }} />
         ),
       )}
+      {crop ? (
+        <>
+          <div className="rp-shade l" style={{ width: `calc(${pct(crop.a)} + 7px)` }} />
+          <div className="rp-shade r" style={{ width: `calc(${pct(tl.total - crop.b)} + 7px)` }} />
+        </>
+      ) : null}
       <i className="rp-thumb" style={{ left: pct(p) }} />
+      {crop
+        ? (['a', 'b'] as const).map((h) => {
+            const q = h === 'a' ? crop.a : crop.b;
+            const edge = h === 'a' ? (q / tl.total) * width < 46 : (1 - q / tl.total) * width < 46;
+            return (
+              <div
+                key={h}
+                className={`rp-hd ${h} ${edge ? 'flip' : ''} ${g?.h === h ? 'on' : ''}`}
+                style={{ left: pct(q) }}
+                aria-label={t(h === 'a' ? 'huellas.replay.gif.from' : 'huellas.replay.gif.to')}
+              >
+                <span>{clock(tl.clockOf(q))}</span>
+              </div>
+            );
+          })
+        : null}
       {hover ? (
         <div className="rp-hover" style={{ left: hover.x }}>
           {hover.text}
@@ -367,9 +473,10 @@ function Track({ player }: { player: Player }) {
   );
 }
 
-/** La barra de abajo del mapa grande: la línea del tiempo y los controles. */
-export function ReplayBar({ player }: { player: Player }) {
+/** La barra de abajo del mapa grande: la línea del tiempo y los controles (en el modo recorte del GIF, los suyos). */
+export function ReplayBar({ player, cut }: { player: Player; cut?: GifCut }) {
   usePlayer(player);
+  useCut(cut);
   const t = useT();
   const lang = useLang();
   const locale = lang === 'es' ? 'es-ES' : 'en-US';
@@ -387,6 +494,14 @@ export function ReplayBar({ player }: { player: Player }) {
     const key = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) return;
+      // (en el modo recorte, Espacio es «Ver» y las flechas no hacen nada)
+      if (cut?.on) {
+        if (e.key === ' ' && !(el && el.tagName === 'BUTTON')) {
+          e.preventDefault();
+          if (!cut.work) cut.togglePreview();
+        }
+        return;
+      }
       if (e.key === ' ' && !(el && el.tagName === 'BUTTON')) {
         e.preventDefault();
         player.toggle();
@@ -397,7 +512,16 @@ export function ReplayBar({ player }: { player: Player }) {
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [player]);
+  }, [player, cut]);
+
+  if (cut?.on) {
+    return (
+      <div className={`rp-bar gif ${cut.work ? 'busy' : ''}`}>
+        <Track player={player} cut={cut} />
+        <GifBar cut={cut} />
+      </div>
+    );
+  }
 
   const stop = tl.placeAt(tNow);
   const nk = live ? countUntil(tl.kills, tNow) : tl.kills.length;
@@ -470,6 +594,12 @@ export function ReplayBar({ player }: { player: Player }) {
           {svg(AIM)}
           {t('huellas.replay.follow')}
         </button>
+        {cut ? (
+          <button type="button" className="rp-follow rp-gifbtn" data-tip={t('huellas.replay.gif.tip')} onMouseDown={keepFocus} onClick={() => cut.enter()}>
+            {svg(FILM)}
+            {t('huellas.replay.gif.button')}
+          </button>
+        ) : null}
       </div>
     </div>
   );

@@ -769,6 +769,10 @@ export interface ArkyBridge {
   copyWay(text: string): Promise<boolean>;
   captureWow(): Promise<ImageResult>;
   pickImage(): Promise<ImageResult>;
+  /** Guarda el GIF del repaso con «Guardar como» (ReplayGif.tsx); path: dónde quedó. (Opcional: no está en la demo.) */
+  saveGif?(bytes: Uint8Array, name: string): Promise<{ ok: boolean; path?: string; canceled?: boolean; error?: string }>;
+  /** Enseña en el Explorador un GIF que se acaba de guardar. */
+  showInFolder?(path: string): Promise<void>;
   imageFromData(dataUrl: string): Promise<ImageResult>;
   /** Imagen a tamaño completo (data URL) o null si ya no existe. */
   getImage(id: string): Promise<string | null>;

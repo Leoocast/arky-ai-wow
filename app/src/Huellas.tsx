@@ -565,6 +565,7 @@ export function HuellasPanel({ h, day, fresh, noAddon, faction, name }: PanelPro
           title={`${cap(fmtDay(day.date, lang, 'long'))}: ${fmtKm(day.total, lang)}`}
           note={noTrailNote(t, day, lang)}
           day={day}
+          who={name}
         />
       ) : null}
       <div className="h-route" hidden={view === 'map'}>

@@ -47,6 +47,8 @@ contextBridge.exposeInMainWorld('arky', {
   copyWay: (text) => ipcRenderer.invoke('clipboard:way', text),
   captureWow: () => ipcRenderer.invoke('image:captureWow'),
   pickImage: () => ipcRenderer.invoke('image:pick'),
+  saveGif: (bytes, name) => ipcRenderer.invoke('gif:save', bytes, name),
+  showInFolder: (p) => ipcRenderer.invoke('gif:show', p),
   imageFromData: (dataUrl) => ipcRenderer.invoke('image:fromData', dataUrl),
   getImage: (id) => ipcRenderer.invoke('image:get', id),
   getItemIcons: (ids) => ipcRenderer.invoke('icons:items', ids),

@@ -1322,6 +1322,34 @@ function registerIpc() {
     return imageResult(() => images.saveFile(res.filePaths[0]));
   });
 
+  // El GIF del repaso del día (src/ReplayGif.tsx): «Guardar como» (en Imágenes, o donde se guardó el último) y, después,
+  // enseñarlo en su carpeta (solo los que se acaban de guardar).
+  const savedGifs = new Set();
+  let gifDir = '';
+  ipcMain.handle('gif:save', async (_e, bytes, name) => {
+    if (!(bytes instanceof Uint8Array) || bytes.length < 16 || bytes.length > 512 * 1024 * 1024) return { ok: false, error: 'bad gif' };
+    if (Buffer.from(bytes.subarray(0, 6)).toString('latin1') !== 'GIF89a') return { ok: false, error: 'bad gif' };
+    let file = path.basename(String(name || '')).replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').slice(0, 120) || 'Arky.gif';
+    if (!/\.gif$/i.test(file)) file += '.gif';
+    const res = await dialog.showSaveDialog(win, {
+      title: tr('main.saveGifTitle'),
+      defaultPath: path.join(gifDir || app.getPath('pictures'), file),
+      filters: [{ name: tr('main.gifFilter'), extensions: ['gif'] }],
+    });
+    if (res.canceled || !res.filePath) return { ok: false, canceled: true };
+    try {
+      await fs.promises.writeFile(res.filePath, Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength));
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+    gifDir = path.dirname(res.filePath);
+    savedGifs.add(res.filePath);
+    return { ok: true, path: res.filePath };
+  });
+  ipcMain.handle('gif:show', (_e, p) => {
+    if (typeof p === 'string' && savedGifs.has(p)) shell.showItemInFolder(p);
+  });
+
   // Memoria entre chats (sección Memoria de Ajustes).
   const memoryChanged = () => {
     pushMemory();
