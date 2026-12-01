@@ -42,7 +42,8 @@ function main() {
   assert.equal(zip.win.target, 'zip');
   assert.ok(zip.extraFiles.some((f) => f.to === DATA_DIR && f.from === 'build/portable'), 'el zip trae la carpeta «datos»');
   assert.ok(fs.existsSync(path.join(__dirname, '..', 'build', 'portable', 'LEEME.txt')), 'la carpeta «datos» lleva su LEEME (sin archivos no entra en el zip)');
-  assert.equal(zip.productName, pkg.build.productName, 'el zip usa la misma configuración que el instalador');
+  assert.equal(zip.productName, 'Arky', 'en el zip, el programa es Arky.exe');
+  assert.deepEqual(zip.extraResources, pkg.build.extraResources, 'el zip trae el addon como el instalador');
   assert.ok(!pkg.build.extraFiles?.some((f) => f.to === DATA_DIR), 'el instalador no trae la carpeta «datos»');
   for (const name of [zip.win.artifactName, pkg.build.nsis.artifactName]) {
     assert.match(name, /^Arky-/);
