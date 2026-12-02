@@ -1540,7 +1540,8 @@ try {
     assert.ok(s.characters.filter((c) => c.game === 'Retail').every((c) => c.key.startsWith('_retail_:')));
     assert.deepEqual(s.characters.filter((c) => c.last).map((c) => c.key), [R_KEY]);
     assert.match(bothWatcher.contextFor('hola'), /Estos datos son de su partida en Retail\./);
-    assert.deepEqual(bothWatcher.gameOf(), { name: 'Retail', dir: retail });
+    // Con el idioma de su cliente, para que la IA dé los nombres del juego en ese idioma.
+    assert.deepEqual(bothWatcher.gameOf(), { name: 'Retail', dir: retail, locale: 'esMX' });
     assert.equal(bothWatcher.gameOf('Arky-Shadowheart').name, 'WoW Forever');
     assert.equal(bothWatcher.nameOf(R_KEY), bothWatcher.nameOf('Arky-Shadowheart'));
     // Elegir el de Forever: sus datos, y la IA sabe que con el que juega ahora es otro, en Retail.
