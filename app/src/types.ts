@@ -126,6 +126,8 @@ export interface SettingsPatch {
 export interface AddonInstallResult {
   ok: boolean;
   version?: string;
+  /** Las versiones del juego donde quedó instalado («WoW Forever», «Retail»…). */
+  games?: string[];
   /** No estaba instalado: el juego no lo carga hasta que se vuelva a abrir. */
   fresh?: boolean;
   /** WoW estaba abierto al instalar. */
@@ -542,8 +544,10 @@ export interface CharacterOption {
   classIcon: string | null;
   /** Cuándo se guardaron sus datos por última vez (ms). */
   updatedAt: number | null;
-  /** El último con el que se jugó (el que sigue la app). */
+  /** El último con el que se jugó, en cualquier versión del juego (el que sigue la app). */
   last: boolean;
+  /** Su versión del juego («WoW Forever», «Retail»…; '' si la carpeta no es la de una versión). */
+  game?: string;
 }
 
 export interface ContextSummary {
@@ -554,11 +558,16 @@ export interface ContextSummary {
   addonVersion?: string;
   /** Idioma del cliente de WoW (GetLocale(): esES, esMX, enUS…). */
   locale?: string;
-  /** La clave del personaje en ArkyDB («Nombre-Apellido» en Forever, «Nombre-Reino» en el resto). */
+  /**
+   * La clave del personaje en la app: la de ArkyDB («Nombre-Apellido» en Forever, «Nombre-Reino» en el resto) y,
+   * fuera de WoW Forever, con su carpeta delante («_retail_:Arky-Stormrage»).
+   */
   charKey?: string;
+  /** Su versión del juego («WoW Forever», «Retail»…; '' si la carpeta no es la de una versión). */
+  game?: string;
   /** ¿Es el último con el que se jugó? false: elegido en la cabecera, con los datos de cuando se guardaron. */
   latest?: boolean;
-  /** Todos los personajes del archivo del addon, el último con el que se jugó primero. */
+  /** Los personajes de todas las versiones del juego, por versión (WoW Forever primero). */
   characters?: CharacterOption[];
   character?: GameCharacter;
   stats?: PlayerStats | null;
@@ -717,7 +726,16 @@ export interface MarketMine extends MarketPage<MarketMineRow> {
 
 export interface ContextState {
   summary: ContextSummary;
-  addon: { wowFound: boolean; installedVersion: string; bundledVersion: string };
+  /**
+   * installedVersion: la más vieja de las versiones del juego donde está. games: cada versión del juego instalada
+   * (WoW Forever, Retail…) con la versión del addon que tiene ('' si no lo tiene).
+   */
+  addon: {
+    wowFound: boolean;
+    installedVersion: string;
+    bundledVersion: string;
+    games?: { name: string; version: string }[];
+  };
   wowPath: string;
   useGameContext: boolean;
 }

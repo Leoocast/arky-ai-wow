@@ -32,10 +32,15 @@ export default function AddonCheck({ game, wowPath }: { game?: ContextSummary; w
     }
   };
 
-  // Se comprueba al abrir Ajustes y cada vez que cambia la carpeta de WoW.
+  // Se comprueba al abrir Ajustes y cada vez que cambia la carpeta de WoW o la versión del juego del personaje que
+  // se ve (los addons que se recomiendan en Retail no son los de Forever).
   useEffect(() => {
     void check();
-  }, [wowPath]);
+  }, [wowPath, game?.game]);
+
+  // Si tiene personajes en varias versiones del juego, de cuál son estos.
+  const games = new Set((game?.characters ?? []).map((c) => c.game || ''));
+  const ofGame = games.size > 1 && game?.game ? game.game : '';
 
   // Lo que dice el juego (el addon de Arky), además de los archivos: si está instalado pero apagado.
   const gameNote = (a: RecommendedAddon): { text: string; warn?: boolean } | null => {
@@ -55,7 +60,7 @@ export default function AddonCheck({ game, wowPath }: { game?: ContextSummary; w
   return (
     <div className="addon-check">
       <div className="addon-check-head">
-        <h3>{t('addons.title')}</h3>
+        <h3>{ofGame ? t('addons.titleGame', { game: ofGame }) : t('addons.title')}</h3>
         <button type="button" className="btn-secondary btn-small" onClick={check} disabled={checking}>
           {checking ? t('addons.checking') : t('addons.check')}
         </button>

@@ -6126,6 +6126,11 @@ html.rm *::after {
   display: none;
 }
 
+/* Personaje de otra versión del juego: por qué no hay mapa (Huellas.tsx). */
+.h-other-game {
+  margin: 2px 8px 8px;
+}
+
 /* «Dónde estuviste»: el título, las sesiones (se recortan si no caben) y Mapa o Lista. */
 .h-where .gc {
   min-width: 0;

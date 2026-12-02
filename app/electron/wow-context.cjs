@@ -14,7 +14,8 @@ const readMarket = marketData.createMarketReader();
 
 const { money } = auctionData;
 
-// Dónde suele estar WoW: la carpeta "World of Warcraft" (dentro está _forever_) en cualquier unidad.
+// Dónde suele estar WoW: la carpeta "World of Warcraft" en cualquier unidad. Dentro hay una carpeta por cada versión
+// del juego instalada (_forever_, _retail_, _classic_era_…).
 const WOW_ROOTS = [
   'Program Files (x86)\\World of Warcraft',
   'Program Files\\World of Warcraft',
@@ -25,7 +26,18 @@ const WOW_ROOTS = [
   'Battle.net\\World of Warcraft',
   'Program Files (x86)\\Battle.net\\World of Warcraft',
 ];
-const VERSION_DIR = '_forever_';
+// Las versiones del juego, en el orden en que se buscan: WoW Forever primero (es para la que está hecho Arky).
+const GAME_DIRS = ['_forever_', '_retail_', '_classic_era_', '_anniversary_', '_classic_'];
+// Cómo se llama cada una en la interfaz y para la IA.
+const GAME_NAMES = {
+  _forever_: 'WoW Forever',
+  _retail_: 'Retail',
+  _classic_era_: 'Classic Era',
+  _anniversary_: 'Classic Anniversary',
+  _classic_: 'Classic',
+};
+// ¿Es el nombre de la carpeta de una versión del juego? (_forever_, _retail_, _ptr_…)
+const isGameDirName = (name) => /^_\w+_$/.test(name);
 
 // Nombre de la carpeta del addon (WoW exige que coincida con el del .toc) y de su archivo de datos.
 const ADDON_NAME = 'ArkyAI';
@@ -44,8 +56,9 @@ function isWowFolder(dir) {
 }
 
 /**
- * Convierte la carpeta que elija el jugador en la de WoW Forever: vale la carpeta "World of Warcraft"
- * (se entra en _forever_), la propia _forever_ o algo de dentro (Interface, AddOns, WTF). '' si no lo es.
+ * Convierte la carpeta que elija el jugador en la de una versión del juego: vale la carpeta "World of Warcraft"
+ * (se entra en _forever_ o, si no está, en la primera de GAME_DIRS que haya), la de una versión (_forever_,
+ * _retail_…) o algo de dentro (Interface, AddOns, WTF). '' si no lo es.
  */
 function normalizeWowPath(input) {
   let dir = String(input || '').trim().replace(/^"(.*)"$/, '$1').replace(/[\\/]+$/, '');
@@ -55,9 +68,84 @@ function normalizeWowPath(input) {
     if (['addons', 'interface', 'wtf', 'account'].includes(base)) dir = path.dirname(dir);
     else break;
   }
-  const inner = path.join(dir, VERSION_DIR);
-  if (isWowFolder(inner)) return inner;
+  for (const name of GAME_DIRS) {
+    const inner = path.join(dir, name);
+    if (isWowFolder(inner)) return inner;
+  }
   return isWowFolder(dir) ? dir : '';
+}
+
+/**
+ * Todas las versiones del juego instaladas junto a `wowPath` (las carpetas _forever_, _retail_… de la misma
+ * «World of Warcraft»), `wowPath` la primera y luego en el orden de GAME_DIRS. Si `wowPath` no es la carpeta de
+ * una versión, solo ella. [] si no es de WoW.
+ */
+function gameDirs(wowPath) {
+  if (!wowPath || !isWowFolder(wowPath)) return [];
+  const out = [wowPath];
+  if (!isGameDirName(path.basename(wowPath))) return out;
+  const root = path.dirname(wowPath);
+  let names = [];
+  try {
+    names = fs
+      .readdirSync(root, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && isGameDirName(d.name))
+      .map((d) => d.name);
+  } catch {
+    return out;
+  }
+  const rank = (name) => {
+    const i = GAME_DIRS.indexOf(name.toLowerCase());
+    return i < 0 ? GAME_DIRS.length : i;
+  };
+  names.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+  const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
+  for (const name of names) {
+    const dir = path.join(root, name);
+    // Una carpeta vacía (lo que deja Battle.net al desinstalar) no es una versión instalada.
+    if (!same(dir, wowPath) && isWowFolder(dir)) out.push(dir);
+  }
+  return out;
+}
+
+/** «WoW Forever», «Retail»… de la carpeta de una versión del juego (las demás, su nombre sin guiones bajos); '' si no lo es. */
+function gameName(dir) {
+  const base = path.basename(dir || '');
+  if (!isGameDirName(base)) return '';
+  return GAME_NAMES[base.toLowerCase()] || base.replace(/^_+|_+$/g, '').replace(/_+/g, ' ');
+}
+
+/** La carpeta de la versión del juego de un archivo de datos (…\_retail_\WTF\Account\<cuenta>\SavedVariables\ArkyAI.lua). */
+const gameDirOf = (svFile) => path.dirname(path.dirname(path.dirname(path.dirname(path.dirname(svFile)))));
+
+function readLines(file) {
+  try {
+    return fs.readFileSync(file, 'utf8').split(/\r?\n/).filter((l) => l.trim());
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * El número que pide esa versión del juego en el «## Interface» de los addons, sacado de su versión: 1.60.1 da
+ * 16001 (WoW Forever) y 12.0.5 da 120005. La versión está en el .build.info de la carpeta «World of Warcraft», en la
+ * fila de su producto (el que dice el .flavor.info de la carpeta de la versión: «wowf», «wow»…). 0 si no se sabe.
+ */
+function gameInterface(dir) {
+  const flavor = (readLines(path.join(dir, '.flavor.info'))[1] || '').trim();
+  const rows = readLines(path.join(path.dirname(dir), '.build.info'));
+  if (!flavor || rows.length < 2) return 0;
+  const head = rows[0].split('|').map((h) => h.split('!')[0].trim());
+  const product = head.indexOf('Product');
+  const version = head.indexOf('Version');
+  if (product < 0 || version < 0) return 0;
+  for (const row of rows.slice(1)) {
+    const cells = row.split('|');
+    if ((cells[product] || '').trim() !== flavor) continue;
+    const m = /^(\d+)\.(\d+)\.(\d+)/.exec((cells[version] || '').trim());
+    if (m) return Number(m[1]) * 10000 + Number(m[2]) * 100 + Number(m[3]);
+  }
+  return 0;
 }
 
 /** Carpeta de WoW según el registro de Windows (la guarda el instalador de Battle.net). */
@@ -90,7 +178,11 @@ function wowRootsFromRegistry() {
   return out;
 }
 
-/** Busca WoW Forever: primero donde dice el registro y luego en las rutas habituales de cada unidad. */
+/**
+ * Busca WoW: primero donde dice el registro y luego en las rutas habituales de cada unidad. Devuelve la carpeta de
+ * WoW Forever si la hay y, si no, la de otra versión (Retail, Classic…), en el orden de GAME_DIRS. Las demás
+ * versiones que haya junto a ella las da gameDirs.
+ */
 function detectWowPath() {
   const candidates = wowRootsFromRegistry();
   if (process.platform === 'win32') {
@@ -100,9 +192,12 @@ function detectWowPath() {
       for (const root of WOW_ROOTS) candidates.push(path.join(drive, root));
     }
   }
-  for (const root of candidates) {
-    const dir = path.join(root, VERSION_DIR);
-    if (isWowFolder(dir)) return dir;
+  const roots = candidates.filter((root) => fs.existsSync(root));
+  for (const name of GAME_DIRS) {
+    for (const root of roots) {
+      const dir = path.join(root, name);
+      if (isWowFolder(dir)) return dir;
+    }
   }
   return '';
 }
@@ -147,7 +242,19 @@ function findSavedVariables(wowPath) {
       // esta cuenta no tiene ese archivo
     }
   }
-  return files.sort((a, b) => b.mtimeMs - a.mtimeMs);
+  return files.sort(newestFirst);
+}
+
+// El más reciente primero.
+const newestFirst = (a, b) => b.mtimeMs - a.mtimeMs;
+
+/**
+ * Los archivos de datos de todas las versiones del juego que tienen el addon (ver gameDirs), el más reciente primero:
+ * si juegas a varias, manda la última en la que hiciste /reload o saliste. WoW no borra las SavedVariables al quitar
+ * el addon: los de una versión que ya no lo tiene no se usan.
+ */
+function savedVariablesInGames(wowPath) {
+  return gameDirs(wowPath).filter(addonInstalled).flatMap(findSavedVariables).sort(newestFirst);
 }
 
 /**
@@ -707,24 +814,31 @@ function huellasText(h, question = '', now = new Date()) {
   ].join('\n');
 }
 
-function summarize(ctx, file, mtimeMs) {
+/**
+ * El resumen para la interfaz. view (lo pone el vigilante cuando hay varias versiones del juego): { key (la clave
+ * en la app, ver keyPrefix), latest (¿es el último con el que se jugó, en cualquier versión?), characters (los de
+ * todas) }. Sin view, solo cuenta este archivo.
+ */
+function summarize(ctx, file, mtimeMs, view = null) {
   if (!ctx) return { available: false };
   const { snap, auction } = ctx;
   const c = snap.character || {};
   const loc = snap.location || {};
   const quests = asList(snap.quests && snap.quests.list);
   // ¿Es el último personaje con el que se jugó? Si no (elegido en la cabecera), sus datos son de cuando se guardaron.
-  const latest = !ctx.last || ctx.key === ctx.last;
+  const latest = view ? view.latest : !ctx.last || ctx.key === ctx.last;
   return {
     available: true,
     file,
+    // La versión del juego de estos datos («WoW Forever», «Retail»…; '' si la carpeta no es la de una versión).
+    game: gameName(gameDirOf(file)),
     updatedAt: latest || !Number(snap.updated) ? Math.round(mtimeMs) : Number(snap.updated) * 1000,
     addonVersion: snap.addonVersion || '',
     locale: snap.locale || '',
-    charKey: ctx.key || '',
+    charKey: view ? view.key : ctx.key || '',
     latest,
-    // Todos los personajes del archivo, para cambiar de uno a otro en la cabecera.
-    characters: characters.characterList(ctx.db),
+    // Todos los personajes, para cambiar de uno a otro en la cabecera.
+    characters: view ? view.characters : characters.characterList(ctx.db),
     character: {
       name: c.name || '',
       surname: c.surname || '',
@@ -909,9 +1023,10 @@ function agoText(ms) {
 
 /**
  * away: el personaje no es el último con el que se jugó (el jugador lo eligió en la cabecera para mirarlo):
- * { last: nombre del último con el que se jugó }.
+ * { last: nombre del último con el que se jugó, lastGame: su versión del juego si es otra ('' si es la misma) }.
+ * game: la versión del juego de los datos («Retail»…; ver gameName).
  */
-function buildContextText(snapshot, question = '', { updatedAt, auction = null, huellas = null, away = null } = {}) {
+function buildContextText(snapshot, question = '', { updatedAt, auction = null, huellas = null, away = null, game = '' } = {}) {
   const snap = snapshot || {};
   const c = snap.character || {};
   const loc = snap.location || {};
@@ -920,13 +1035,15 @@ function buildContextText(snapshot, question = '', { updatedAt, auction = null, 
 
   if (away) {
     out.push(
-      `Datos del juego leídos por el addon de Arky. Ojo: el jugador ha elegido en la app este personaje, pero no es con el que está jugando ahora${away.last ? ` (el último con el que jugó es ${away.last})` : ''}. Estos datos son de la última vez que jugó con él${updatedAt ? ` (${agoText(updatedAt)})` : ''}: háblale de él tal como lo dejó, sin dar por hecho que está conectado ni dónde está ahora.`,
+      `Datos del juego leídos por el addon de Arky. Ojo: el jugador ha elegido en la app este personaje, pero no es con el que está jugando ahora${away.last ? ` (el último con el que jugó es ${away.last}${away.lastGame ? `, en ${away.lastGame}` : ''})` : ''}. Estos datos son de la última vez que jugó con él${updatedAt ? ` (${agoText(updatedAt)})` : ''}: háblale de él tal como lo dejó, sin dar por hecho que está conectado ni dónde está ahora.`,
     );
   } else {
     out.push(
       `Datos del juego leídos por el addon de Arky${updatedAt ? ` (última sincronización ${agoText(updatedAt)}; pueden haber cambiado desde entonces)` : ''}.`,
     );
   }
+  // La versión del juego de este personaje (la «Versión del juego» de arriba ya es la suya: ver main.cjs).
+  if (game) out.push(`Estos datos son de su partida en ${game}.`);
 
   const who = [c.name, c.surname, c.realm ? `de ${c.realm}` : ''].filter(Boolean).join(' ');
   const identity = [c.race, c.class].filter(Boolean).join(' ');
@@ -1080,44 +1197,120 @@ function buildContextText(snapshot, question = '', { updatedAt, auction = null, 
 // ---------- Vigilancia del archivo ----------
 
 /**
- * Vigila el archivo de datos más reciente (ArkyAI.lua) y avisa cuando cambia.
- * onChange(summary) recibe el resumen (o { available:false }).
+ * Lo que va delante de la clave de un personaje (la de ArkyDB.chars) en la app: nada en WoW Forever (y en una
+ * carpeta que no es la de una versión); en las demás, su carpeta («_retail_:Arky-Stormrage»). Así dos personajes
+ * que se llamen igual en dos versiones del juego no comparten chats ni Diario, y las claves de Forever (las de
+ * siempre) no cambian.
+ */
+function keyPrefix(gameDir) {
+  const base = path.basename(gameDir || '').toLowerCase();
+  return isGameDirName(base) && base !== '_forever_' ? `${base}:` : '';
+}
+
+/**
+ * Vigila los datos del addon de cada versión del juego que lo tiene (de cada una, su archivo más reciente,
+ * ArkyAI.lua) y avisa cuando cambian. Junta los personajes de todas; por defecto se ve el último con el que se
+ * jugó, en cualquiera de ellas. onChange(summary) recibe el resumen (o { available:false }).
  */
 function createContextWatcher({ getWowPath, onChange, intervalMs = 2500 }) {
-  let current = { file: '', mtimeMs: 0, ctx: null, summary: { available: false } };
+  // games: una por versión del juego con datos, en el orden de gameDirs: { dir, file, mtimeMs, db, game, prefix }.
+  let games = [];
+  let seen = ''; // los archivos y sus fechas de la última lectura
+  let current = { key: '', game: null, ctx: null, summary: { available: false } };
   let timer = null;
   // El personaje elegido en la cabecera ('' = el último con el que se jugó). Si en el juego se entra con otro
-  // (cambia el del último /reload), se vuelve a seguir al juego.
+  // (cambia el del último /reload, en cualquier versión del juego), se vuelve a seguir al juego.
   let picked = '';
   let gameLast = '';
 
+  const isChar = (g, raw) => Boolean(raw && g.db.chars[raw] && typeof g.db.chars[raw] === 'object');
+  /** La versión del juego y la clave en su ArkyDB de una clave de la app, o null si no está. */
+  function resolve(key) {
+    if (typeof key !== 'string' || !key) return null;
+    const g = games.find((x) => x.prefix && key.startsWith(x.prefix)) || games.find((x) => !x.prefix);
+    const raw = g ? key.slice(g.prefix.length) : '';
+    return g && isChar(g, raw) ? { g, raw } : null;
+  }
+  /** El último con el que se jugó: el último de la versión del juego que guardó más tarde. */
+  function lastOfAll() {
+    const g = games.reduce((a, x) => (!a || x.mtimeMs > a.mtimeMs ? x : a), null);
+    const raw = g ? characters.lastKeyOf(g.db) : '';
+    return raw ? g.prefix + raw : '';
+  }
+  /** Los personajes de todas las versiones del juego, cada una con los suyos (ver characters.characterList). */
+  function allCharacters() {
+    return games.flatMap((g) =>
+      characters.characterList(g.db).map((c) => ({ ...c, key: g.prefix + c.key, game: g.game, last: g.prefix + c.key === gameLast })),
+    );
+  }
+  /** Los datos y el resumen de un personaje (su clave en la app). */
+  function view(key) {
+    const found = resolve(key) || resolve(gameLast);
+    if (!found) return null;
+    const { g, raw } = found;
+    const ctx = contextOf(g.db, g.file, raw);
+    if (!ctx) return null;
+    const appKey = g.prefix + ctx.key;
+    const summary = summarize(ctx, g.file, g.mtimeMs, { key: appKey, latest: appKey === gameLast, characters: allCharacters() });
+    return { key: appKey, game: g, ctx, summary };
+  }
+  function show() {
+    current = view(picked || gameLast) || { key: '', game: null, ctx: null, summary: { available: false } };
+  }
+
   function check(force = false) {
     const wowPath = getWowPath();
-    // WoW no borra las SavedVariables al quitar el addon: si ya no está en AddOns, esos datos no se usan.
-    const [latest] = wowPath && addonInstalled(wowPath) ? findSavedVariables(wowPath) : [];
-    if (!latest) {
+    // De cada versión del juego con el addon, su archivo de datos más reciente.
+    const found = wowPath
+      ? gameDirs(wowPath)
+          .filter(addonInstalled)
+          .map((dir) => ({ dir, sv: findSavedVariables(dir)[0] }))
+          .filter((x) => x.sv)
+      : [];
+    const sig = found.map((x) => `${x.sv.file}|${x.sv.mtimeMs}`).join('\n');
+    if (!found.length) {
+      seen = '';
       if (current.summary.available || force) {
-        current = { file: '', mtimeMs: 0, ctx: null, summary: { available: false } };
+        games = [];
+        current = { key: '', game: null, ctx: null, summary: { available: false } };
         onChange(current.summary);
       }
       return;
     }
-    if (!force && latest.file === current.file && latest.mtimeMs === current.mtimeMs) return;
-    try {
-      let ctx = readContext(latest.file, picked);
-      if (ctx && picked && gameLast && ctx.last !== gameLast) {
-        picked = '';
-        ctx = contextOf(ctx.db, latest.file);
+    if (!force && sig === seen) return;
+    const next = [];
+    for (const { dir, sv } of found) {
+      const old = games.find((g) => g.file === sv.file && g.mtimeMs === sv.mtimeMs);
+      if (old) {
+        next.push(old);
+        continue;
       }
-      if (ctx) gameLast = ctx.last;
-      if (ctx && ctx.key === ctx.last) picked = '';
-      current = { file: latest.file, mtimeMs: latest.mtimeMs, ctx, summary: summarize(ctx, latest.file, latest.mtimeMs) };
-    } catch (err) {
-      // WoW puede estar a mitad de escribir: se reintenta en la siguiente vuelta.
-      current = { ...current, mtimeMs: 0, summary: { available: false, error: tr('main.readFailed', { file: latest.file, message: err.message }) } };
+      try {
+        const vars = parseSavedVariables(fs.readFileSync(sv.file, 'utf8'));
+        const db = vars.ArkyDB;
+        if (db && typeof db === 'object' && db.chars && typeof db.chars === 'object') {
+          next.push({ dir, file: sv.file, mtimeMs: sv.mtimeMs, db, game: gameName(dir), prefix: keyPrefix(dir) });
+        }
+      } catch (err) {
+        // WoW puede estar a mitad de escribir: se reintenta en la siguiente vuelta.
+        seen = '';
+        current = { ...current, summary: { available: false, error: tr('main.readFailed', { file: sv.file, message: err.message }) } };
+        onChange(current.summary);
+        return;
+      }
     }
+    games = next;
+    seen = sig;
+    const last = lastOfAll();
+    if (picked && gameLast && last !== gameLast) picked = '';
+    gameLast = last;
+    if (picked === gameLast || !resolve(picked)) picked = '';
+    show();
     onChange(current.summary);
   }
+
+  /** Los datos y el resumen del personaje `key` (su clave en la app) o, sin él, del que se ve. */
+  const viewOf = (key) => (key && key !== current.key && resolve(key) ? view(key) : current.ctx ? current : null);
 
   return {
     start() {
@@ -1131,33 +1324,59 @@ function createContextWatcher({ getWowPath, onChange, intervalMs = 2500 }) {
     summary: () => current.summary,
     /** El mercado (market.cjs) y los datos del addon, para las consultas del Mercado. */
     market: () => (current.ctx ? { m: current.ctx.market, db: current.ctx.db } : { m: null, db: null }),
-    /** Cambia al personaje `key` (de ArkyDB.chars; '' o el último con el que se jugó = seguir al juego). */
+    /** Cambia al personaje `key` (su clave en la app; '' o el último con el que se jugó = seguir al juego). */
     select(key) {
-      const base = current.ctx;
-      if (!base) return current.summary;
-      const wanted = typeof key === 'string' && base.db.chars[key] && typeof base.db.chars[key] === 'object' ? key : '';
-      picked = wanted === base.last ? '' : wanted;
-      const ctx = contextOf(base.db, current.file, picked);
-      if (ctx) current = { ...current, ctx, summary: summarize(ctx, current.file, current.mtimeMs) };
+      if (!games.length) return current.summary;
+      const wanted = resolve(key) ? key : '';
+      picked = wanted === gameLast ? '' : wanted;
+      show();
       onChange(current.summary);
       return current.summary;
     },
     /** «Arky Shadowheart» del personaje `key` (o del que se ve), '' sin datos. */
-    nameOf: (key = '') => (current.ctx ? characters.charName(current.ctx.db, key || current.ctx.key) : ''),
-    /** De qué personaje es cada chat antiguo (ver characters.cjs), o null sin datos del juego. */
-    assignChats: (items) => (current.ctx ? characters.assignChats(current.ctx.db, current.file, items) : null),
+    nameOf(key = '') {
+      const found = resolve(key || current.key);
+      return found ? characters.charName(found.g.db, found.raw) : '';
+    },
+    /**
+     * La versión del juego del personaje `key` (o del que se ve): { name («Retail»…; '' en una carpeta suelta), dir }
+     * o null sin datos.
+     */
+    gameOf(key = '') {
+      const v = viewOf(key);
+      return v ? { name: v.game.game, dir: v.game.dir } : null;
+    },
+    /**
+     * De qué personaje es cada chat antiguo (ver characters.cjs), o null sin datos del juego. Son de antes de que
+     * los chats fueran por personaje, cuando Arky solo leía WoW Forever: se reparten entre los de Forever (o, si
+     * no hay, los de la primera versión del juego).
+     */
+    assignChats(items) {
+      const g = games.find((x) => !x.prefix) || games[0];
+      if (!g) return null;
+      const owners = characters.assignChats(g.db, g.file, items);
+      for (const id of Object.keys(owners)) if (owners[id]) owners[id] = g.prefix + owners[id];
+      return owners;
+    },
     /** El texto para la IA del personaje `key` (el del chat) o, sin él, del que se ve en la cabecera. */
     contextFor(question, key = '') {
-      const base = current.ctx;
-      if (!base) return '';
-      const other = key && key !== base.key && base.db.chars[key] ? contextOf(base.db, current.file, key) : null;
-      const ctx = other || base;
-      const summary = other ? summarize(other, current.file, current.mtimeMs) : current.summary;
+      const v = viewOf(key);
+      if (!v) return '';
+      const { ctx, summary } = v;
+      const last = resolve(gameLast);
+      const away = summary.latest === false && last
+        ? {
+            last: characters.charName(last.g.db, last.raw),
+            // Si el último con el que jugó es de otra versión del juego, cuál.
+            lastGame: last.g !== v.game ? last.g.game : '',
+          }
+        : null;
       return buildContextText(ctx.snap, question, {
-        updatedAt: summary.updatedAt || current.mtimeMs,
+        updatedAt: summary.updatedAt || v.game.mtimeMs,
         auction: ctx.auction,
         huellas: summary.huellas || null,
-        away: summary.latest === false ? { last: characters.charName(base.db, base.last) } : null,
+        away,
+        game: summary.game || '',
       });
     },
   };
@@ -1175,6 +1394,21 @@ function readToc(dir, name = ADDON_NAME) {
 
 const tocVersion = (toc) => (/^## Version:\s*(.+)$/m.exec(toc) || [])[1]?.trim() || '';
 
+const TOC_INTERFACE = /^## Interface:[ \t]*([^\r\n]*)/m;
+const splitList = (text) => String(text || '').split(',').map((s) => s.trim()).filter(Boolean);
+/** Los números del «## Interface» de un .toc: «16001, 120005» da ['16001', '120005']. */
+const tocInterfaces = (toc) => splitList((TOC_INTERFACE.exec(toc) || [])[1]);
+
+/**
+ * El .toc con el número `n` de una versión del juego añadido a su «## Interface» (si no lo tenía). Cada versión
+ * carga el addon solo si su número está en la lista; si no, lo marca como desfasado y no lo carga.
+ */
+function tocForGame(toc, n) {
+  if (!n || tocInterfaces(toc).includes(String(n))) return toc;
+  if (!TOC_INTERFACE.test(toc)) return `## Interface: ${n}\n${toc}`;
+  return toc.replace(TOC_INTERFACE, (_, list) => `## Interface: ${[...splitList(list), String(n)].join(', ')}`);
+}
+
 function readTocVersion(dir, name = ADDON_NAME) {
   return tocVersion(readToc(dir, name));
 }
@@ -1186,12 +1420,40 @@ function addonInstalled(wowPath) {
   return Boolean(readToc(path.join(addonsDir(wowPath), ADDON_NAME)));
 }
 
-/** Estado del addon en WoW: si se encuentra el juego, la versión instalada y la que trae la app. */
+/**
+ * El addon en cada versión del juego (ver gameDirs): [{ dir, name, version, interfaceOk }]. version: la instalada
+ * ('' si no está). interfaceOk: su .toc lleva el número de esa versión del juego (o no se sabe cuál es); si no, el
+ * juego no lo carga.
+ */
+function addonGames(wowPath) {
+  return gameDirs(wowPath).map((dir) => {
+    const toc = readToc(path.join(addonsDir(dir), ADDON_NAME));
+    const n = toc ? gameInterface(dir) : 0;
+    return {
+      dir,
+      name: gameName(dir),
+      version: tocVersion(toc),
+      interfaceOk: !n || tocInterfaces(toc).includes(String(n)),
+    };
+  });
+}
+
+/**
+ * Estado del addon en WoW: si se encuentra el juego, la versión instalada y la que trae la app. installedVersion: la
+ * más vieja de las versiones del juego donde está ('' si no está en ninguna). games: cómo está en cada versión del
+ * juego que hay instalada.
+ */
 function addonStatus(wowPath, sourceDir) {
+  const games = addonGames(wowPath);
+  let installedVersion = '';
+  for (const g of games) {
+    if (g.version && (!installedVersion || compareVersions(g.version, installedVersion) < 0)) installedVersion = g.version;
+  }
   return {
     wowFound: isWowFolder(wowPath),
-    installedVersion: wowPath ? readTocVersion(path.join(addonsDir(wowPath), ADDON_NAME)) : '',
+    installedVersion,
     bundledVersion: readTocVersion(sourceDir),
+    games: games.map(({ name, version, interfaceOk }) => ({ name, version, interfaceOk })),
   };
 }
 
@@ -1220,10 +1482,12 @@ function hasAddon(wowPath, folder) {
 }
 
 // Addons de otros autores con los que Arky responde mejor. Ninguno es obligatorio. En cada uno basta
-// con una de sus opciones. QuestieDB no tiene página propia: se instala con Questie.
+// con una de sus opciones. QuestieDB no tiene página propia: se instala con Questie. Los «forever» son solo de
+// WoW Forever: en otra versión del juego no se recomiendan (ver recommendedAddons).
 const RECOMMENDED_ADDONS = [
   {
     id: 'questie',
+    forever: true,
     options: [{ folder: 'QuestieDB', title: 'QuestieDB', url: 'https://www.curseforge.com/wow/addons/questie' }],
   },
   {
@@ -1233,13 +1497,14 @@ const RECOMMENDED_ADDONS = [
   {
     id: 'waypoints',
     options: [
-      { folder: 'ShortestPathForever', title: 'Shortest Path Forever', url: 'https://www.curseforge.com/wow/addons/shortest-path-forever' },
+      { folder: 'ShortestPathForever', title: 'Shortest Path Forever', url: 'https://www.curseforge.com/wow/addons/shortest-path-forever', forever: true },
       { folder: 'TomTom', title: 'TomTom', url: 'https://www.curseforge.com/wow/addons/tomtom' },
     ],
   },
   // El mapa del Diario es el de OpenMap (electron/openmap.cjs); su página es la de GitHub.
   {
     id: 'openmap',
+    forever: true,
     options: [{ folder: 'OpenMap', title: 'OpenMap', url: 'https://github.com/openmap-world/openmap' }],
   },
   // Las peleas contra otros jugadores del Diario salen de Spy (readSpyEncounters).
@@ -1266,15 +1531,20 @@ function addonFolderVersion(wowPath, folder) {
   }
 }
 
+/** ¿Es la carpeta de WoW Forever? (Una carpeta suelta, que no es la de una versión, se trata como Forever.) */
+const isForeverDir = (dir) => !keyPrefix(dir);
+
 /**
- * Qué addons recomendados están en la carpeta AddOns: [{ id, installed, options: [{ title, url, installed,
- * version }] }]. null si no se sabe dónde está WoW. Solo mira los archivos: si están activos en el juego lo
- * dice el addon.
+ * Qué addons recomendados están en la carpeta AddOns de esa versión del juego: [{ id, installed, options:
+ * [{ title, url, installed, version }] }]; fuera de WoW Forever, sin los que son solo de Forever. null si no se
+ * sabe dónde está WoW. Solo mira los archivos: si están activos en el juego lo dice el addon.
  */
 function recommendedAddons(wowPath) {
   if (!wowPath || !isWowFolder(wowPath)) return null;
-  return RECOMMENDED_ADDONS.map((r) => {
-    const options = r.options.map((o) => {
+  const forever = isForeverDir(wowPath);
+  const fits = (x) => forever || !x.forever;
+  return RECOMMENDED_ADDONS.filter(fits).map((r) => {
+    const options = r.options.filter(fits).map((o) => {
       const installed = hasAddon(wowPath, o.folder);
       return { title: o.title, url: o.url, installed, version: installed ? addonFolderVersion(wowPath, o.folder) : '' };
     });
@@ -1282,20 +1552,29 @@ function recommendedAddons(wowPath) {
   });
 }
 
-/** Copia el addon a Interface\AddOns\ArkyAI. */
+const TOC_FILE = `${ADDON_NAME}.toc`;
+
+/**
+ * Copia el addon a Interface\AddOns\ArkyAI de una versión del juego. Su .toc lleva además el número de esa versión
+ * del juego (ver tocForGame).
+ */
 function installAddon(wowPath, sourceDir) {
   if (!isWowFolder(wowPath)) {
     throw new Error(tr('main.wowFolderMissing'));
   }
-  if (!fs.existsSync(path.join(sourceDir, `${ADDON_NAME}.toc`))) {
+  if (!fs.existsSync(path.join(sourceDir, TOC_FILE))) {
     throw new Error(tr('main.addonFilesMissing'));
   }
   const target = path.join(addonsDir(wowPath), ADDON_NAME);
   try {
     fs.mkdirSync(target, { recursive: true });
     for (const name of fs.readdirSync(sourceDir)) {
+      if (name === TOC_FILE) continue;
       fs.copyFileSync(path.join(sourceDir, name), path.join(target, name));
     }
+    // El .toc va el último: sin él, WoW no ve el addon a medio copiar.
+    const toc = fs.readFileSync(path.join(sourceDir, TOC_FILE), 'utf8');
+    fs.writeFileSync(path.join(target, TOC_FILE), tocForGame(toc, gameInterface(wowPath)));
   } catch (err) {
     // Sin permiso para escribir en la carpeta del juego.
     if (err && (err.code === 'EPERM' || err.code === 'EACCES')) throw new Error(tr('main.addonNoPermission', { dir: target }));
@@ -1304,13 +1583,66 @@ function installAddon(wowPath, sourceDir) {
   return { version: readTocVersion(target) };
 }
 
+/**
+ * Instala el addon en todas las versiones del juego que haya (ver gameDirs): si juegas a WoW Forever y a Retail, en
+ * las dos. Si falla en la de `wowPath`, error; en las demás se sigue. games: dónde quedó instalado («WoW Forever»…).
+ */
+function installAddonInGames(wowPath, sourceDir) {
+  const res = installAddon(wowPath, sourceDir);
+  const games = [gameName(wowPath)];
+  for (const dir of gameDirs(wowPath).slice(1)) {
+    try {
+      installAddon(dir, sourceDir);
+      games.push(gameName(dir));
+    } catch {
+      // sin permiso en esa carpeta: Ajustes dice que ahí falta
+    }
+  }
+  return { ...res, games: games.filter(Boolean) };
+}
+
+/**
+ * Si el jugador ya tiene el addon en alguna versión del juego, lo pone al día en todas: lo copia donde falta (una
+ * versión que instaló después) y donde es más viejo que el de la app. Donde ya está al día, solo añade a su .toc el
+ * número de esa versión del juego si le falta (pasa cuando WoW se actualiza a un parche nuevo). Uno más nuevo que
+ * el de la app no se toca. Devuelve las carpetas que cambió.
+ */
+function syncAddon(wowPath, sourceDir) {
+  const games = addonGames(wowPath);
+  if (!games.some((g) => g.version)) return [];
+  const bundled = readTocVersion(sourceDir);
+  const changed = [];
+  for (const g of games) {
+    try {
+      if (!g.version || compareVersions(bundled, g.version) > 0) {
+        installAddon(g.dir, sourceDir);
+      } else if (!g.interfaceOk) {
+        const file = path.join(addonsDir(g.dir), ADDON_NAME, TOC_FILE);
+        fs.writeFileSync(file, tocForGame(fs.readFileSync(file, 'utf8'), gameInterface(g.dir)));
+      } else {
+        continue;
+      }
+      changed.push(g.dir);
+    } catch {
+      // sin permiso o carpeta rara: ya lo verá en Ajustes
+    }
+  }
+  return changed;
+}
+
 module.exports = {
   detectWowPath,
   normalizeWowPath,
+  gameDirs,
+  gameName,
+  gameInterface,
+  isForeverDir,
+  tocForGame,
   isWowFolder,
   isWowRunning,
   compareVersions,
   findSavedVariables,
+  savedVariablesInGames,
   readContext,
   summarize,
   summarizeHuellas,
@@ -1319,6 +1651,8 @@ module.exports = {
   createContextWatcher,
   addonStatus,
   installAddon,
+  installAddonInGames,
+  syncAddon,
   waypointAddons,
   recommendedAddons,
   ADDON_NAME,

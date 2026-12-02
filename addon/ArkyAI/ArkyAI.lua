@@ -462,14 +462,21 @@ local function itemStats(link)
   if n > 0 then return out end
 end
 
+-- Las funciones de objetos: la suelta (GetItemInfo…) o, donde ya no está (Retail), la de C_Item.
+local function itemAPI(name)
+  return _G[name] or (C_Item and C_Item[name])
+end
+
 local function itemLevelInfo(link)
   local ilvl, req
-  if GetItemInfo then
-    local ok, _, _, _, il, rl = pcall(GetItemInfo, link)
+  local info = itemAPI("GetItemInfo")
+  if info then
+    local ok, _, _, _, il, rl = pcall(info, link)
     if ok then ilvl, req = il, rl end
   end
-  if GetDetailedItemLevelInfo then
-    local ok, il = pcall(GetDetailedItemLevelInfo, link)
+  local detailed = itemAPI("GetDetailedItemLevelInfo")
+  if detailed then
+    local ok, il = pcall(detailed, link)
     if ok and il then ilvl = il end
   end
   return ilvl, req
@@ -477,8 +484,9 @@ end
 
 -- Añade nivel, ranura y estadísticas a un objeto si se puede equipar (a los demás no les hace falta).
 local function addGearInfo(entry, link, itemID)
-  if not GetItemInfoInstant then return end
-  local ok, _, _, _, equipLoc, _, classID, subclassID = pcall(GetItemInfoInstant, itemID or link)
+  local instant = itemAPI("GetItemInfoInstant")
+  if not instant then return end
+  local ok, _, _, _, equipLoc, _, classID, subclassID = pcall(instant, itemID or link)
   if not ok or not equipLoc or equipLoc == "" or equipLoc == "INVTYPE_NON_EQUIP_IGNORE" then return end
   entry.equipLoc = equipLoc
   -- Tipo de arma o armadura (tela, malla, bastón…): para saber si tu clase puede usarlo.
@@ -516,8 +524,9 @@ end
 
 -- Lo que paga un vendedor por unidad (cobre), o nil si no lo compra.
 local function vendorPrice(link)
-  if not (GetItemInfo and link) then return nil end
-  local ok, price = pcall(function() return select(11, GetItemInfo(link)) end)
+  local info = itemAPI("GetItemInfo")
+  if not (info and link) then return nil end
+  local ok, price = pcall(function() return select(11, info(link)) end)
   if ok and type(price) == "number" and price > 0 then return price end
 end
 
@@ -737,8 +746,9 @@ local function collectBags()
         if not entry then
           entry = { name = name, count = 0, quality = quality, id = itemID }
           -- Tipo del objeto (para agrupar la mochila): no necesita que el objeto esté en caché.
-          if GetItemInfoInstant then
-            local _, itemType, itemSubType, _, _, classID, subclassID = GetItemInfoInstant(itemID or link)
+          local instant = itemAPI("GetItemInfoInstant")
+          if instant then
+            local _, itemType, itemSubType, _, _, classID, subclassID = instant(itemID or link)
             entry.type = itemType
             entry.subType = itemSubType
             entry.classID = classID
@@ -786,8 +796,24 @@ local function collectTalents()
 end
 
 local function collectReputations()
-  if not (GetNumFactions and GetFactionInfo) then return nil end
   local reps = {}
+  -- Retail: las reputaciones están en C_Reputation y cada una llega como tabla.
+  if not (GetNumFactions and GetFactionInfo) then
+    if not (C_Reputation and C_Reputation.GetNumFactions and C_Reputation.GetFactionDataByIndex) then return nil end
+    for i = 1, C_Reputation.GetNumFactions() do
+      local f = C_Reputation.GetFactionDataByIndex(i)
+      if f and f.name and (not f.isHeader or f.isHeaderWithRep) and f.reaction then
+        local low = f.currentReactionThreshold or 0
+        reps[#reps + 1] = {
+          name = f.name,
+          standing = _G["FACTION_STANDING_LABEL" .. f.reaction] or f.reaction,
+          value = (f.currentStanding or 0) - low,
+          max = (f.nextReactionThreshold or 0) - low,
+        }
+      end
+    end
+    return reps
+  end
   for i = 1, GetNumFactions() do
     local name, _, standingID, barMin, barMax, barValue, _, _, isHeader, _, hasRep = GetFactionInfo(i)
     if name and (not isHeader or hasRep) and standingID then

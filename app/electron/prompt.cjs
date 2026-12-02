@@ -11,6 +11,21 @@ const VERSION_NOTES = {
     'Retail, expansión Midnight. Algunos datos recientes pueden haber cambiado después de tu entrenamiento; avisa cuando no estés seguro.',
 };
 
+// La «Versión del juego» que le toca a cada versión instalada (gameName en wow-context.cjs). Con datos del addon
+// manda la del personaje; la de Ajustes solo se usa sin ellos (o en una carpeta suelta, sin nombre de versión).
+const GAME_VERSION_OF = {
+  'WoW Forever': 'WoW Forever',
+  Retail: 'Retail (Midnight)',
+  'Classic Era': 'Classic Era / Anniversary',
+  'Classic Anniversary': 'Classic Era / Anniversary',
+  Classic: 'MoP Classic',
+};
+
+/** La «Versión del juego» de los datos de una versión instalada («Retail» → «Retail (Midnight)»); '' si no se sabe. */
+function gameVersionFor(game) {
+  return GAME_VERSION_OF[game] || '';
+}
+
 const RULES = [
   'Eres Arky, un compañero experto en World of Warcraft. Apareces como una ventana encima del juego mientras el jugador juega.',
   'Arky eres tú, no el jugador: nunca le llames "Arky". Si no sabes cómo se llama, no le llames por ningún nombre.',
@@ -43,11 +58,19 @@ const MEMORY_RULES = [
 /**
  * Qué addons de waypoints tiene el jugador, para que la IA sepa si /way le funcionará.
  * @param {{ id: string, title: string }[] | null} found  null = no se sabe (no hay carpeta de WoW)
+ * @param {boolean} forever  ¿juega en WoW Forever? (fuera de Forever, Shortest Path Forever no sirve)
  */
-function waypointText(found) {
+function waypointText(found, forever = true) {
   if (!found) return '';
   if (found.length) {
     return `Addons de waypoints instalados: ${found.map((a) => a.title).join(' y ')}. El comando /way le funciona en el juego (si los tiene activados); no le sugieras instalar otro.`;
+  }
+  if (!forever) {
+    return [
+      'Addons de waypoints: el jugador no tiene instalado TomTom, así que un comando /way probablemente no le haga nada en el juego.',
+      'Cuando le des un waypoint o te pida uno, añade una frase breve sugiriendo instalar TomTom desde CurseForge.',
+      'Díselo solo una vez por conversación: si ya se lo sugeriste antes en este chat, no lo repitas.',
+    ].join(' ');
   }
   return [
     'Addons de waypoints: el jugador no tiene instalado ni Shortest Path Forever ni TomTom, así que un comando /way probablemente no le haga nada en el juego.',
@@ -62,10 +85,11 @@ function waypointText(found) {
  * @param {string} memory       recuerdos guardados, uno por línea ('' si no hay)
  * @param {object} [extra]
  * @param {{ id: string, title: string }[] | null} [extra.waypointAddons]  addons de /way instalados (null = no se sabe)
+ * @param {boolean} [extra.forever]  ¿el personaje es de WoW Forever? (para qué addon de waypoints sugerir)
  */
-function buildSystemPrompt(profile = {}, gameContext = '', memory = '', { waypointAddons = null } = {}) {
+function buildSystemPrompt(profile = {}, gameContext = '', memory = '', { waypointAddons = null, forever = true } = {}) {
   const parts = [...RULES, '', ...MEMORY_RULES];
-  const waypoints = waypointText(waypointAddons);
+  const waypoints = waypointText(waypointAddons, forever);
   if (waypoints) parts.push('', waypoints);
   parts.push(
     memory
@@ -97,4 +121,4 @@ function buildSystemPrompt(profile = {}, gameContext = '', memory = '', { waypoi
   return parts.join('\n');
 }
 
-module.exports = { buildSystemPrompt, GAME_VERSIONS: Object.keys(VERSION_NOTES) };
+module.exports = { buildSystemPrompt, gameVersionFor, GAME_VERSIONS: Object.keys(VERSION_NOTES) };

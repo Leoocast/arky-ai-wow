@@ -71,60 +71,82 @@ export default function CharacterMenu({ anchor, characters, current, onSelect, o
     el.querySelector<HTMLButtonElement>('button[aria-checked="true"]')?.focus({ preventScroll: true });
   }, [anchor]);
 
+  // Si juegas a varias versiones del juego (WoW Forever y Retail), sus personajes van por separado, cada grupo con
+  // su nombre. La lista ya llega en ese orden.
+  const groups: { game: string; list: CharacterOption[] }[] = [];
+  for (const c of characters) {
+    const game = c.game || '';
+    const last = groups[groups.length - 1];
+    if (last && last.game === game) last.list.push(c);
+    else groups.push({ game, list: [c] });
+  }
+  const grouped = groups.length > 1;
+
+  const item = (c: CharacterOption) => {
+    const on = c.key === current;
+    const color = CLASS_FILE_COLORS[c.classFile] || '#7d8aa3';
+    const art = c.portraitArt && !artFailed.has(c.portraitArt) ? c.portraitArt : null;
+    const name = [c.name, c.surname].filter(Boolean).join(' ') || c.key;
+    const hint = [c.level ? t('header.levelShort', { level: c.level }) : '', c.className, c.zone].filter(Boolean).join(', ');
+    return (
+      <button
+        key={c.key}
+        type="button"
+        role="menuitemradio"
+        aria-checked={on}
+        className={`cm-item ${on ? 'on' : ''}`}
+        style={{ '--cls': color } as React.CSSProperties}
+        onClick={() => {
+          if (!on) onSelect(c.key);
+          onClose();
+        }}
+      >
+        <span className="cm-portrait" aria-hidden>
+          {art ? (
+            <img
+              src={`arkymap://t/${art}`}
+              alt=""
+              draggable={false}
+              onError={() => setArtFailed((s) => new Set(s).add(art))}
+            />
+          ) : c.portrait || c.classIcon ? (
+            <Ico name={c.portrait || c.classIcon} px={34} />
+          ) : (
+            <span className="cm-letter">{(c.className || c.name || '?').slice(0, 1)}</span>
+          )}
+        </span>
+        <span className="menu-text">
+          <span className="menu-label cm-name">
+            <span className="cm-n">{name}</span>
+            {c.last ? (
+              <span className="cm-last" data-tip={t('header.lastPlayedTip')}>
+                {t('header.lastPlayed')}
+              </span>
+            ) : null}
+          </span>
+          {hint ? <span className="menu-hint">{hint}</span> : null}
+        </span>
+        <span className="cm-side">
+          {on ? <Icon name="check" className="cm-check" /> : null}
+          {c.updatedAt ? <time>{timeAgo(t, c.updatedAt)}</time> : null}
+        </span>
+      </button>
+    );
+  };
+
   return (
     <div ref={ref} className="menu char-menu" role="menu" aria-label={t('header.characters')}>
       <div className="menu-title">{t('header.characters')}</div>
-      {characters.map((c) => {
-        const on = c.key === current;
-        const color = CLASS_FILE_COLORS[c.classFile] || '#7d8aa3';
-        const art = c.portraitArt && !artFailed.has(c.portraitArt) ? c.portraitArt : null;
-        const name = [c.name, c.surname].filter(Boolean).join(' ') || c.key;
-        const hint = [c.level ? t('header.levelShort', { level: c.level }) : '', c.className, c.zone].filter(Boolean).join(', ');
-        return (
-          <button
-            key={c.key}
-            type="button"
-            role="menuitemradio"
-            aria-checked={on}
-            className={`cm-item ${on ? 'on' : ''}`}
-            style={{ '--cls': color } as React.CSSProperties}
-            onClick={() => {
-              if (!on) onSelect(c.key);
-              onClose();
-            }}
-          >
-            <span className="cm-portrait" aria-hidden>
-              {art ? (
-                <img
-                  src={`arkymap://t/${art}`}
-                  alt=""
-                  draggable={false}
-                  onError={() => setArtFailed((s) => new Set(s).add(art))}
-                />
-              ) : c.portrait || c.classIcon ? (
-                <Ico name={c.portrait || c.classIcon} px={34} />
-              ) : (
-                <span className="cm-letter">{(c.className || c.name || '?').slice(0, 1)}</span>
-              )}
-            </span>
-            <span className="menu-text">
-              <span className="menu-label cm-name">
-                <span className="cm-n">{name}</span>
-                {c.last ? (
-                  <span className="cm-last" data-tip={t('header.lastPlayedTip')}>
-                    {t('header.lastPlayed')}
-                  </span>
-                ) : null}
-              </span>
-              {hint ? <span className="menu-hint">{hint}</span> : null}
-            </span>
-            <span className="cm-side">
-              {on ? <Icon name="check" className="cm-check" /> : null}
-              {c.updatedAt ? <time>{timeAgo(t, c.updatedAt)}</time> : null}
-            </span>
-          </button>
-        );
-      })}
+      {grouped
+        ? groups.map((g) => (
+            <div key={g.game} role="group" aria-label={g.game} className="cm-group">
+              <div className="cm-game" aria-hidden>
+                {g.game}
+              </div>
+              {g.list.map(item)}
+            </div>
+          ))
+        : characters.map(item)}
     </div>
   );
 }

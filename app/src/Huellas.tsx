@@ -431,6 +431,11 @@ interface PanelProps {
   faction?: string;
   /** Nombre del personaje: «Día 2 con Grimbol» (los días del Diario son de cada personaje). */
   name?: string;
+  /**
+   * Su versión del juego si no es WoW Forever («Retail»…; '' en Forever). El mapa del mundo del Diario es el de
+   * Forever: para los de otra versión, sus sitios van en la lista.
+   */
+  otherGame?: string;
 }
 
 type WhereView = 'map' | 'list';
@@ -443,10 +448,12 @@ const readView = (): WhereView => {
   }
 };
 
-export function HuellasPanel({ h, day, fresh, noAddon, faction, name }: PanelProps) {
+export function HuellasPanel({ h, day, fresh, noAddon, faction, name, otherGame = '' }: PanelProps) {
   const t = useT();
   const lang = useLang();
-  const [view, setView] = useState<WhereView>(readView);
+  const [chosenView, setView] = useState<WhereView>(readView);
+  // De otra versión del juego (Retail…): sin el mapa de Forever, la lista.
+  const view: WhereView = otherGame ? 'list' : chosenView;
   if (!h) return <div className="no-res">{t(noAddon ? 'panel.noAddon' : 'huellas.needsAddon')}</div>;
   if (!day || !h.days.length) return <div className="no-res">{t('huellas.empty')}</div>;
   const index = h.days.findIndex((d) => d.date === day.date);
@@ -535,24 +542,27 @@ export function HuellasPanel({ h, day, fresh, noAddon, faction, name }: PanelPro
       <div className="grp static h-where">
         <span className="h-where-t">{t('huellas.where')}</span>
         <span className="gc">{day.sessions.map(([a, b]) => t('huellas.session', { a: clock(a), b: clock(b) })).join(', ')}</span>
-        <Seg
-          className="view"
-          ariaLabel={t('huellas.view')}
-          value={view}
-          onChange={(v) => {
-            setView(v);
-            try {
-              localStorage.setItem(VIEW_KEY, v);
-            } catch {
-              /* sin almacenamiento: solo por ahora */
-            }
-          }}
-          options={[
-            { value: 'map', label: <Icon name="map" />, tip: t('huellas.viewMap'), ariaLabel: t('huellas.viewMap') },
-            { value: 'list', label: <Icon name="list" />, tip: t('huellas.viewList'), ariaLabel: t('huellas.viewList') },
-          ]}
-        />
+        {otherGame ? null : (
+          <Seg
+            className="view"
+            ariaLabel={t('huellas.view')}
+            value={view}
+            onChange={(v) => {
+              setView(v);
+              try {
+                localStorage.setItem(VIEW_KEY, v);
+              } catch {
+                /* sin almacenamiento: solo por ahora */
+              }
+            }}
+            options={[
+              { value: 'map', label: <Icon name="map" />, tip: t('huellas.viewMap'), ariaLabel: t('huellas.viewMap') },
+              { value: 'list', label: <Icon name="list" />, tip: t('huellas.viewList'), ariaLabel: t('huellas.viewList') },
+            ]}
+          />
+        )}
       </div>
+      {otherGame ? <p className="hint h-other-game">{t('huellas.map.otherGame', { game: otherGame })}</p> : null}
       {view === 'map' ? (
         <TrailMap
           trail={day.trail}

@@ -28,7 +28,7 @@ const { moveOldUserData } = require('./rename-userdata.cjs');
 const portableDir = usePortableData(app);
 if (!portableDir) moveOldUserData(app);
 
-const { buildSystemPrompt } = require('./prompt.cjs');
+const { buildSystemPrompt, gameVersionFor } = require('./prompt.cjs');
 const openai = require('./openai.cjs');
 const { checkYoutubeLinks } = require('./video-check.cjs');
 const { createChatGPTAuth } = require('./chatgpt-auth.cjs');
@@ -253,13 +253,16 @@ function pushContext() {
 /**
  * El vigilante de datos solo avisa cuando cambian los datos del juego: si el jugador borra (o instala a
  * mano) el addon sin que cambien, la interfaz no se enteraría. Se mira la carpeta AddOns cada pocos segundos.
+ * Si algo cambia (instala otra versión del juego, WoW se actualiza a un parche nuevo), el addon se pone al día
+ * en todas (autoUpdateAddon) antes de avisar a la interfaz.
  */
 function watchAddonStatus(intervalMs = 3000) {
   const key = () => JSON.stringify(wow.addonStatus(settings.wowPath, addonSourceDir()));
   let last = key();
   setInterval(() => {
-    const next = key();
+    let next = key();
     if (next === last) return;
+    if (autoUpdateAddon().updated) next = key();
     last = next;
     pushContext();
   }, intervalMs);
@@ -500,21 +503,18 @@ function ensureWowPath() {
 }
 
 /**
- * Si el jugador ya tenía el addon y la app trae uno más nuevo, lo actualiza
- * solo: ya dio permiso al instalarlo. Basta con /reload para que el juego cargue la versión nueva.
+ * Si el jugador ya tenía el addon, lo pone al día solo (ya dio permiso al instalarlo): lo actualiza si la app trae
+ * uno más nuevo, lo instala también en las versiones del juego donde falta (si juega a WoW Forever y a Retail, en
+ * las dos) y, tras un parche de WoW, pone en su .toc el número nuevo del juego. Para una actualización basta con
+ * /reload; donde se instala por primera vez, hay que volver a abrir el juego.
  */
 function autoUpdateAddon() {
   try {
-    const st = wow.addonStatus(settings.wowPath, addonSourceDir());
-    const older = st.installedVersion && wow.compareVersions(st.bundledVersion, st.installedVersion) > 0;
-    if (st.wowFound && older) {
-      const res = wow.installAddon(settings.wowPath, addonSourceDir());
-      return { updated: true, ...res };
-    }
+    return { updated: wow.syncAddon(settings.wowPath, addonSourceDir()).length > 0 };
   } catch {
     // sin permiso o carpeta rara: ya lo verá en Ajustes
+    return { updated: false };
   }
-  return { updated: false };
 }
 
 // ---------- Ventana overlay ----------
@@ -968,8 +968,14 @@ async function sendChatRaw(sender, { requestId, messages, charKey = '' }) {
     .join('\n');
   const gameContext =
     settings.useGameContext && contextWatcher ? contextWatcher.contextFor(lastQuestion, String(charKey || '')) : '';
-  const instructions = buildSystemPrompt(settings.profile, gameContext, memory ? memory.promptText() : '', {
-    waypointAddons: wow.waypointAddons(settings.wowPath),
+  // Con datos del addon, la versión del juego y sus addons de waypoints son los del personaje del chat (si juega a
+  // WoW Forever y a Retail, los de uno o los del otro); la versión de Ajustes solo vale sin datos.
+  const charGame = gameContext ? contextWatcher.gameOf(String(charKey || '')) : null;
+  const dataVersion = charGame ? gameVersionFor(charGame.name) : '';
+  const profile = dataVersion ? { ...settings.profile, gameVersion: dataVersion } : settings.profile;
+  const instructions = buildSystemPrompt(profile, gameContext, memory ? memory.promptText() : '', {
+    waypointAddons: wow.waypointAddons(charGame?.dir || settings.wowPath),
+    forever: wow.isForeverDir(charGame?.dir || settings.wowPath),
   });
   messages = resolveImages(messages);
   try {
@@ -1204,7 +1210,7 @@ function registerIpc() {
       webSearchUnsupported = false; // otro modelo puede permitirla
     }
     if (typeof patch.wowPath === 'string' && patch.wowPath.trim() !== settings.wowPath) {
-      // Si escribe la carpeta "World of Warcraft" o la de AddOns, se corrige a la de _forever_.
+      // Si escribe la carpeta "World of Warcraft" o la de AddOns, se corrige a la de la versión (_forever_…).
       settings.wowPath = wow.normalizeWowPath(patch.wowPath) || patch.wowPath.trim();
       contextWatcher?.refresh();
       refreshGameTextures();
@@ -1263,9 +1269,10 @@ function registerIpc() {
     try {
       // Si es la primera vez, el juego no lo ve hasta que se vuelva a abrir (con /reload no basta).
       const fresh = !wow.addonStatus(settings.wowPath, addonSourceDir()).installedVersion;
-      const { version } = wow.installAddon(settings.wowPath, addonSourceDir());
+      // En todas las versiones del juego que haya (WoW Forever, Retail…).
+      const { version, games } = wow.installAddonInGames(settings.wowPath, addonSourceDir());
       const wowRunning = await wow.isWowRunning();
-      return { ok: true, version, fresh, wowRunning, state: contextState() };
+      return { ok: true, version, games, fresh, wowRunning, state: contextState() };
     } catch (err) {
       return { ok: false, error: err.message, state: contextState() };
     }
@@ -1296,7 +1303,8 @@ function registerIpc() {
     return contextState();
   });
   ipcMain.handle('wow:running', () => wow.isWowRunning());
-  ipcMain.handle('addons:check', () => wow.recommendedAddons(settings.wowPath));
+  // Los addons recomendados de la versión del juego del personaje que se ve (los de Forever no son los de Retail).
+  ipcMain.handle('addons:check', () => wow.recommendedAddons(contextWatcher?.gameOf()?.dir || settings.wowPath));
   ipcMain.handle('openmap:info', () => openMap.info());
 
   const imageResult = async (fn) => {

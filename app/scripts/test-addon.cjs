@@ -1121,6 +1121,38 @@ try {
   assert.equal(runLua(L, 'return reloaded', 'reloaded'), true);
   runLua(L, 'FireEvent("PLAYER_LOGOUT")', 'logout');
 
+  // ---- Retail: las funciones de objetos solo en C_Item y las reputaciones en C_Reputation ----
+  {
+    const R = lauxlib.luaL_newstate();
+    lualib.luaL_openlibs(R);
+    runLua(R, MOCK_API, 'mock-retail');
+    runLua(R, String.raw`
+      C_Item = C_Item or {}
+      C_Item.GetItemInfoInstant, GetItemInfoInstant = GetItemInfoInstant, nil
+      C_Item.GetItemInfo, GetItemInfo = GetItemInfo, nil
+      local numFactions, factionInfo = GetNumFactions, GetFactionInfo
+      GetNumFactions, GetFactionInfo = nil, nil
+      C_Reputation = {
+        GetNumFactions = numFactions,
+        GetFactionDataByIndex = function(i)
+          local name, _, reaction, low, high, value, _, _, isHeader, _, hasRep = factionInfo(i)
+          return { name = name, reaction = reaction, currentReactionThreshold = low, nextReactionThreshold = high,
+            currentStanding = value, isHeader = isHeader, isHeaderWithRep = hasRep }
+        end,
+      }
+    `, 'retail-api');
+    runLua(R, SERIALIZER, 'serializer-retail');
+    runLua(R, fs.readFileSync(path.join(ADDON_DIR, 'ArkyAI.lua'), 'utf8'), 'ArkyAI.lua (retail)');
+    runLua(R, 'FireEvent("PLAYER_LOGIN"); RunTimers()', 'login-retail');
+    const r = parseSavedVariables(runLua(R, 'return SerializeSavedVariables()', 'serialize-retail')).ArkyDB.chars['Arky-Shadowheart'];
+    assert.equal(r.errors, undefined, 'ninguna sección falla');
+    assert.deepEqual(r.reputations, [{ name: 'Orgrimmar', standing: 'Amistoso', value: 1500, max: 6000 }]);
+    const water = r.bags.items.find((it) => it.name === 'Agua refrescante');
+    assert.equal(water.type, 'Consumible', 'el tipo sale de C_Item.GetItemInfoInstant');
+    const hood = r.equipment.find((e) => e.item === 'Capucha de tela');
+    assert.deepEqual([hood.equipLoc, hood.ilvl, hood.reqLevel], ['INVTYPE_HEAD', 18, 13], 'nivel de objeto con C_Item.GetItemInfo');
+  }
+
   // ---- WoW escribe el archivo ----
   const svText = runLua(L, 'return SerializeSavedVariables()', 'serialize');
   assert.match(svText, /\["chars"\] = \{/);
@@ -1306,6 +1338,7 @@ try {
 
   assert.deepEqual(wow.addonStatus(fakeWow, ADDON_DIR), {
     wowFound: true, installedVersion: '', bundledVersion: '1.0.9',
+    games: [{ name: '', version: '', interfaceOk: true }],
   });
   const installed = wow.installAddon(fakeWow, ADDON_DIR);
   assert.deepEqual(installed, { version: '1.0.9' });
@@ -1315,6 +1348,7 @@ try {
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'Bindings.xml')));
   assert.deepEqual(wow.addonStatus(fakeWow, ADDON_DIR), {
     wowFound: true, installedVersion: '1.0.9', bundledVersion: '1.0.9',
+    games: [{ name: '', version: '1.0.9', interfaceOk: true }],
   });
   assert.throws(() => wow.installAddon(path.join(fakeWow, 'no-existe'), ADDON_DIR), /No encuentro la carpeta/);
 
@@ -1336,6 +1370,147 @@ try {
   assert.equal(wow.installAddon(bare, ADDON_DIR).version, '1.0.9');
   assert.ok(fs.existsSync(path.join(bare, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc')));
   fs.rmSync(wowRoot, { recursive: true, force: true });
+
+  // ---- Varias versiones del juego: WoW Forever y Retail en la misma carpeta «World of Warcraft» ----
+  const bothRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'arky-wowboth-'));
+  const BUILD_HEAD = 'Branch!STRING:0|Active!DEC:1|Build Key!HEX:16|Version!STRING:0|Product!STRING:0';
+  const buildInfo = (retail) => `${BUILD_HEAD}\nus|1|aaa|1.60.1.71139|wowf\nus|1|bbb|${retail}|wow\n`;
+  fs.writeFileSync(path.join(bothRoot, '.build.info'), buildInfo('12.0.5.66102'));
+  const gameDir = (name, flavor) => {
+    const dir = path.join(bothRoot, name);
+    fs.mkdirSync(path.join(dir, 'Interface', 'AddOns'), { recursive: true });
+    fs.writeFileSync(path.join(dir, '.flavor.info'), `Product Flavor!STRING:0\n${flavor}\n`);
+    return dir;
+  };
+  // Solo Retail: elegir la raíz entra en _retail_.
+  const retail = gameDir('_retail_', 'wow');
+  assert.equal(wow.normalizeWowPath(bothRoot), retail, 'sin Forever, la raíz entra en la que haya');
+  const foreverDir = gameDir('_forever_', 'wowf');
+  fs.mkdirSync(path.join(bothRoot, '_classic_')); // carpeta vacía (lo que deja Battle.net al desinstalar): no cuenta
+  assert.equal(wow.normalizeWowPath(bothRoot), foreverDir, 'con las dos, Forever primero');
+  assert.deepEqual(wow.gameDirs(foreverDir), [foreverDir, retail]);
+  assert.deepEqual(wow.gameDirs(retail), [retail, foreverDir], 'la elegida va primero');
+  assert.deepEqual(wow.gameDirs(fakeWow), [fakeWow], 'una carpeta suelta: solo ella');
+  assert.deepEqual([wow.gameName(foreverDir), wow.gameName(retail), wow.gameName(fakeWow)], ['WoW Forever', 'Retail', '']);
+  // El número de cada versión del juego para el .toc: 1.60.1 → 16001 y 12.0.5 → 120005.
+  assert.equal(wow.gameInterface(foreverDir), 16001);
+  assert.equal(wow.gameInterface(retail), 120005);
+  assert.equal(wow.gameInterface(fakeWow), 0, 'sin .build.info no se sabe');
+  assert.equal(wow.tocForGame('## Interface: 16001\r\n## Title: Arky\r\n', 120005), '## Interface: 16001, 120005\r\n## Title: Arky\r\n');
+  assert.equal(wow.tocForGame('## Interface: 16001, 120005\n', 120005), '## Interface: 16001, 120005\n', 'si ya está, igual');
+  assert.equal(wow.tocForGame('## Title: Arky\n', 16001), '## Interface: 16001\n## Title: Arky\n');
+  assert.equal(wow.tocForGame('## Interface: 16001\n', 0), '## Interface: 16001\n', 'sin número, igual');
+
+  // Nunca instalado: al arrancar la app no se instala solo.
+  assert.deepEqual(wow.syncAddon(foreverDir, ADDON_DIR), []);
+  assert.equal(fs.existsSync(path.join(retail, 'Interface', 'AddOns', 'ArkyAI')), false);
+  // «Instalar addon» lo pone en las dos, cada una con su número en el .toc.
+  const both = wow.installAddonInGames(foreverDir, ADDON_DIR);
+  assert.deepEqual(both, { version: '1.0.9', games: ['WoW Forever', 'Retail'] });
+  const tocOf = (dir) => fs.readFileSync(path.join(dir, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc'), 'utf8');
+  assert.match(tocOf(foreverDir), /^## Interface: 16001$/m);
+  assert.match(tocOf(retail), /^## Interface: 16001, 120005$/m);
+  assert.ok(fs.existsSync(path.join(retail, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.lua')));
+  assert.deepEqual(wow.addonStatus(foreverDir, ADDON_DIR).games, [
+    { name: 'WoW Forever', version: '1.0.9', interfaceOk: true },
+    { name: 'Retail', version: '1.0.9', interfaceOk: true },
+  ]);
+  assert.deepEqual(wow.syncAddon(foreverDir, ADDON_DIR), [], 'al día: no se toca nada');
+  // Retail se actualiza a un parche nuevo: el .toc se queda atrás y se le añade el número nuevo.
+  fs.writeFileSync(path.join(bothRoot, '.build.info'), buildInfo('12.0.7.67000'));
+  assert.deepEqual(wow.addonStatus(foreverDir, ADDON_DIR).games.map((g) => g.interfaceOk), [true, false]);
+  assert.deepEqual(wow.syncAddon(foreverDir, ADDON_DIR), [retail]);
+  assert.match(tocOf(retail), /^## Interface: 16001, 120005, 120007$/m);
+  // Si en Retail falta (la instaló después), se pone también ahí; en la que tiene uno más nuevo no se toca.
+  fs.rmSync(path.join(retail, 'Interface', 'AddOns', 'ArkyAI'), { recursive: true, force: true });
+  assert.equal(wow.addonStatus(foreverDir, ADDON_DIR).installedVersion, '1.0.9', 'la que está sigue contando');
+  assert.deepEqual(wow.addonStatus(foreverDir, ADDON_DIR).games[1], { name: 'Retail', version: '', interfaceOk: true });
+  const foreverToc = path.join(foreverDir, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc');
+  fs.writeFileSync(foreverToc, tocOf(foreverDir).replace('1.0.9', '9.9.9'));
+  assert.deepEqual(wow.syncAddon(foreverDir, ADDON_DIR), [retail]);
+  assert.ok(tocOf(retail).includes('## Version: 1.0.9'));
+  assert.ok(tocOf(foreverDir).includes('## Version: 9.9.9'), 'uno más nuevo no se pisa');
+  assert.equal(wow.addonStatus(foreverDir, ADDON_DIR).installedVersion, '1.0.9', 'la más vieja de las dos');
+
+  // Los datos: los de la última versión del juego en la que jugaste.
+  const svIn = (dir) => {
+    const d = path.join(dir, 'WTF', 'Account', '1#1', 'SavedVariables');
+    fs.mkdirSync(d, { recursive: true });
+    return path.join(d, 'ArkyAI.lua');
+  };
+  const t0 = Math.floor(Date.now() / 1000);
+  fs.writeFileSync(svIn(foreverDir), svText, 'utf8');
+  fs.writeFileSync(svIn(retail), svText, 'utf8');
+  fs.utimesSync(svIn(foreverDir), t0 - 60, t0 - 60);
+  fs.utimesSync(svIn(retail), t0, t0);
+  assert.deepEqual(wow.savedVariablesInGames(foreverDir).map((f) => f.file), [svIn(retail), svIn(foreverDir)]);
+  const bothUpdates = [];
+  const bothWatcher = wow.createContextWatcher({ getWowPath: () => foreverDir, onChange: (s) => bothUpdates.push(s), intervalMs: 1e9 });
+  bothWatcher.start();
+  try {
+    // Se ve el último con el que se jugó: el de Retail. Su clave lleva la carpeta delante (el mismo nombre en
+    // Forever es otro personaje, con sus chats).
+    const R_KEY = '_retail_:Arky-Shadowheart';
+    let s = bothUpdates.at(-1);
+    assert.deepEqual([s.file, s.game, s.charKey, s.latest], [svIn(retail), 'Retail', R_KEY, true]);
+    // La lista junta los de las dos, Forever primero; «Último» solo en el de Retail.
+    assert.ok(s.characters.length >= 2);
+    assert.equal(s.characters[0].game, 'WoW Forever');
+    assert.ok(s.characters.filter((c) => c.game === 'WoW Forever').every((c) => !c.key.includes(':')), 'las claves de Forever no cambian');
+    assert.ok(s.characters.filter((c) => c.game === 'Retail').every((c) => c.key.startsWith('_retail_:')));
+    assert.deepEqual(s.characters.filter((c) => c.last).map((c) => c.key), [R_KEY]);
+    assert.match(bothWatcher.contextFor('hola'), /Estos datos son de su partida en Retail\./);
+    assert.deepEqual(bothWatcher.gameOf(), { name: 'Retail', dir: retail });
+    assert.equal(bothWatcher.gameOf('Arky-Shadowheart').name, 'WoW Forever');
+    assert.equal(bothWatcher.nameOf(R_KEY), bothWatcher.nameOf('Arky-Shadowheart'));
+    // Elegir el de Forever: sus datos, y la IA sabe que con el que juega ahora es otro, en Retail.
+    bothWatcher.select('Arky-Shadowheart');
+    s = bothUpdates.at(-1);
+    assert.deepEqual([s.file, s.game, s.charKey, s.latest], [svIn(foreverDir), 'WoW Forever', 'Arky-Shadowheart', false]);
+    const awayText = bothWatcher.contextFor('hola');
+    assert.match(awayText, /el último con el que jugó es [^)]*, en Retail\)/);
+    assert.match(awayText, /Estos datos son de su partida en WoW Forever\./);
+    // El chat de un personaje usa sus datos aunque se vea otro.
+    assert.match(bothWatcher.contextFor('hola', R_KEY), /partida en Retail\./);
+    assert.doesNotMatch(bothWatcher.contextFor('hola', R_KEY), /no es con el que está jugando/);
+    // Sigue jugando en Retail con el mismo: se queda el elegido. Vuelve a Forever: la app le sigue.
+    fs.utimesSync(svIn(retail), t0 + 5, t0 + 5);
+    bothWatcher.refresh();
+    assert.equal(bothUpdates.at(-1).charKey, 'Arky-Shadowheart');
+    fs.utimesSync(svIn(foreverDir), t0 + 10, t0 + 10);
+    bothWatcher.refresh();
+    s = bothUpdates.at(-1);
+    assert.deepEqual([s.game, s.charKey, s.latest], ['WoW Forever', 'Arky-Shadowheart', true]);
+    // Elige el de Retail y entra en Retail con él: lo sigue (ya no está «elegido», es el último).
+    bothWatcher.select(R_KEY);
+    assert.equal(bothUpdates.at(-1).latest, false);
+    fs.utimesSync(svIn(retail), t0 + 15, t0 + 15);
+    bothWatcher.refresh();
+    assert.deepEqual([bothUpdates.at(-1).charKey, bothUpdates.at(-1).latest], [R_KEY, true]);
+    // Los chats de antes de que fueran por personaje (cuando solo había Forever) van a los de Forever.
+    const owners = bothWatcher.assignChats([{ id: 'viejo', at: Date.now() }]);
+    assert.ok(Object.values(owners).every((k) => !k.startsWith('_retail_:')));
+  } finally {
+    bothWatcher.stop();
+  }
+  // Addons recomendados: en Retail, sin los que son solo de Forever (Questie, OpenMap, Shortest Path Forever).
+  assert.deepEqual(wow.recommendedAddons(retail).map((a) => a.id), ['auctionator', 'waypoints', 'spy']);
+  assert.deepEqual(wow.recommendedAddons(retail)[1].options.map((o) => o.title), ['TomTom']);
+  assert.deepEqual(wow.recommendedAddons(foreverDir).map((a) => a.id), ['questie', 'auctionator', 'waypoints', 'openmap', 'spy']);
+  assert.deepEqual([wow.isForeverDir(foreverDir), wow.isForeverDir(retail), wow.isForeverDir(fakeWow)], [true, false, true]);
+  // La versión del juego para la IA sale del personaje; sin TomTom en Retail se sugiere TomTom, no Shortest Path Forever.
+  const prompt = require('../electron/prompt.cjs');
+  assert.deepEqual(['WoW Forever', 'Retail', 'Classic Era', 'Otra'].map(prompt.gameVersionFor), ['WoW Forever', 'Retail (Midnight)', 'Classic Era / Anniversary', '']);
+  const retailPrompt = prompt.buildSystemPrompt({ gameVersion: 'Retail (Midnight)' }, 'datos', '', { waypointAddons: [], forever: false });
+  assert.match(retailPrompt, /Versión del juego: Retail \(Midnight\)\./);
+  assert.match(retailPrompt, /sugiriendo instalar TomTom/);
+  assert.doesNotMatch(retailPrompt, /Shortest Path Forever/);
+  assert.match(prompt.buildSystemPrompt({}, 'datos', '', { waypointAddons: [] }), /Shortest Path Forever/);
+  // Sin el addon en Retail, sus datos ya no cuentan.
+  fs.utimesSync(svIn(retail), t0 + 20, t0 + 20);
+  fs.rmSync(path.join(retail, 'Interface', 'AddOns', 'ArkyAI'), { recursive: true, force: true });
+  assert.deepEqual(wow.savedVariablesInGames(foreverDir).map((f) => f.file), [svIn(foreverDir)]);
+  fs.rmSync(bothRoot, { recursive: true, force: true });
 
   // ---- Versiones (para actualizar el addon solo cuando la app trae uno más nuevo) ----
   assert.ok(wow.compareVersions('0.2.1', '0.2.0') > 0);

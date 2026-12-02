@@ -687,6 +687,20 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onClos
                     )}
                   </div>
                 </div>
+                {/* Si hay varias versiones del juego instaladas (WoW Forever y Retail), cómo está en cada una. */}
+                {addon?.games && addon.games.length > 1 && addon.installedVersion ? (
+                  <p className="hint">
+                    {t('settings.addonGames', {
+                      list: addon.games
+                        .map((g) =>
+                          g.version
+                            ? t('settings.addonGameVersion', { game: g.name, version: g.version })
+                            : t('settings.addonGameMissing', { game: g.name }),
+                        )
+                        .join(', '),
+                    })}
+                  </p>
+                ) : null}
                 {game?.error ? <p className="hint warn-text">{game.error}</p> : null}
                 {game?.available && game.collapsedHeaders && game.collapsedHeaders.length ? (
                   <p className="hint warn-text">{t('settings.collapsed', { list: game.collapsedHeaders.join(', ') })}</p>
@@ -704,7 +718,7 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onClos
                       value={wowPath}
                       onChange={(e) => setWowPath(e.target.value)}
                       spellCheck={false}
-                      placeholder="C:\Program Files (x86)\World of Warcraft\_forever_"
+                      placeholder="C:\Program Files (x86)\World of Warcraft"
                     />
                     <button type="button" className="btn-secondary btn-small" onClick={pickFolder}>
                       {t('settings.pickFolder')}
@@ -721,6 +735,10 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onClos
                     ))}
                   </select>
                 </label>
+                {/* Con datos del addon, la IA usa la versión del juego del personaje (main.cjs): esta queda para cuando no los hay. */}
+                {useGameContext && game?.available && game.game ? (
+                  <p className="hint">{t('settings.gameVersionFromChar', { game: game.game })}</p>
+                ) : null}
               </section>
 
               <section>

@@ -491,6 +491,7 @@ export default function GamePanel({
         noAddon={noAddon}
         faction={character?.faction}
         name={character?.name}
+        otherGame={game?.game && game.game !== 'WoW Forever' ? game.game : ''}
       />
     );
   } else if (shown && shown !== 'professions' && !details) {

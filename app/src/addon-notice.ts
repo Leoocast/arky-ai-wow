@@ -13,7 +13,15 @@ export function addonInstallNotice(t: T, res: AddonInstallResult): { kind: 'ok' 
       ? t('settings.addonInstalledRestart', { version })
       : t('settings.addonInstalledNext', { version })
     : t('settings.addonInstalled', { version });
-  return { kind: res.fresh && res.wowRunning ? 'warn' : 'ok', text };
+  // Con varias versiones del juego (WoW Forever y Retail), en cuáles quedó.
+  const games = res.games && res.games.length > 1 ? ` ${t('settings.addonInstalledIn', { list: listText(t, res.games) })}` : '';
+  return { kind: res.fresh && res.wowRunning ? 'warn' : 'ok', text: text + games };
+}
+
+/** «WoW Forever y Retail», «A, B y C». */
+export function listText(t: T, items: string[]): string {
+  if (items.length < 2) return items.join('');
+  return t('settings.listLast', { list: items.slice(0, -1).join(', '), last: items[items.length - 1] });
 }
 
 /** ¿Es la versión a más nueva que la b? («1.0.5» > «1.0.4»; por números, no por texto). */
