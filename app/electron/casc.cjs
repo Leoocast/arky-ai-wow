@@ -162,7 +162,11 @@ function openCasc(wowRoot, product = 'wowf') {
     if (!where) return null;
     const buf = Buffer.alloc(where.size);
     const got = fs.readSync(handle(where.archive), buf, 0, where.size, where.offset);
-    if (got < where.size || where.size <= 30) return null;
+    if (got < where.size) return null;
+    // Lo normal: 30 bytes de cabecera y el BLTE. En Retail, algunas claves tienen además otra entrada en el índice que
+    // apunta al BLTE directamente (30 bytes más adelante y 30 más corta), y la búsqueda puede dar con cualquiera.
+    if (buf.length >= 8 && buf.readUInt32BE(0) === 0x424c5445) return blte(buf);
+    if (where.size <= 30) return null;
     return blte(buf.subarray(30));
   }
 

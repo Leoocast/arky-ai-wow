@@ -432,8 +432,8 @@ interface PanelProps {
   /** Nombre del personaje: «Día 2 con Grimbol» (los días del Diario son de cada personaje). */
   name?: string;
   /**
-   * Su versión del juego si no es WoW Forever («Retail»…; '' en Forever). El mapa del mundo del Diario es el de
-   * Forever: para los de otra versión, sus sitios van en la lista.
+   * Su versión del juego si no tiene mapa en el Diario («Classic Era»…; '' en WoW Forever y Retail, los de OpenMap):
+   * sus sitios van en la lista.
    */
   otherGame?: string;
 }

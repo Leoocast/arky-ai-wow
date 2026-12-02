@@ -78,11 +78,13 @@ const gameTextures = createGameTextures({
   getWowPath: () => settings.wowPath,
 });
 
-// El mapa de OpenMap: se lee de su carpeta en AddOns (no va en el instalador).
+// El mapa de OpenMap: se lee de su carpeta en AddOns (no va en el instalador), en la versión del juego del personaje
+// que se ve (el de WoW Forever o el de Retail).
 const openMap = createOpenMap({
-  getWowPath: () => settings.wowPath,
-  // Dónde caen continentes y capitales (addon 1.0.4), para el minimapa del juego y los mapas de las capitales.
-  getMapFrame: () => (contextWatcher ? contextWatcher.summary().mapFrame || null : null),
+  getWowPath: () => contextWatcher?.gameOf()?.dir || settings.wowPath,
+  // Dónde caen continentes y capitales (addon 1.0.4), para el minimapa del juego y los mapas de las capitales, y en
+  // Retail el arte de cada mapa (addon 1.0.10).
+  getMapFrame: () => (contextWatcher ? contextWatcher.mapFrame() : null),
   cacheDir: path.join(app.getPath('userData'), 'game-files'),
 });
 

@@ -919,6 +919,73 @@ ChatFrame1:RegisterEvent("TIME_PLAYED_MSG")`,
   assert.match(wow.buildContextText(snap, ''), /Tiempo jugado en total: 27 h 47 min\./);
 }
 
+// Retail (addon 1.0.10): sus continentes son otros (12 Kalimdor, 13 los Reinos del Este...) y el addon guarda el arte
+// de cada mapa para que la app arme su mapa (electron/openmap-retail.cjs).
+function testRetailMap() {
+  const R = lauxlib.luaL_newstate();
+  lualib.luaL_openlibs(R);
+  runLua(R, MOCK_API, 'mock');
+  runLua(R, SERIALIZER, 'serializer');
+  runLua(R, HUELLAS_MOCK, 'huellas-mock');
+  runLua(R, String.raw`
+    function GetBuildInfo() return "12.1.7", "71238", "Nov 2026", 120107 end
+    Enum = { UIMapType = { Continent = 2, Zone = 3, Dungeon = 4 } }
+    local rects = { [12] = { 0.1, 0.3, 0.3, 0.7 }, [13] = { 0.6, 0.8, 0.2, 0.7 }, [1] = { 0.2, 0.22, 0.5, 0.53 }, [213] = { 0.21, 0.211, 0.51, 0.512 } }
+    C_Map.GetMapRectOnMap = function(id, top) local r = top == 947 and rects[id]; if r then return r[1], r[2], r[3], r[4] end end
+    C_Map.GetWorldPosFromMapPos = function(id, v)
+      if id == 12 then return 1, { GetXY = function() return 12000 - v.y * 20000, 15000 - v.x * 30000 end } end
+      if id == 13 then return 0, { GetXY = function() return 9000 - v.y * 18000, 7000 - v.x * 20000 end } end
+    end
+    -- (bajo Kalimdor: Durotar, una zona, y una cueva suya, que no lleva arte)
+    C_Map.GetMapChildrenInfo = function(cont)
+      if cont == 12 then return { { mapID = 1, name = "Durotar", mapType = 3 }, { mapID = 213, name = "Fuego Infernal", mapType = 4 } } end
+      return {}
+    end
+    C_Map.GetMapArtLayers = function(id)
+      if id == 947 then return { { layerWidth = 3840, layerHeight = 2560, tileWidth = 256, tileHeight = 256 } } end
+      if id == 12 or id == 13 or id == 1 or id == 213 then return { { layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256 } } end
+    end
+    C_Map.GetMapArtLayerTextures = function(id)
+      if id == 947 then local t = {}; for i = 1, 150 do t[i] = 9000 + i end; return t end
+      if id == 12 then return { 1201, 1202 } end
+      if id == 1 then return { 101, 102, 103 } end
+      if id == 213 then return { 2131 } end
+    end
+    C_Map.GetMapArtID = function(id) return ({ [947] = 1, [12] = 3, [13] = 4, [1] = 7 })[id] end
+  `, 'retail-map');
+  runLua(R, fs.readFileSync(path.join(ADDON_DIR, 'ArkyAI.lua'), 'utf8'), 'ArkyAI.lua (retail)');
+  runLua(R, 'FireEvent("PLAYER_LOGIN"); RunAllTimers()', 'r-login');
+  const db = parseSavedVariables(runLua(R, 'return SerializeSavedVariables()', 'r-serialize')).ArkyDB;
+  const mapa = db.mapa;
+  assert.deepEqual(mapa.mundo, [3840, 2560]);
+  assert.deepEqual(
+    asList(mapa.continentes).map((c) => [c[0], c[1]]).sort((a, b) => a[1] - b[1]),
+    [[1, 12], [0, 13]],
+    'los continentes de Retail, con su número del juego',
+  );
+  assert.deepEqual(asList(mapa.ciudades), [], 'las capitales de Forever no se buscan en Retail');
+  // El arte: Azeroth, los continentes que lo tienen y las zonas (no la cueva).
+  const arts = asList(mapa.arte);
+  assert.deepEqual(arts.map((a) => a[0]), [947, 12, 1]);
+  assert.deepEqual(arts[2], [1, 7, 1002, 668, 256, 256, '101,102,103']);
+  assert.equal(arts[0][6].split(',').length, 150);
+  // La app lo lee entero para armar el mapa, y a la interfaz le llega sin él.
+  const frame = wow.parseMapFrame(mapa);
+  assert.deepEqual(frame.arts[2], { mapID: 1, artID: 7, art: [1002, 668], tile: [256, 256], files: [101, 102, 103] });
+  assert.deepEqual(frame.continents.map((c) => c.mapID).sort((a, b) => a - b), [12, 13]);
+  assert.deepEqual(frame.zones[1], [0.2, 0.22, 0.5, 0.53]);
+  // En WoW Forever no se guarda el arte (su mapa es el de OpenMap, ya pintado).
+  const F = lauxlib.luaL_newstate();
+  lualib.luaL_openlibs(F);
+  runLua(F, MOCK_API, 'mock');
+  runLua(F, SERIALIZER, 'serializer');
+  runLua(F, HUELLAS_MOCK, 'huellas-mock');
+  runLua(F, fs.readFileSync(path.join(ADDON_DIR, 'ArkyAI.lua'), 'utf8'), 'ArkyAI.lua (forever)');
+  runLua(F, 'FireEvent("PLAYER_LOGIN"); RunAllTimers()', 'f-login');
+  assert.equal(runLua(F, 'return tostring(ArkyDB.mapa.arte)', 'f-arte'), 'nil');
+}
+const asList = (v) => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v) : []);
+
 async function testAuction() {
   const A = lauxlib.luaL_newstate();
   lualib.luaL_openlibs(A);
@@ -1102,7 +1169,7 @@ try {
   runLua(L, 'SlashCmdList.ARKY("")', 'help');
   const help = runLua(L, 'return table.concat(chat, "\\n")', 'chat2');
   assert.match(help, /^\|cff7ea6ffArky\|r: /m, 'los mensajes llevan el nombre nuevo');
-  assert.match(help, /v1.0.9 — comandos:/);
+  assert.match(help, /v1.0.10 — comandos:/);
   assert.match(help, /\/arky sync/);
   assert.match(help, /\/arky estado/);
   assert.match(help, /Alt-Mayús-Q — lo mismo que \/arky sync/, 'la ayuda dice qué tecla tiene asignada');
@@ -1337,18 +1404,18 @@ try {
   fs.mkdirSync(svDir, { recursive: true });
 
   assert.deepEqual(wow.addonStatus(fakeWow, ADDON_DIR), {
-    wowFound: true, installedVersion: '', bundledVersion: '1.0.9',
+    wowFound: true, installedVersion: '', bundledVersion: '1.0.10',
     games: [{ name: '', version: '', interfaceOk: true }],
   });
   const installed = wow.installAddon(fakeWow, ADDON_DIR);
-  assert.deepEqual(installed, { version: '1.0.9' });
+  assert.deepEqual(installed, { version: '1.0.10' });
   assert.equal(installed.version, wow.addonStatus(fakeWow, ADDON_DIR).bundledVersion);
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.lua')));
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc')));
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'Bindings.xml')));
   assert.deepEqual(wow.addonStatus(fakeWow, ADDON_DIR), {
-    wowFound: true, installedVersion: '1.0.9', bundledVersion: '1.0.9',
-    games: [{ name: '', version: '1.0.9', interfaceOk: true }],
+    wowFound: true, installedVersion: '1.0.10', bundledVersion: '1.0.10',
+    games: [{ name: '', version: '1.0.10', interfaceOk: true }],
   });
   assert.throws(() => wow.installAddon(path.join(fakeWow, 'no-existe'), ADDON_DIR), /No encuentro la carpeta/);
 
@@ -1367,7 +1434,7 @@ try {
   fs.mkdirSync(bare);
   fs.writeFileSync(path.join(bare, 'Wow.exe'), '');
   assert.equal(wow.isWowFolder(bare), true);
-  assert.equal(wow.installAddon(bare, ADDON_DIR).version, '1.0.9');
+  assert.equal(wow.installAddon(bare, ADDON_DIR).version, '1.0.10');
   assert.ok(fs.existsSync(path.join(bare, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc')));
   fs.rmSync(wowRoot, { recursive: true, force: true });
 
@@ -1406,14 +1473,14 @@ try {
   assert.equal(fs.existsSync(path.join(retail, 'Interface', 'AddOns', 'ArkyAI')), false);
   // «Instalar addon» lo pone en las dos, cada una con su número en el .toc.
   const both = wow.installAddonInGames(foreverDir, ADDON_DIR);
-  assert.deepEqual(both, { version: '1.0.9', games: ['WoW Forever', 'Retail'] });
+  assert.deepEqual(both, { version: '1.0.10', games: ['WoW Forever', 'Retail'] });
   const tocOf = (dir) => fs.readFileSync(path.join(dir, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc'), 'utf8');
   assert.match(tocOf(foreverDir), /^## Interface: 16001$/m);
   assert.match(tocOf(retail), /^## Interface: 16001, 120005$/m);
   assert.ok(fs.existsSync(path.join(retail, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.lua')));
   assert.deepEqual(wow.addonStatus(foreverDir, ADDON_DIR).games, [
-    { name: 'WoW Forever', version: '1.0.9', interfaceOk: true },
-    { name: 'Retail', version: '1.0.9', interfaceOk: true },
+    { name: 'WoW Forever', version: '1.0.10', interfaceOk: true },
+    { name: 'Retail', version: '1.0.10', interfaceOk: true },
   ]);
   assert.deepEqual(wow.syncAddon(foreverDir, ADDON_DIR), [], 'al día: no se toca nada');
   // Retail se actualiza a un parche nuevo: el .toc se queda atrás y se le añade el número nuevo.
@@ -1423,14 +1490,14 @@ try {
   assert.match(tocOf(retail), /^## Interface: 16001, 120005, 120007$/m);
   // Si en Retail falta (la instaló después), se pone también ahí; en la que tiene uno más nuevo no se toca.
   fs.rmSync(path.join(retail, 'Interface', 'AddOns', 'ArkyAI'), { recursive: true, force: true });
-  assert.equal(wow.addonStatus(foreverDir, ADDON_DIR).installedVersion, '1.0.9', 'la que está sigue contando');
+  assert.equal(wow.addonStatus(foreverDir, ADDON_DIR).installedVersion, '1.0.10', 'la que está sigue contando');
   assert.deepEqual(wow.addonStatus(foreverDir, ADDON_DIR).games[1], { name: 'Retail', version: '', interfaceOk: true });
   const foreverToc = path.join(foreverDir, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc');
-  fs.writeFileSync(foreverToc, tocOf(foreverDir).replace('1.0.9', '9.9.9'));
+  fs.writeFileSync(foreverToc, tocOf(foreverDir).replace('1.0.10', '9.9.9'));
   assert.deepEqual(wow.syncAddon(foreverDir, ADDON_DIR), [retail]);
-  assert.ok(tocOf(retail).includes('## Version: 1.0.9'));
+  assert.ok(tocOf(retail).includes('## Version: 1.0.10'));
   assert.ok(tocOf(foreverDir).includes('## Version: 9.9.9'), 'uno más nuevo no se pisa');
-  assert.equal(wow.addonStatus(foreverDir, ADDON_DIR).installedVersion, '1.0.9', 'la más vieja de las dos');
+  assert.equal(wow.addonStatus(foreverDir, ADDON_DIR).installedVersion, '1.0.10', 'la más vieja de las dos');
 
   // Los datos: los de la última versión del juego en la que jugaste.
   const svIn = (dir) => {
@@ -1753,6 +1820,9 @@ try {
 
   // ---- Tiempo jugado (/played) ----
   testPlayed();
+
+  // ---- Retail: el mapa del Diario con los archivos del juego ----
+  testRetailMap();
 
   console.log('OK: todas las pruebas del addon pasaron');
 } catch (err) {

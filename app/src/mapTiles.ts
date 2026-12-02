@@ -44,6 +44,8 @@ const v = (map: OpenMapInfo) => `?v=${encodeURIComponent(map.version)}`;
 export const zoneUrl = (map: OpenMapInfo, level: number, i: number, j: number) => `arkymap://t/z${level}/${i}_${j}.png${v(map)}`;
 export const worldUrl = (map: OpenMapInfo, n: number) => `arkymap://t/world/${n}.png${v(map)}`;
 export const miniUrl = (map: OpenMapInfo, level: number, cont: number, key: number) => `arkymap://t/mm${level}/${cont}_${key}.png${v(map)}`;
+/** Retail: un continente, una zona o una ciudad armado con los archivos del juego (electron/openmap-retail.cjs). */
+export const mapUrl = (map: OpenMapInfo, level: number, id: number) => `arkymap://t/map${level}/${id}.png${v(map)}`;
 export const cityUrl = (map: OpenMapInfo, level: number, mapID: number, n: number) => `arkymap://t/city${level}/${mapID}_${n}.png${v(map)}`;
 export const landUrl = (map: OpenMapInfo, mapID: number) => `arkymap://t/miniland/${mapID}.png${v(map)}`;
 export const cityMaskUrl = (map: OpenMapInfo, mapID: number) =>

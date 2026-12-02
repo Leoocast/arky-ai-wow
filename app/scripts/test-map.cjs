@@ -154,4 +154,81 @@ const { decodeBlp, readMinimap, encodePng } = require('../electron/openmap.cjs')
   for (const n of used) assert.ok(names.has(n), `la interfaz usa ${n} y no se saca del juego (game-textures.cjs)`);
 }
 
+// ---- Retail: cada mapa armado con los archivos del juego, como OpenMap para Retail (openmap-retail.cjs) ----
+{
+  const { readRetailData, retailMaps, composeMap } = require('../electron/openmap-retail.cjs');
+  const { decodeTga } = require('../electron/openmap.cjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'arky-openmap-retail-'));
+  const put = (rel, data) => {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.writeFileSync(path.join(dir, rel), data);
+  };
+  put(
+    'Data/Retail/World.lua',
+    '-- yards: [mapa] = { { x0, x1 } } (llaves en un comentario)\nlocal _, ns = ...\nns.MapWorld = {\n\tcontinents = { 12, 13 },\n\tzones = {\n\t\t[1] = 1,   -- Durotar\n\t\t[85] = 2,   -- Orgrimmar\n\t},\n\tyards = {},\n}\n',
+  );
+  put(
+    'Data/Retail/Territories.lua',
+    'local _, ns = ...\nns.MapTerritories = {\n\t[1] = true,   -- Durotar\n}\nns.MapBackLands = {\n\t[12] = true,   -- Kalimdor\n}\nns.MapBlank = {[504] = true}\nns.MapOff = {\n\t[1] = { [2] = true },   -- Durotar\n}\n',
+  );
+  put('Data/Retail/Reveal.lua', 'local _, ns = ...\nns.MapReveal = {\n\t[7] = {["60:50:20:10"] = "501", ["8:8:0:0"] = "504"},\n}\n');
+  // El territorio de Durotar: la mitad izquierda sí (alfa 255), la derecha no. TGA de 32 bits, de arriba abajo.
+  const tga = Buffer.alloc(18 + 4 * 4 * 4);
+  tga[2] = 2;
+  tga.writeUInt16LE(4, 12);
+  tga.writeUInt16LE(4, 14);
+  tga[16] = 32;
+  tga[17] = 8 | 0x20;
+  for (let i = 0; i < 16; i++) tga.set([255, 255, 255, i % 4 < 2 ? 255 : 0], 18 + i * 4);
+  put('Media/Textures/Retail/MapTerritory/1.tga', tga);
+
+  const data = readRetailData(dir);
+  assert.deepEqual(data.continents, [12, 13]);
+  assert.deepEqual([...data.zones], [[1, 1], [85, 2]]);
+  assert.ok(data.territories.has(1) && data.backLands.has(12) && data.blank.has(504) && data.off.get(1).has(2));
+  assert.deepEqual(data.reveal.get(7).map((p) => [p.key, p.files]), [['60:50:20:10', [501]], ['8:8:0:0', [504]]]);
+  assert.equal(readRetailData(path.join(dir, 'no-hay')), null, 'sin OpenMap para Retail, nada');
+
+  // Dónde va cada uno: los que tienen arte y sitio (Orgrimmar no), en unidades del mundo (el 947 de Retail).
+  const frame = {
+    world: [3840, 2560],
+    continents: [{ cont: 1, mapID: 12, rect: [0.1, 0.3, 0.3, 0.7] }],
+    zones: { 1: [0.2, 0.22, 0.5, 0.53] },
+    arts: [
+      { mapID: 12, artID: 3, art: [1002, 668], tile: [256, 256], files: [1201] },
+      { mapID: 1, artID: 7, art: [300, 100], tile: [256, 256], files: [101, 102] },
+    ],
+  };
+  const maps = retailMaps(data, frame);
+  assert.deepEqual(maps.map((m) => [m.id, m.kind]), [[12, 'c'], [1, 'z']]);
+  assert.deepEqual(maps[1].rect.map((v) => Math.round(v * 10) / 10), [768, 1280, 76.8, 76.8]);
+  assert.equal(maps[0].minLevel, 0);
+  assert.equal(retailMaps(data, { ...frame, arts: [{ mapID: 12, artID: 3, art: [3840, 2560], tile: [256, 256], files: [1] }] })[0].minLevel, 1, 'el arte enorme, a la mitad como mucho');
+
+  // Durotar: su arte base (la tesela 2 está fuera de su territorio y no se pide), encima la pieza de lo explorado (la
+  // vacía tampoco se pide) y su territorio.
+  const solid = (side, rgba) => ({ width: side, height: side, rgba: new Uint8Array(side * side * 4).map((_, i) => rgba[i % 4]) });
+  const asked = [];
+  const readTile = (fid, lv) => {
+    asked.push(fid);
+    if (fid === 101) return solid(256 >> lv, [128, 128, 128, 255]);
+    if (fid === 501) return solid(128 >> lv, [255, 0, 0, 255]);
+    return null;
+  };
+  const img = composeMap(maps[1], 0, { data, frame, dir, readTile, decodeTga });
+  assert.deepEqual([img.width, img.height], [300, 100]);
+  assert.deepEqual(asked.sort((a, b) => a - b), [101, 501]);
+  const px = (im, x, y) => [...im.rgba.subarray((y * im.width + x) * 4, (y * im.width + x) * 4 + 4)];
+  assert.deepEqual(px(img, 5, 5), [128, 128, 128, 255], 'el arte base, en su territorio');
+  assert.deepEqual(px(img, 30, 20), [255, 0, 0, 255], 'la pieza de lo explorado, encima');
+  assert.deepEqual(px(img, 100, 20), [128, 128, 128, 255], 'la pieza solo llega a su ancho');
+  assert.equal(px(img, 290, 50)[3], 0, 'fuera de su territorio, transparente');
+  const half = composeMap(maps[1], 1, { data, frame, dir, readTile, decodeTga });
+  assert.deepEqual([half.width, half.height], [150, 50]);
+  assert.deepEqual(px(half, 15, 10), [255, 0, 0, 255]);
+  // Sin nada que poner (sin teselas del juego), nada.
+  assert.equal(composeMap(maps[0], 0, { data, frame, dir, readTile: () => null, decodeTga }), null);
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
 console.log('OK: todas las pruebas del mapa pasaron');

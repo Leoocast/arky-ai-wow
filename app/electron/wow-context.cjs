@@ -339,7 +339,35 @@ function parseMapFrame(raw) {
     const a = nums(v, 5);
     if (a && a[2] > a[1] && a[4] > a[3]) zones[a[0]] = a.slice(1, 5);
   }
-  return { world, continents, cities, zones };
+  // El arte de cada mapa en Retail (addon 1.0.10): de qué archivos del juego está hecho (ver openmap.cjs).
+  const arts = [];
+  for (const v of asList(raw.arte)) {
+    const list = asList(v);
+    const a = nums(list.slice(0, 6), 6);
+    const files = String(list[6] ?? '')
+      .split(',')
+      .map(Number)
+      .filter((n) => Number.isInteger(n) && n >= 0);
+    if (a && a[2] > 0 && a[3] > 0 && a[4] > 0 && a[5] > 0 && files.length) {
+      arts.push({ mapID: a[0], artID: a[1], art: [a[2], a[3]], tile: [a[4], a[5]], files });
+    }
+  }
+  return { world, continents, cities, zones, arts };
+}
+
+/** El marco del mapa sin el arte de Retail (para la interfaz: no lo usa y es largo). */
+function liteFrame(frame) {
+  if (!frame) return frame;
+  const { arts: _arts, ...rest } = frame;
+  return rest;
+}
+
+// El marco entero (con el arte de Retail) de los datos de un personaje, leído una vez por cada ArkyDB.mapa.
+const fullFrames = new WeakMap();
+function mapFrameOf(mapa) {
+  if (!mapa || typeof mapa !== 'object') return null;
+  if (!fullFrames.has(mapa)) fullFrames.set(mapa, parseMapFrame(mapa));
+  return fullFrames.get(mapa);
 }
 
 // ---------- Peleas de Spy (si está instalado): el PvP de cada día con su sitio ----------
@@ -947,7 +975,8 @@ function summarize(ctx, file, mtimeMs, view = null) {
         }
       : null,
     huellas: withPvp(summarizeHuellas(ctx.huellas), ctx.spy, parseMapFrame(ctx.mapa)),
-    mapFrame: parseMapFrame(ctx.mapa),
+    // (sin el arte de Retail, que es largo y solo lo usa openmap.cjs: ver mapFrameOf)
+    mapFrame: liteFrame(parseMapFrame(ctx.mapa)),
     errors: asList(snap.errors),
   };
 }
@@ -1324,6 +1353,8 @@ function createContextWatcher({ getWowPath, onChange, intervalMs = 2500 }) {
     summary: () => current.summary,
     /** El mercado (market.cjs) y los datos del addon, para las consultas del Mercado. */
     market: () => (current.ctx ? { m: current.ctx.market, db: current.ctx.db } : { m: null, db: null }),
+    /** Dónde cae cada mapa del personaje que se ve, con el arte de Retail (para openmap.cjs), o null. */
+    mapFrame: () => (current.ctx ? mapFrameOf(current.ctx.mapa) : null),
     /** Cambia al personaje `key` (su clave en la app; '' o el último con el que se jugó = seguir al juego). */
     select(key) {
       if (!games.length) return current.summary;
@@ -1633,6 +1664,7 @@ function syncAddon(wowPath, sourceDir) {
 module.exports = {
   detectWowPath,
   normalizeWowPath,
+  parseMapFrame,
   gameDirs,
   gameName,
   gameInterface,

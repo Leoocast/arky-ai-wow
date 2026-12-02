@@ -3,14 +3,14 @@ import { createPortal } from 'react-dom';
 import Icon from './Icon';
 import { useLang, useT, type T, type TKey } from './i18n';
 import { canDeepZoom, DEEP_MAX_SCALE, drawGameLayers, FLAT_MAX_SCALE, prefetchGameLayers } from './mapLayers';
-import { BASE, clamp, onLoaded, tile, tileAnyLevel, tilesPending, tilesSettled, worldUrl, zoneUrl } from './mapTiles';
+import { BASE, clamp, mapUrl, onLoaded, tile, tileAnyLevel, tilesPending, tilesSettled, worldUrl, zoneUrl } from './mapTiles';
 import { blowText, causeTitle } from './deaths';
 import { Player, ReplayBar, ReplayFeed } from './Replay';
 import { cutFrameRect, drawCutFrame, drawGifOverlay, GifCard, GifCut, GifHeadButton, useCut, type GifRenderer } from './ReplayGif';
 import { buildTimeline, type PlacedFight, type ReplayPoint, type ReplayPos, type Timeline } from './replayTimeline';
 import { drawToasts, wantItemIcons } from './replayToasts';
 import { decodeKills, decodeTrail, trailBounds, type Kill, type TrailLine, type TrailMode } from './trail';
-import type { HuellasDay, HuellasGrave, OpenMapInfo, PvpFight } from './types';
+import type { HuellasDay, HuellasGrave, OpenMapInfo, PvpFight, RetailMap } from './types';
 
 // El mapa del Diario: el mapa del mundo de OpenMap (si está instalado; la app lo lee de su carpeta AddOns,
 // electron/openmap.cjs) con las rayas de por donde fuiste ese día encima. Se arrastra para moverlo y se
@@ -22,12 +22,15 @@ import type { HuellasDay, HuellasGrave, OpenMapInfo, PvpFight } from './types';
 // En grande, el repaso del día (Replay.tsx) y, desde él, exportar un trozo como GIF (ReplayGif.tsx): el recuadro del
 // GIF encima del mapa y cada fotograma, con el mismo dibujo (paintMap) en otro lienzo.
 //
-// Coordenadas: unidades del mundo (píxeles del arte del mapa de Azeroth, 1002 x 668). En pantalla,
+// Coordenadas: unidades del mundo (píxeles del arte del mapa de Azeroth: 1002 x 668 en WoW Forever y 3840 x 2560 en
+// Retail, ver worldOf). En pantalla,
 // x = ox + mundo * s, con s los píxeles CSS por unidad y el centro de la vista en (cx, cy).
 
 const OPENMAP_URL = 'https://github.com/openmap-world/openmap';
-const WORLD_W = 1002;
-const WORLD_H = 668;
+// El tamaño del mapa de Azeroth en unidades del mundo: el de WoW Forever o, en Retail, el suyo (info.worldSize).
+const FOREVER_WORLD: [number, number] = [1002, 668];
+const worldOf = (info: OpenMapInfo | null | undefined): [number, number] =>
+  info?.worldSize ?? (info?.world ? [info.world.width, info.world.height] : FOREVER_WORLD);
 const FIT_MAX = 10; // al encuadrar un recorrido corto, no más cerca que esto
 // Márgenes al encuadrar el recorrido: a la derecha están los botones, abajo el crédito y arriba la leyenda.
 const PAD = { left: 18, right: 46, top: 18, bottom: 28, legend: 26 };
@@ -360,6 +363,35 @@ function drawReplay(ctx: CanvasRenderingContext2D, m: Moment, ox: number, oy: nu
   drawToasts(ctx, tl, p, m.speed, X, Y, w, h, m.t, m.locale, m.a ?? -Infinity);
 }
 
+// Retail: cuándo aparece cada mapa encima del de Azeroth, según lo grande que se ve su arte (px del lienzo por px de su
+// arte): los continentes enseguida, las zonas al acercarse y las ciudades al final, como en OpenMap.
+const RETAIL_IN: Record<RetailMap['kind'], [number, number]> = { c: [0.2, 0.45], z: [0.3, 0.6], city: [0.45, 0.9] };
+const RETAIL_MAX_LEVEL = 8;
+
+/** Retail: los continentes, las zonas y las ciudades encima del mapa de Azeroth, cada uno en su sitio y fundiéndose. */
+function drawRetailMaps(ctx: CanvasRenderingContext2D, map: OpenMapInfo, ox: number, oy: number, s: number, w: number, h: number, dpr: number) {
+  for (const m of map.maps ?? []) {
+    const [x, y, rw, rh] = m.rect;
+    const X = ox + x * s;
+    const Y = oy + y * s;
+    const dw = rw * s;
+    const dh = rh * s;
+    if (X > w || Y > h || X + dw < 0 || Y + dh < 0) continue;
+    const k = (dw * dpr) / m.art[0];
+    const [a, b] = RETAIL_IN[m.kind];
+    const t = clamp((k - a) / (b - a), 0, 1);
+    const alpha = t * t * (3 - 2 * t);
+    if (alpha < 0.02) continue;
+    // (el nivel en que su arte se ve a su tamaño o algo más: 0 = entero, 1 = a la mitad...)
+    const want = clamp(Math.floor(Math.log2(1 / k)), m.minLevel, RETAIL_MAX_LEVEL);
+    const got = tileAnyLevel((lv) => mapUrl(map, lv, m.id), want, RETAIL_MAX_LEVEL);
+    if (!got) continue;
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(got[0], X, Y, dw, dh);
+  }
+  ctx.globalAlpha = 1;
+}
+
 /** Lo que se dibuja del día (además del mapa). */
 interface Scene {
   map: OpenMapInfo;
@@ -404,6 +436,9 @@ function paintMap(ctx: CanvasRenderingContext2D, off: HTMLCanvasElement, sc: Sce
     }
     ctx.restore();
   }
+
+  // Retail: los continentes, las zonas y las ciudades, armados con los archivos del juego (no hay teselas de OpenMap).
+  if (map.maps?.length) drawRetailMaps(ctx, map, ox, oy, s, w, h, dpr);
 
   // Las zonas: el nivel de cada tesela según lo grande que se ve (0 = 512 px; de lejos, uno pequeño).
   const unit = map.step / map.px;
@@ -505,7 +540,7 @@ function rangeBounds(cut: GifCut) {
   for (const k of tl.kills) if (k.t >= ta && k.t <= tb) add(k.x, k.y);
   for (const g of tl.graves) if (g.t >= ta && g.t <= tb) add(g.x, g.y);
   for (const f of tl.fights) if (f.t >= ta && f.t <= tb) add(f.x, f.y);
-  if (!Number.isFinite(b.x0)) return { x0: 0, y0: 0, x1: WORLD_W, y1: WORLD_H };
+  if (!Number.isFinite(b.x0)) return { x0: 0, y0: 0, x1: FOREVER_WORLD[0], y1: FOREVER_WORLD[1] };
   return b;
 }
 
@@ -535,7 +570,7 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
   const legendRef = useRef<HTMLDivElement>(null);
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const view = useRef<View>({ cx: WORLD_W / 2, cy: WORLD_H / 2, s: 0.3 });
+  const view = useRef<View>({ cx: FOREVER_WORLD[0] / 2, cy: FOREVER_WORLD[1] / 2, s: 0.3 });
   const size = useRef({ w: 0, h: 0 });
   const touched = useRef(false); // el jugador movió la vista: ya no se encuadra sola
   const raf = useRef(0);
@@ -566,6 +601,8 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
   );
   const legend = modes.length + markKinds.length > 1;
 
+  // Se vuelve a pedir con cada día nuevo y cada vez que llegan datos del juego (day cambia): tras un /reload puede
+  // haber mapa aunque la raya sea la misma (en Retail, el addon 1.0.10 guarda entonces el arte de sus mapas).
   useEffect(() => {
     let live = true;
     // (Una app abierta desde antes de este cambio no tiene openMapInfo hasta que se reinicia.)
@@ -575,7 +612,7 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
     return () => {
       live = false;
     };
-  }, [trail]);
+  }, [trail, day]);
 
   // Lo que se dibuja y cómo, en refs: la vista cambia muchas veces por segundo y no pasa por React.
   const locale = lang === 'es' ? 'es-ES' : 'en-US';
@@ -592,14 +629,18 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
     bigCut.locale = locale;
   }, [bigCut, who, date, locale]);
 
-  const minScale = () => Math.min(size.current.w / WORLD_W, size.current.h / WORLD_H) * 0.9;
+  const minScale = () => {
+    const [ww, wh] = worldOf(state.current.info);
+    return Math.min(size.current.w / ww, size.current.h / wh) * 0.9;
+  };
   const maxScale = () => (state.current.info && canDeepZoom(state.current.info) ? DEEP_MAX_SCALE : FLAT_MAX_SCALE);
 
   function fitView(): View {
     const { w, h } = size.current;
     const { bounds: b } = state.current;
-    const whole = Math.min(w / WORLD_W, h / WORLD_H);
-    if (!b) return { cx: WORLD_W / 2, cy: WORLD_H / 2, s: whole };
+    const [ww, wh] = worldOf(state.current.info);
+    const whole = Math.min(w / ww, h / wh);
+    if (!b) return { cx: ww / 2, cy: wh / 2, s: whole };
     // (la leyenda, lo que mida: en el panel estrecho puede ocupar dos líneas)
     const top = PAD.top + (state.current.legend ? (legendRef.current?.offsetHeight ?? PAD.legend - 8) + 8 : 0);
     const bw = w - PAD.left - PAD.right;
@@ -645,7 +686,8 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
 
   function settle(v: View): View {
     const s = clamp(v.s, minScale(), maxScale());
-    return { cx: clamp(v.cx, 0, WORLD_W), cy: clamp(v.cy, 0, WORLD_H), s };
+    const [ww, wh] = worldOf(state.current.info);
+    return { cx: clamp(v.cx, 0, ww), cy: clamp(v.cy, 0, wh), s };
   }
 
   function redraw() {
@@ -1129,6 +1171,7 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
       <canvas ref={canvas} />
       {!lines.length && !killList.length && !graves.length && !fights.length ? <div className="h-map-note">{note || t('huellas.map.noTrail')}</div> : null}
       {deep && info.game && !info.frame?.continents.length ? <div className="h-map-note low">{t('huellas.map.needReload')}</div> : null}
+      {info.client === 'retail' && !info.maps?.length ? <div className="h-map-note low">{t('huellas.map.needReloadRetail')}</div> : null}
       {/* Expandir (en grande, cerrar), acercar y alejar; en grande, abajo, ver todo el recorrido. */}
       <div className="h-map-tools">
         <button

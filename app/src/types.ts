@@ -367,6 +367,26 @@ export interface OpenMapInfo {
   frame?: MapFrame | null;
   /** Las capitales que OpenMap recorta a su forma (las demás, en redondo). */
   cityMasks?: number[];
+  /**
+   * Retail (OpenMap para Retail, addon 1.0.10): el mapa se arma con los archivos del juego (electron/openmap-retail.cjs).
+   * worldSize: el tamaño del mapa de Azeroth en unidades del mundo (3840 x 2560; en WoW Forever, 1002 x 668).
+   * maps: los continentes, zonas y ciudades que van encima, en el orden en que se pintan; vacío si el addon aún no
+   * guardó su arte (hace falta /reload con la 1.0.10).
+   */
+  client?: 'retail';
+  worldSize?: [number, number] | null;
+  maps?: RetailMap[];
+}
+
+/** Un mapa de Retail para el Diario: su sitio en unidades del mundo y el tamaño de su arte. */
+export interface RetailMap {
+  id: number;
+  /** 'c' un continente, 'z' una zona, 'city' una ciudad. */
+  kind: 'c' | 'z' | 'city';
+  rect: [number, number, number, number];
+  art: [number, number];
+  /** El nivel más fino al que se pide (el arte muy grande no se arma a su tamaño entero). */
+  minLevel: number;
 }
 
 /** Un continente: sus esquinas en yardas (arriba a la izquierda y abajo a la derecha) y su sitio en el mapa (0..1). */

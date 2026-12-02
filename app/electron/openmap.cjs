@@ -19,6 +19,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const { openCasc, resolveFileIds } = require('./casc.cjs');
+// (se carga al pedirlo: openmap-retail.cjs usa decodeTga de aquí)
+const retail = () => require('./openmap-retail.cjs');
 
 const TEX = ['Media', 'Textures', 'Forever'];
 const WORLD_ART = { cols: 4, rows: 3, tile: 256, width: 1002, height: 668 };
@@ -282,9 +284,13 @@ function readZoneArt(dir) {
   return tiles.length ? { px, size, step, tiles } : null;
 }
 
-function readVersion(dir) {
+// El .toc de OpenMap de cada versión del juego: Retail lee el suyo (OpenMap_Mainline.toc) si lo hay.
+const TOCS = { Forever: ['OpenMap.toc'], Retail: ['OpenMap_Mainline.toc', 'OpenMap.toc'] };
+const tocOf = (dir, client = 'Forever') => TOCS[client].map((f) => path.join(dir, f)).find((f) => fs.existsSync(f)) || '';
+
+function readVersion(dir, client = 'Forever') {
   try {
-    const toc = fs.readFileSync(path.join(dir, 'OpenMap.toc'), 'utf8');
+    const toc = fs.readFileSync(tocOf(dir, client), 'utf8');
     const m = /^##\s*Version:\s*(.+)$/m.exec(toc);
     return m ? m[1].trim() : '';
   } catch {
@@ -367,47 +373,59 @@ function readFlavor(wowPath) {
 const CITY_MASKS = [1454, 1455, 1456, 1458]; // las capitales que OpenMap recorta (MapCityMask); las demás, en redondo
 
 /**
- * getWowPath(): la carpeta _forever_ (la de los ajustes). getMapFrame(): ArkyDB.mapa leído (addon 1.0.4), o null.
+ * getWowPath(): la carpeta de la versión del juego del personaje que se ve (_forever_ o _retail_). getMapFrame():
+ * ArkyDB.mapa leído (addon 1.0.4; en Retail, con el arte de cada mapa: addon 1.0.10), o null.
  * cacheDir: dónde guardar qué EKey tiene cada archivo del juego (una vez por build).
  * info() dice si hay mapa y cómo se reparte; handler atiende arkymap://t/...:
- *   world/<n>.png               el mapa de Azeroth (n de 1 a 12), de OpenMap
+ *   world/<n>.png               el mapa de Azeroth (WoW Forever: n de 1 a 12, de OpenMap; Retail: sus teselas del juego)
  *   z<nivel>/<i>_<j>.png        una tesela de zonas de OpenMap en ese nivel de mipmap (0 = 512 px, 1 = 256 px...)
  *   mm<nivel>/<c>_<k>.png       un cuadro del minimapa del juego (continente c, cuadro k = x * 64 + y)
  *   city<nivel>/<mapa>_<n>.png  la pieza n (desde 0) del mapa de una capital, del juego
  *   miniland/<mapa>.png, citymask/<mapa>.png, feather-round.png   las máscaras de OpenMap
+ *   map<nivel>/<mapa>.png       Retail: un continente, una zona o una ciudad armado (openmap-retail.cjs)
  */
 function createOpenMap({ getWowPath, getMapFrame = () => null, cacheDir = '' }) {
   const cache = new Map(); // ruta -> PNG
   let cacheBytes = 0;
   const MAX_BYTES = 160 * 1024 * 1024;
-  let known = { dir: '', stamp: '', info: null, minimap: null };
+  let known = { dir: '', stamp: '', info: null, minimap: null, retail: null };
   let store = null; // { wow, checked, casc, ekeys: { fid: ekey }, file, tried }
 
   const folder = () => {
     const wow = getWowPath();
     return wow ? path.join(wow, 'Interface', 'AddOns', 'OpenMap') : '';
   };
+  // La versión del juego de la carpeta: Retail («wow» en su .flavor.info) o WoW Forever (lo demás, como hasta ahora).
+  const clientOf = (wow) => (wow && readFlavor(wow) === 'wow' ? 'Retail' : 'Forever');
 
   /** Lo que depende de la carpeta de OpenMap (se vuelve a leer si cambia su .toc). */
   function base() {
     const dir = folder();
-    const tex = dir ? path.join(dir, ...TEX) : '';
+    const client = clientOf(getWowPath());
     let stamp = '';
     try {
-      stamp = dir ? String(fs.statSync(path.join(dir, 'OpenMap.toc')).mtimeMs) : '';
+      stamp = dir ? `${client}:${fs.statSync(tocOf(dir, client)).mtimeMs}` : '';
     } catch {
       stamp = '';
     }
     if (known.dir === dir && known.stamp === stamp) return known;
     let result = null;
-    const art = stamp ? readZoneArt(dir) : null;
-    if (art && fs.existsSync(path.join(tex, 'MapZones', `${art.tiles[0][0]}_${art.tiles[0][1]}.blp`))) {
-      const world = fs.existsSync(path.join(tex, 'MapArt', '947_1.tga'));
-      result = { version: readVersion(dir), ...art, world: world ? WORLD_ART : null };
+    let data = null;
+    if (stamp && client === 'Retail') {
+      // Retail: sin teselas de OpenMap (tiles vacío); el mapa de Azeroth y los demás mapas salen del juego (info).
+      data = retail().readRetailData(dir);
+      if (data) result = { version: `${readVersion(dir, client)}-retail`, client: 'retail', px: 1, size: 512, step: 512, tiles: [], world: null };
+    } else if (stamp) {
+      const tex = path.join(dir, ...TEX);
+      const art = readZoneArt(dir);
+      if (art && fs.existsSync(path.join(tex, 'MapZones', `${art.tiles[0][0]}_${art.tiles[0][1]}.blp`))) {
+        const world = fs.existsSync(path.join(tex, 'MapArt', '947_1.tga'));
+        result = { version: readVersion(dir), ...art, world: world ? WORLD_ART : null };
+      }
     }
     cache.clear();
     cacheBytes = 0;
-    known = { dir, stamp, info: result, minimap: result ? readMinimap(dir) : null };
+    known = { dir, stamp, info: result, minimap: result && !data ? readMinimap(dir) : null, retail: data };
     return known;
   }
 
@@ -449,6 +467,8 @@ function createOpenMap({ getWowPath, getMapFrame = () => null, cacheDir = '' }) 
     const wanted = new Set([fid]);
     for (const m of known.minimap?.values() ?? []) for (const f of m.values()) wanted.add(f);
     for (const c of getMapFrame()?.cities ?? []) for (const f of c.files) if (f) wanted.add(f);
+    // Retail: el arte de todos sus mapas y las piezas de lo explorado de sus zonas.
+    if (known.retail) for (const f of retail().retailFiles(known.retail, getMapFrame())) wanted.add(f);
     for (const f of wanted) g.tried.add(f);
     Object.assign(g.ekeys, resolveFileIds(g.casc, [...wanted].filter((f) => !g.ekeys[f])));
     if (g.file) {
@@ -473,9 +493,36 @@ function createOpenMap({ getWowPath, getMapFrame = () => null, cacheDir = '' }) 
     return img;
   }
 
+  /** El arte del mapa de Azeroth de Retail (lo guarda el addon 1.0.10), o null. */
+  const retailWorld = (frame) => frame?.arts?.find((a) => a.mapID === 947) ?? null;
+
+  /**
+   * Retail: el mapa de Azeroth del juego (world: sus teselas, un píxel por unidad del mundo) y los mapas que van
+   * encima (maps, ver openmap-retail.cjs). Sin el arte (addon anterior a la 1.0.10, o aún sin /reload), maps va vacío.
+   */
+  function retailInfo(b) {
+    if (!game()) return null;
+    const frame = getMapFrame();
+    const w = retailWorld(frame);
+    const lite = frame ? { ...frame, arts: undefined } : null;
+    return {
+      ...b.info,
+      world: w
+        ? { cols: Math.ceil(w.art[0] / w.tile[0]), rows: Math.ceil(w.art[1] / w.tile[1]), tile: w.tile[0], width: w.art[0], height: w.art[1] }
+        : null,
+      worldSize: frame?.world ?? null,
+      game: true,
+      minimap: null,
+      frame: lite,
+      cityMasks: [],
+      maps: w ? retail().retailMaps(b.retail, frame) : [],
+    };
+  }
+
   function info() {
     const b = base();
     if (!b.info) return null;
+    if (b.retail) return retailInfo(b);
     const g = b.minimap ? game() : null;
     const tex = path.join(b.dir, ...TEX);
     return {
@@ -498,6 +545,7 @@ function createOpenMap({ getWowPath, getMapFrame = () => null, cacheDir = '' }) 
     }
     const b = base();
     if (!b.info) return null;
+    if (b.retail) return renderRetail(b, pathname);
     const tex = path.join(b.dir, ...TEX);
     const tga = (...parts) => encodePng(decodeTga(fs.readFileSync(path.join(tex, ...parts))));
     let m = /^\/world\/(\d{1,2})\.png$/.exec(pathname);
@@ -526,6 +574,30 @@ function createOpenMap({ getWowPath, getMapFrame = () => null, cacheDir = '' }) 
     if (m && CITY_MASKS.includes(Number(m[1]))) return tga('MapCityMask', `${m[1]}.tga`);
     if (pathname === '/feather-round.png') return tga('MapFeatherRound.tga');
     return null;
+  }
+
+  /** Retail: una tesela del mapa de Azeroth (world/<n>.png) o un mapa armado (map<nivel>/<mapa>.png). */
+  function renderRetail(b, pathname) {
+    const frame = getMapFrame();
+    let m = /^\/world\/(\d{1,3})\.png$/.exec(pathname);
+    if (m) {
+      const fid = retailWorld(frame)?.files[Number(m[1]) - 1];
+      const img = fid ? gameBlp(fid, 0) : null;
+      return img ? encodePng(img) : null;
+    }
+    m = /^\/map(\d)\/(\d{1,6})\.png$/.exec(pathname);
+    if (!m) return null;
+    const map = retail().retailMaps(b.retail, frame).find((x) => x.id === Number(m[2]));
+    // (una tesela que no se pueda leer se queda sin poner: el resto del mapa sale igual)
+    const readTile = (fid, lv) => {
+      try {
+        return gameBlp(fid, lv);
+      } catch {
+        return null;
+      }
+    };
+    const img = map ? retail().composeMap(map, Number(m[1]), { data: b.retail, frame, dir: b.dir, readTile, decodeTga }) : null;
+    return img ? encodePng(img) : null;
   }
 
   const handler = async (request) => {

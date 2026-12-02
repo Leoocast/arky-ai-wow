@@ -16,6 +16,9 @@ import { Coins, daysSince } from './prices';
 import { toast } from './toast';
 import type { Attachment, ContextSummary, ItemDetail, QuestDetail, RightPanel } from './types';
 
+// Las versiones del juego con mapa en el Diario: las de OpenMap (WoW Forever y Retail). Las demás, solo la lista.
+const MAP_GAMES = new Set(['WoW Forever', 'Retail']);
+
 interface Props {
   game: ContextSummary | null;
   open: RightPanel;
@@ -491,7 +494,7 @@ export default function GamePanel({
         noAddon={noAddon}
         faction={character?.faction}
         name={character?.name}
-        otherGame={game?.game && game.game !== 'WoW Forever' ? game.game : ''}
+        otherGame={game?.game && !MAP_GAMES.has(game.game) ? game.game : ''}
       />
     );
   } else if (shown && shown !== 'professions' && !details) {

@@ -4,7 +4,7 @@
 --
 -- El addon solo LEE información del juego: no automatiza nada ni envía nada a internet.
 
-local VERSION = "1.0.9"
+local VERSION = "1.0.10"
 local SCHEMA = 1
 local DEBOUNCE_SECONDS = 3
 
@@ -1251,7 +1251,7 @@ local function seedExplored(book)
   end
   local ZONE = Enum and Enum.UIMapType and Enum.UIMapType.Zone or 3
   local maps = {}
-  for _, continent in ipairs({ 1414, 1415 }) do -- Kalimdor y los Reinos del Este
+  for _, continent in pairs(TRAIL.CONTINENTS) do -- los de esta versión del juego (Kalimdor y los Reinos del Este en Forever)
     local list = safe(C_Map.GetMapChildrenInfo, continent, ZONE, true)
     if type(list) == "table" then
       for _, info in ipairs(list) do
@@ -1481,12 +1481,19 @@ end
 --     continentes = { { continente, mapa, x0, y0, x1, y1, l, r, t, b } } (x0, y0: las yardas de la esquina de
 --       arriba a la izquierda de su mapa; x1, y1: las de abajo a la derecha; l, r, t, b: su sitio en el 947, de 0 a 1),
 --     ciudades = { { mapa, l, r, t, b, ancho, alto, ancho de tesela, alto de tesela, { archivo, ... } } },
---     zonas = { { mapa, l, r, t, b } } (addon 1.0.4: cada zona, ciudad o cueva de los dos continentes; con esto la app
---       pone en el mapa lo que otros addons guardan en coordenadas de zona, como las peleas de Spy) }
+--     zonas = { { mapa, l, r, t, b } } (addon 1.0.4: cada zona, ciudad o cueva de los continentes; con esto la app
+--       pone en el mapa lo que otros addons guardan en coordenadas de zona, como las peleas de Spy),
+--     arte = { { mapa, arte, ancho, alto, ancho de tesela, alto de tesela, "archivo,archivo,..." } } (addon 1.0.10, solo
+--       en Retail: el arte del mapa de Azeroth, de cada continente y de cada zona o ciudad, para que la app arme su
+--       mapa con los archivos del juego, como hace OpenMap para Retail; «arte» es su UiMapArtID) }
 -- (En listas con su número dentro: una tabla con claves 0 y 1 se lee distinto según cuáles haya.)
 
-TRAIL.CONTINENTS = { [0] = 1415, [1] = 1414 } -- los Reinos del Este y Kalimdor
-TRAIL.CITIES = { 1453, 1454, 1455, 1456, 1457, 1458 } -- Ventormenta, Orgrimmar, Forjaz, Cima del Trueno, Darnassus, Entrañas
+-- Los continentes de cada versión del juego. WoW Forever usa los mapas clásicos (1415 los Reinos del Este, 1414
+-- Kalimdor, con sus capitales); Retail (addon 1.0.10), los diez continentes de su mapa de Azeroth, los mismos que
+-- pone OpenMap para Retail, y sus capitales salen con las zonas.
+TRAIL.RETAIL = (tonumber((select(4, GetBuildInfo()))) or 0) >= 100000
+TRAIL.CONTINENTS = TRAIL.RETAIL and { 12, 13, 113, 424, 619, 875, 876, 1978, 2274, 2537 } or { [0] = 1415, [1] = 1414 }
+TRAIL.CITIES = TRAIL.RETAIL and {} or { 1453, 1454, 1455, 1456, 1457, 1458 } -- Ventormenta, Orgrimmar, Forjaz, Cima del Trueno, Darnassus, Entrañas
 
 local function rectOnWorld(mapID)
   local l, r, t, b = safe(C_Map.GetMapRectOnMap, mapID, TRAIL.WORLD)
@@ -1527,6 +1534,8 @@ local function saveMapFrame()
     end
   end
   local seen = {}
+  local zoneMaps = {} -- las que son zona (o ciudad), para su arte en Retail
+  local ZONE = Enum and Enum.UIMapType and Enum.UIMapType.Zone or 3
   out.zonas = {}
   for _, cont in pairs(TRAIL.CONTINENTS) do
     local list = C_Map.GetMapChildrenInfo and safe(C_Map.GetMapChildrenInfo, cont, nil, true)
@@ -1535,9 +1544,30 @@ local function saveMapFrame()
       if id and not seen[id] then
         seen[id] = true
         local l, r, t, b = rectOnWorld(id)
-        if l then out.zonas[#out.zonas + 1] = { id, l, r, t, b } end
+        if l then
+          out.zonas[#out.zonas + 1] = { id, l, r, t, b }
+          if readable(info.mapType) == ZONE then zoneMaps[#zoneMaps + 1] = id end
+        end
       end
     end
+  end
+  -- Retail (addon 1.0.10): el arte de cada mapa, para que la app arme el mapa de Retail con los archivos del juego.
+  if TRAIL.RETAIL and C_Map.GetMapArtLayerTextures then
+    out.arte = {}
+    local function addArt(mapID)
+      local art = safe(C_Map.GetMapArtLayers, mapID)
+      local layer = type(art) == "table" and art[1]
+      local files = safe(C_Map.GetMapArtLayerTextures, mapID, 1)
+      if type(layer) ~= "table" or type(files) ~= "table" or #files == 0 then return end
+      local list = {}
+      for i, f in ipairs(files) do list[i] = tostring(tonumber(readable(f)) or 0) end
+      out.arte[#out.arte + 1] = { mapID, tonumber((C_Map.GetMapArtID and safe(C_Map.GetMapArtID, mapID))) or 0,
+        readable(layer.layerWidth), readable(layer.layerHeight), readable(layer.tileWidth), readable(layer.tileHeight),
+        table.concat(list, ",") }
+    end
+    addArt(TRAIL.WORLD)
+    for _, mapID in pairs(TRAIL.CONTINENTS) do addArt(mapID) end
+    for _, mapID in ipairs(zoneMaps) do addArt(mapID) end
   end
   ArkyDB.mapa = out
 end
