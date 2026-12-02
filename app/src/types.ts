@@ -759,6 +759,11 @@ export interface ContextState {
     games?: { name: string; version: string }[];
   };
   wowPath: string;
+  /**
+   * La «Versión del juego» de esa carpeta (la de Ajustes si es la suya; '' en una carpeta suelta). Si no coincide con
+   * la de Ajustes, esa versión no está en este PC (o está en otra carpeta).
+   */
+  wowVersion?: string;
   useGameContext: boolean;
 }
 

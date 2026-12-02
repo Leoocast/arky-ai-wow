@@ -36,6 +36,17 @@ const GAME_NAMES = {
   _anniversary_: 'Classic Anniversary',
   _classic_: 'Classic',
 };
+// La carpeta de cada «Versión del juego» de Ajustes (las de prompt.cjs), por orden de preferencia. Hardcore y Classic
+// Era van en el mismo cliente.
+const VERSION_DIRS = {
+  'WoW Forever': ['_forever_'],
+  'Retail (Midnight)': ['_retail_'],
+  'Classic Era / Anniversary': ['_classic_era_', '_anniversary_'],
+  Hardcore: ['_classic_era_', '_anniversary_'],
+  'MoP Classic': ['_classic_'],
+};
+// GAME_DIRS con las carpetas de la versión `version` delante (la que dice el jugador gana a WoW Forever).
+const dirsFor = (version) => [...new Set([...(VERSION_DIRS[version] || []), ...GAME_DIRS])];
 // ¿Es el nombre de la carpeta de una versión del juego? (_forever_, _retail_, _ptr_…)
 const isGameDirName = (name) => /^_\w+_$/.test(name);
 
@@ -57,10 +68,10 @@ function isWowFolder(dir) {
 
 /**
  * Convierte la carpeta que elija el jugador en la de una versión del juego: vale la carpeta "World of Warcraft"
- * (se entra en _forever_ o, si no está, en la primera de GAME_DIRS que haya), la de una versión (_forever_,
- * _retail_…) o algo de dentro (Interface, AddOns, WTF). '' si no lo es.
+ * (se entra en la de `version`, la «Versión del juego» de Ajustes, o si no está, en la primera de GAME_DIRS que
+ * haya), la de una versión (_forever_, _retail_…) o algo de dentro (Interface, AddOns, WTF). '' si no lo es.
  */
-function normalizeWowPath(input) {
+function normalizeWowPath(input, version = '') {
   let dir = String(input || '').trim().replace(/^"(.*)"$/, '$1').replace(/[\\/]+$/, '');
   if (!dir) return '';
   for (let i = 0; i < 3; i++) {
@@ -68,11 +79,31 @@ function normalizeWowPath(input) {
     if (['addons', 'interface', 'wtf', 'account'].includes(base)) dir = path.dirname(dir);
     else break;
   }
-  for (const name of GAME_DIRS) {
+  for (const name of dirsFor(version)) {
     const inner = path.join(dir, name);
     if (isWowFolder(inner)) return inner;
   }
   return isWowFolder(dir) ? dir : '';
+}
+
+/** La carpeta de la versión `version` («Retail (Midnight)»…) instalada junto a `wowPath`; '' si no está. */
+function dirForVersion(wowPath, version) {
+  const dirs = gameDirs(wowPath);
+  for (const name of VERSION_DIRS[version] || []) {
+    const dir = dirs.find((d) => path.basename(d).toLowerCase() === name);
+    if (dir) return dir;
+  }
+  return '';
+}
+
+/**
+ * La «Versión del juego» de Ajustes que va con la carpeta `dir`: `current` si ya es la suya (Hardcore y Classic Era
+ * comparten _classic_era_) y, si no, la primera que la use. '' si no es la de una versión conocida.
+ */
+function versionForDir(dir, current = '') {
+  const base = path.basename(dir || '').toLowerCase();
+  if ((VERSION_DIRS[current] || []).includes(base)) return current;
+  return Object.keys(VERSION_DIRS).find((v) => VERSION_DIRS[v].includes(base)) || '';
 }
 
 /**
@@ -180,10 +211,10 @@ function wowRootsFromRegistry() {
 
 /**
  * Busca WoW: primero donde dice el registro y luego en las rutas habituales de cada unidad. Devuelve la carpeta de
- * WoW Forever si la hay y, si no, la de otra versión (Retail, Classic…), en el orden de GAME_DIRS. Las demás
- * versiones que haya junto a ella las da gameDirs.
+ * la versión `version` («Retail (Midnight)»…; sin ella, WoW Forever) si la hay y, si no, la de otra versión, en el
+ * orden de GAME_DIRS. Las demás versiones que haya junto a ella las da gameDirs.
  */
-function detectWowPath() {
+function detectWowPath(version = '') {
   const candidates = wowRootsFromRegistry();
   if (process.platform === 'win32') {
     for (const letter of 'CDEFGHIJKLMNOPQRSTUVWXYZ') {
@@ -193,7 +224,7 @@ function detectWowPath() {
     }
   }
   const roots = candidates.filter((root) => fs.existsSync(root));
-  for (const name of GAME_DIRS) {
+  for (const name of dirsFor(version)) {
     for (const root of roots) {
       const dir = path.join(root, name);
       if (isWowFolder(dir)) return dir;
@@ -1681,6 +1712,8 @@ function syncAddon(wowPath, sourceDir) {
 module.exports = {
   detectWowPath,
   normalizeWowPath,
+  dirForVersion,
+  versionForDir,
   parseMapFrame,
   gameDirs,
   gameName,

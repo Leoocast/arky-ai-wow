@@ -49,11 +49,20 @@ const WHAT: { icon: string; name: TKey; text: TKey }[] = [
 // Cada cuánto se mira si WoW está abierto mientras se espera al personaje.
 const WOW_POLL_MS = 3000;
 
+// Las versiones del juego que se ofrecen tras el idioma: su «Versión del juego» de Ajustes y cómo se llama.
+const VERSIONS = [
+  { id: 'WoW Forever', label: 'WoW Forever' },
+  { id: 'Retail (Midnight)', label: 'Retail' },
+];
+
+// «Retail (Midnight)» → «Retail».
+const shortVersion = (v: string) => v.replace(/\s*\(.*\)$/, '');
+
 export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings, onDone }: Props) {
   const t = useT();
   // Si ya tiene cuenta (p. ej. vuelve de Ajustes con una clave), empieza en el paso del juego.
   const [step, setStep] = useState<number>(settings.ready ? STEP.game : STEP.intro);
-  const [busy, setBusy] = useState<'' | 'signin' | 'groq' | 'install' | 'pick' | 'finish'>('');
+  const [busy, setBusy] = useState<'' | 'signin' | 'groq' | 'install' | 'pick' | 'finish' | 'version'>('');
   // Paso de la cuenta: con ChatGPT (principal) o con una clave de Groq.
   const [useGroq, setUseGroq] = useState(settings.authMode === 'groq');
   const [groqKey, setGroqKey] = useState('');
@@ -66,6 +75,9 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
   const [openAtLogin, setOpenAtLogin] = useState(settings.canOpenAtLogin ? true : settings.openAtLogin);
   // Lo primero: elegir idioma (si nunca lo eligió; "automático" es el valor de fábrica).
   const [langChosen, setLangChosen] = useState(settings.language !== 'auto');
+  // Luego, a qué versión juega (WoW Forever o Retail): con ella se elige la carpeta del juego. Se pregunta junto con
+  // el idioma; si ya lo eligió en otra vez, se cambia en Ajustes.
+  const [versionChosen, setVersionChosen] = useState(settings.language !== 'auto');
   const advanceTimer = useRef<number | undefined>(undefined);
 
   const account = settings.account;
@@ -73,6 +85,9 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
   const addon = ctx?.addon;
   const wowFound = Boolean(addon?.wowFound);
   const addonReady = Boolean(addon?.installedVersion) && !addonNeedsInstall(addon);
+  // La versión del juego de la carpeta encontrada («Retail»…) y si es la que eligió (si no, esa no está en este PC).
+  const foundGame = addon?.games?.[0]?.name || '';
+  const versionMissing = wowFound && Boolean(ctx?.wowVersion) && ctx?.wowVersion !== settings.profile.gameVersion;
   const gameChar = ctx?.summary?.available ? ctx.summary.character : undefined;
   const waitingChar = step === STEP.ready && Boolean(addon?.installedVersion) && !gameChar;
 
@@ -212,6 +227,16 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
     setLangChosen(true);
   };
 
+  // Guarda la versión: la carpeta de WoW pasa a la suya (_retail_…) si está en este PC (main.cjs).
+  const chooseVersion = async (gameVersion: string) => {
+    setBusy('version');
+    const { settings: next } = await window.arky.saveSettings({ profile: { gameVersion } });
+    onSaved(next);
+    onCtx(await window.arky.refreshContext());
+    setBusy('');
+    setVersionChosen(true);
+  };
+
   if (!langChosen) {
     return (
       <div className="welcome-scrim">
@@ -227,6 +252,36 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
               {[...LANGS].sort((a, b) => Number(b.id === 'en') - Number(a.id === 'en')).map((l) => (
                 <button key={l.id} type="button" className="btn-secondary w-lang" lang={l.id} onClick={() => chooseLang(l.id)}>
                   {l.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!versionChosen) {
+    return (
+      <div className="welcome-scrim">
+        <WindowBar />
+        <div className="w-center">
+          <div className="welcome" role="dialog" aria-modal="true" aria-label={t('welcome.versionTitle')}>
+            <div className="w-hero">
+              <Companion size={72} mood={busy === 'version' ? 'thinking' : 'idle'} className="w-pal" />
+              <h1>{t('welcome.versionTitle')}</h1>
+              <p className="muted">{t('welcome.versionText')}</p>
+            </div>
+            <div className="w-langs">
+              {VERSIONS.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  className="btn-secondary w-lang"
+                  onClick={() => chooseVersion(v.id)}
+                  disabled={!!busy}
+                >
+                  {v.label}
                 </button>
               ))}
             </div>
@@ -391,16 +446,23 @@ export default function Welcome({ settings, ctx, onCtx, onSaved, onOpenSettings,
                 {eyebrow}
                 <h2>{t('welcome.gameTitle')}</h2>
                 {wowFound ? (
-                  <StatusRow
-                    ok
-                    title={t('welcome.wowFound')}
-                    sub={<span className="w-path">{ctx?.wowPath}</span>}
-                    action={
-                      <button type="button" className="link-btn" onClick={pickFolder} disabled={!!busy}>
-                        {t('welcome.change')}
-                      </button>
-                    }
-                  />
+                  <>
+                    <StatusRow
+                      ok
+                      title={foundGame ? t('welcome.wowFoundGame', { game: foundGame }) : t('welcome.wowFound')}
+                      sub={<span className="w-path">{ctx?.wowPath}</span>}
+                      action={
+                        <button type="button" className="link-btn" onClick={pickFolder} disabled={!!busy}>
+                          {t('welcome.change')}
+                        </button>
+                      }
+                    />
+                    {versionMissing ? (
+                      <p className="hint warn-text">
+                        {t('welcome.versionMissing', { game: shortVersion(settings.profile.gameVersion) })}
+                      </p>
+                    ) : null}
+                  </>
                 ) : (
                   <StatusRow
                     title={t('welcome.wowNotFound')}

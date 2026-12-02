@@ -10,7 +10,7 @@ import { GAME_VERSIONS } from './wow';
 import { addonInstallNotice, addonNeedsInstall, isNewerVersion } from './addon-notice';
 import { LANGS, timeAgo, useT, type LangSetting, type TKey } from './i18n';
 import { applyMascot, applySkin, cachedSkin, DEFAULT_MASCOT } from './skin';
-import { MASCOTS, SKINS, type AuthMode, type ContextState, type Mascot, type MascotStyle, type ModelOption, type Profile, type PublicSettings, type Skin } from './types';
+import { MASCOTS, SKINS, type AuthMode, type ContextState, type Mascot, type MascotStyle, type ModelOption, type PublicSettings, type Skin } from './types';
 
 const SKIN_LABEL: Record<Skin, TKey> = { default: 'settings.skinDefault', moderno: 'settings.skinModerno', clasico: 'settings.skinClasico', juego: 'settings.skinJuego' };
 // En las tarjetas: el nombre corto y una línea con cómo es.
@@ -143,7 +143,10 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onClos
     return window.arky.onMemory((l) => setMemoryCount(l.length));
   }, []);
 
-  const [wowPath, setWowPath] = useState(ctx?.wowPath ?? '');
+  // La carpeta de WoW es la de la app (ctx) mientras no la escriba a mano: así no se guarda una vieja (o vacía, si
+  // Ajustes se abrió antes de que llegaran los datos) encima de la que se eligió con el botón o con la versión.
+  const [wowPathDraft, setWowPathDraft] = useState<string | null>(null);
+  const wowPath = wowPathDraft ?? ctx?.wowPath ?? '';
   const [useGameContext, setUseGameContext] = useState(ctx?.useGameContext ?? true);
   const [installing, setInstalling] = useState(false);
   const [authMode, setAuthMode] = useState<AuthMode>(settings.authMode);
@@ -166,7 +169,6 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onClos
   const [webSearch, setWebSearch] = useState(settings.webSearch);
   const [language, setLanguage] = useState<LangSetting>(settings.language);
   const [opacity, setOpacity] = useState(settings.opacity);
-  const [profile, setProfile] = useState<Profile>(settings.profile);
   const [openAtLogin, setOpenAtLogin] = useState(settings.openAtLogin);
   const [showAdvanced, setShowAdvanced] = useState(settings.authMode === 'apikey' || focus === 'avanzado');
   const [busy, setBusy] = useState<'' | 'save' | 'signin' | 'signout'>('');
@@ -179,8 +181,15 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onClos
   // La lista de modelos que llega es la del modo guardado.
   const groqModels = settings.authMode === 'groq' ? models : [];
 
-  const setField = (k: keyof Profile) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
-    setProfile((p) => ({ ...p, [k]: e.target.value }));
+  // Versión del juego: se guarda ya y la carpeta de WoW pasa a la suya (_retail_…) si está en este PC.
+  const pickGameVersion = async (gameVersion: string) => {
+    setNotice(null);
+    const { settings: next } = await window.arky.saveSettings({ profile: { gameVersion } });
+    onSaved(next);
+    const state = await window.arky.refreshContext();
+    if (state.wowPath !== ctx?.wowPath) setWowPathDraft(null);
+    onCtx(state);
+  };
 
   // Mascota: se ve al momento (chat y botón flotante) y se guarda ya, como el tema.
   const pickMascot = async (v: Mascot) => {
@@ -236,10 +245,11 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onClos
       webSearch,
       language,
       opacity,
-      wowPath,
+      // La carpeta, solo si la escribió a mano (la versión del juego ya se guardó al elegirla).
+      ...(wowPathDraft !== null ? { wowPath: wowPathDraft } : {}),
       useGameContext,
-      profile,
     });
+    setWowPathDraft(null);
     let next = saved;
     // Clave de Groq nueva (o pegada en el campo de OpenAI): se comprueba antes de dar nada por bueno.
     let keyError = '';
@@ -309,8 +319,11 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onClos
 
   const installAddon = async () => {
     setInstalling(true);
-    // Guarda antes la carpeta por si el jugador la acaba de cambiar.
-    await window.arky.saveSettings({ wowPath });
+    // Guarda antes la carpeta por si el jugador la acaba de escribir.
+    if (wowPathDraft !== null) {
+      onSaved((await window.arky.saveSettings({ wowPath: wowPathDraft })).settings);
+      setWowPathDraft(null);
+    }
     const res = await window.arky.installAddon();
     setInstalling(false);
     onCtx(res.state);
@@ -320,7 +333,8 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onClos
   const pickFolder = async () => {
     const res = await window.arky.pickWowFolder();
     onCtx(res.state);
-    if (res.ok) setWowPath(res.state.wowPath);
+    // (la versión del juego se pone a juego con la carpeta: llega con settings:changed)
+    if (res.ok) setWowPathDraft(null);
     else if (!res.canceled) setNotice({ kind: 'warn', text: res.error ?? '' });
   };
 
@@ -716,7 +730,7 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onClos
                   <span className="field-with-btn">
                     <input
                       value={wowPath}
-                      onChange={(e) => setWowPath(e.target.value)}
+                      onChange={(e) => setWowPathDraft(e.target.value)}
                       spellCheck={false}
                       placeholder="C:\Program Files (x86)\World of Warcraft"
                     />
@@ -726,15 +740,21 @@ export default function Settings({ settings, models, ctx, onCtx, onSaved, onClos
                   </span>
                 </label>
                 {addon && !addon.wowFound ? <p className="hint warn-text">{t('settings.wowNotFound')}</p> : null}
-                {/* El personaje sale siempre del addon; aquí solo se elige la versión del juego. */}
+                {/* El personaje sale siempre del addon; aquí solo se elige la versión del juego (y con ella, la carpeta). */}
                 <label className="field">
                   <span>{t('settings.gameVersion')}</span>
-                  <select value={profile.gameVersion} onChange={setField('gameVersion')}>
+                  <select value={settings.profile.gameVersion} onChange={(e) => pickGameVersion(e.target.value)}>
                     {GAME_VERSIONS.map((v) => (
                       <option key={v}>{v}</option>
                     ))}
                   </select>
                 </label>
+                {/* Eligió una versión que no está junto a la carpeta de WoW: la carpeta se quedó en la que había. */}
+                {addon?.wowFound && ctx?.wowVersion && ctx.wowVersion !== settings.profile.gameVersion ? (
+                  <p className="hint warn-text">
+                    {t('settings.versionMissing', { game: settings.profile.gameVersion, current: ctx.wowVersion })}
+                  </p>
+                ) : null}
                 {/* Con datos del addon, la IA usa la versión del juego del personaje (main.cjs): esta queda para cuando no los hay. */}
                 {useGameContext && game?.available && game.game ? (
                   <p className="hint">{t('settings.gameVersionFromChar', { game: game.game })}</p>

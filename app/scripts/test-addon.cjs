@@ -1472,6 +1472,22 @@ try {
   assert.deepEqual(wow.gameDirs(retail), [retail, foreverDir], 'la elegida va primero');
   assert.deepEqual(wow.gameDirs(fakeWow), [fakeWow], 'una carpeta suelta: solo ella');
   assert.deepEqual([wow.gameName(foreverDir), wow.gameName(retail), wow.gameName(fakeWow)], ['WoW Forever', 'Retail', '']);
+  // La «Versión del juego» de Ajustes y la carpeta van juntas.
+  assert.equal(wow.normalizeWowPath(bothRoot, 'Retail (Midnight)'), retail, 'con Retail elegido, la raíz entra en _retail_');
+  assert.equal(wow.normalizeWowPath(bothRoot, 'MoP Classic'), foreverDir, 'si la elegida no está, Forever primero');
+  assert.equal(wow.normalizeWowPath(foreverDir, 'Retail (Midnight)'), foreverDir, 'la carpeta de una versión se respeta');
+  assert.equal(wow.dirForVersion(foreverDir, 'Retail (Midnight)'), retail);
+  assert.equal(wow.dirForVersion(retail, 'WoW Forever'), foreverDir);
+  assert.equal(wow.dirForVersion(foreverDir, 'MoP Classic'), '', 'la _classic_ vacía no cuenta');
+  assert.equal(wow.dirForVersion(fakeWow, 'Retail (Midnight)'), '', 'una carpeta suelta no tiene más versiones');
+  assert.equal(wow.dirForVersion('', 'Retail (Midnight)'), '');
+  assert.deepEqual(
+    [wow.versionForDir(retail), wow.versionForDir(foreverDir, 'Retail (Midnight)'), wow.versionForDir(fakeWow, 'Retail (Midnight)')],
+    ['Retail (Midnight)', 'WoW Forever', ''],
+  );
+  const eraDir = path.join(bothRoot, '_classic_era_');
+  assert.equal(wow.versionForDir(eraDir, 'Hardcore'), 'Hardcore', 'Hardcore y Classic Era comparten carpeta');
+  assert.equal(wow.versionForDir(eraDir, 'WoW Forever'), 'Classic Era / Anniversary');
   // El número de cada versión del juego para el .toc: 1.60.1 → 16001 y 12.0.5 → 120005.
   assert.equal(wow.gameInterface(foreverDir), 16001);
   assert.equal(wow.gameInterface(retail), 120005);

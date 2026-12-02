@@ -75,7 +75,8 @@ const gameTextures = createGameTextures({
     path.join(app.getPath('userData'), 'wow-textures'),
   ],
   outDir: path.join(app.getPath('userData'), 'wow-textures'),
-  getWowPath: () => settings.wowPath,
+  // Las de WoW Forever (las del tema Juego), aunque la carpeta elegida sea la de Retail.
+  getWowPath: () => wow.dirForVersion(settings.wowPath, 'WoW Forever') || settings.wowPath,
 });
 
 // El mapa de OpenMap: se lee de su carpeta en AddOns (no va en el instalador), en la versión del juego del personaje
@@ -243,6 +244,8 @@ function contextState() {
     summary: contextWatcher ? contextWatcher.summary() : { available: false },
     addon: wow.addonStatus(settings.wowPath, addonSourceDir()),
     wowPath: settings.wowPath,
+    // La «Versión del juego» de esa carpeta: si no es la de Ajustes, es que esa versión no está en este PC.
+    wowVersion: wow.versionForDir(settings.wowPath, settings.profile.gameVersion),
     useGameContext: settings.useGameContext,
   };
 }
@@ -494,14 +497,34 @@ function refreshGameTextures(delay = 500) {
   }, delay);
 }
 
-/** Si no hay carpeta de WoW guardada (o ya no existe), la busca. Devuelve true si cambió. */
+/**
+ * Si no hay carpeta de WoW guardada (o ya no existe), la busca (la de la versión de Ajustes, si está). Devuelve true
+ * si cambió.
+ */
 function ensureWowPath() {
   if (wow.isWowFolder(settings.wowPath)) return false;
-  const found = wow.detectWowPath();
+  const found = wow.detectWowPath(settings.profile.gameVersion);
   if (!found || found === settings.wowPath) return false;
-  settings.wowPath = found;
+  setWowPath(found);
   persistSettings();
   return true;
+}
+
+/**
+ * Cambia la carpeta de WoW (la de una versión del juego: _forever_, _retail_…) y pone a juego la «Versión del juego»
+ * de Ajustes. No guarda los ajustes ni avisa a la interfaz.
+ */
+function setWowPath(dir) {
+  settings.wowPath = dir;
+  const version = wow.versionForDir(dir, settings.profile.gameVersion);
+  if (version) settings.profile.gameVersion = version;
+}
+
+/** Tras cambiar la carpeta de WoW: el addon al día en ella, los datos del juego y las texturas. */
+function wowPathChanged() {
+  autoUpdateAddon();
+  contextWatcher?.refresh();
+  refreshGameTextures();
 }
 
 /**
@@ -1216,15 +1239,25 @@ function registerIpc() {
     if (typeof patch.planModel === 'string' && patch.planModel.trim() !== settings.planModel) {
       webSearchUnsupported = false; // otro modelo puede permitirla
     }
-    if (typeof patch.wowPath === 'string' && patch.wowPath.trim() !== settings.wowPath) {
-      // Si escribe la carpeta "World of Warcraft" o la de AddOns, se corrige a la de la versión (_forever_…).
-      settings.wowPath = wow.normalizeWowPath(patch.wowPath) || patch.wowPath.trim();
-      contextWatcher?.refresh();
-      refreshGameTextures();
-    }
+    const prevVersion = settings.profile.gameVersion;
     if (patch.profile && typeof patch.profile === 'object') {
       for (const k of Object.keys(DEFAULT_SETTINGS.profile)) {
         if (typeof patch.profile[k] === 'string') settings.profile[k] = patch.profile[k].slice(0, 80);
+      }
+    }
+    // La carpeta de WoW y la versión del juego van juntas: una carpeta nueva pone a juego la versión y, al elegir otra
+    // versión, se pasa a su carpeta (_retail_…) si está en este PC. Vacía no cuenta: se queda la que había.
+    const wantPath = typeof patch.wowPath === 'string' ? patch.wowPath.trim() : '';
+    const version = settings.profile.gameVersion;
+    if (wantPath && wantPath !== settings.wowPath) {
+      // Si escribe la carpeta "World of Warcraft" o la de AddOns, se corrige a la de la versión (_forever_…).
+      setWowPath(wow.normalizeWowPath(wantPath, version) || wantPath);
+      wowPathChanged();
+    } else if (version !== prevVersion) {
+      const dir = wow.dirForVersion(settings.wowPath, version) || wow.dirForVersion(wow.detectWowPath(version), version);
+      if (dir && dir !== settings.wowPath) {
+        setWowPath(dir);
+        wowPathChanged();
       }
     }
     if (typeof patch.hotkey === 'string' && patch.hotkey.trim() && patch.hotkey.trim() !== settings.hotkey) {
@@ -1292,21 +1325,18 @@ function registerIpc() {
       properties: ['openDirectory'],
     });
     if (res.canceled || !res.filePaths[0]) return { ok: false, canceled: true, state: contextState() };
-    const dir = wow.normalizeWowPath(res.filePaths[0]);
+    // La raíz entra en la carpeta de la versión de Ajustes (con Retail elegido, en _retail_).
+    const dir = wow.normalizeWowPath(res.filePaths[0], settings.profile.gameVersion);
     if (!dir) return { ok: false, error: tr('main.notWowFolder'), state: contextState() };
-    settings.wowPath = dir;
+    setWowPath(dir);
     persistSettings();
-    autoUpdateAddon();
-    contextWatcher?.refresh();
-    refreshGameTextures();
+    wowPathChanged();
+    // La versión del juego puede haber cambiado con la carpeta: la interfaz se entera.
+    if (win && !win.isDestroyed()) win.webContents.send('settings:changed', publicSettings());
     return { ok: true, state: contextState() };
   });
   ipcMain.handle('wow:detect', () => {
-    if (ensureWowPath()) {
-      autoUpdateAddon();
-      contextWatcher?.refresh();
-      refreshGameTextures();
-    }
+    if (ensureWowPath()) wowPathChanged();
     return contextState();
   });
   ipcMain.handle('wow:running', () => wow.isWowRunning());
