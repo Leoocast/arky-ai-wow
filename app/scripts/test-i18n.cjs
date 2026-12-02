@@ -53,4 +53,26 @@ assert.equal(i18n.tr('no.such.key'), 'no.such.key');
 i18n.setLang('es');
 assert.equal(i18n.tr('main.trayQuit'), 'Salir');
 
+// Idioma de la IA: contesta en el idioma en que le escriben (el de la app si no se sabe) y da los nombres del juego
+// en el idioma del cliente. Antes decía «español por defecto» y pedía los nombres en español aunque el juego fuera en
+// inglés, y a un jugador que escribía en inglés le contestaba en español.
+const { buildSystemPrompt } = require('../electron/prompt.cjs');
+const enPrompt = buildSystemPrompt({}, 'datos', '', { lang: 'en', gameLocale: 'enUS' });
+assert.match(enPrompt, /Always reply in the language the player writes to you in/);
+assert.match(enPrompt, /reply in English, the language they use Arky in/);
+assert.match(enPrompt, /Su juego está en inglés \(enUS\): usa los nombres de misiones, PNJ, zonas y objetos en inglés/);
+assert.match(enPrompt, /Remember: reply in the language the player writes to you in/);
+assert.ok(enPrompt.trimEnd().endsWith('(English if you cannot tell).'), 'el recordatorio va al final, detrás de los datos');
+assert.doesNotMatch(enPrompt, /español por defecto|en español cuando los conozcas|\{\{/);
+const esPrompt = buildSystemPrompt({}, '', '', { lang: 'es', gameLocale: 'esMX' });
+assert.match(esPrompt, /Responde siempre en el idioma en que te escriba el jugador/);
+assert.match(esPrompt, /responde en español, que es el idioma en que usa Arky/);
+assert.match(esPrompt, /Su juego está en español \(esMX\).*entre paréntesis el nombre en inglés/);
+assert.ok(esPrompt.trimEnd().endsWith('Recuerda: responde en el idioma en que te escriba el jugador.'));
+// Sin decir nada: la app en español y, sin saber el cliente, los nombres en el idioma de la respuesta.
+const plain = buildSystemPrompt({}, '', '');
+assert.match(plain, /responde en español/);
+assert.match(plain, /nombres de misiones, PNJ y zonas en el idioma en que respondas/);
+assert.match(buildSystemPrompt({}, '', '', { gameLocale: 'deDE' }), /Su juego está en alemán \(deDE\).*aunque la conversación sea en otro idioma/);
+
 console.log(`i18n OK: ${esKeys.length} claves × ${Object.keys(langs).length} idiomas, ${used} usos en el proceso principal`);

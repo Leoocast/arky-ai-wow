@@ -1370,12 +1370,12 @@ function createContextWatcher({ getWowPath, onChange, intervalMs = 2500 }) {
       return found ? characters.charName(found.g.db, found.raw) : '';
     },
     /**
-     * La versión del juego del personaje `key` (o del que se ve): { name («Retail»…; '' en una carpeta suelta), dir }
-     * o null sin datos.
+     * La versión del juego del personaje `key` (o del que se ve): { name («Retail»…; '' en una carpeta suelta), dir,
+     * locale (el idioma de su cliente: enUS, esES…; '' si el addon no lo dice) } o null sin datos.
      */
     gameOf(key = '') {
       const v = viewOf(key);
-      return v ? { name: v.game.game, dir: v.game.dir } : null;
+      return v ? { name: v.game.game, dir: v.game.dir, locale: v.summary.locale || '' } : null;
     },
     /**
      * De qué personaje es cada chat antiguo (ver characters.cjs), o null sin datos del juego. Son de antes de que

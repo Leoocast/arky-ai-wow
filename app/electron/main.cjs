@@ -975,9 +975,14 @@ async function sendChatRaw(sender, { requestId, messages, charKey = '' }) {
   const charGame = gameContext ? contextWatcher.gameOf(String(charKey || '')) : null;
   const dataVersion = charGame ? gameVersionFor(charGame.name) : '';
   const profile = dataVersion ? { ...settings.profile, gameVersion: dataVersion } : settings.profile;
+  // En qué idioma contestar (el de la app) y en cuál dar los nombres del juego (el del cliente del personaje). El
+  // idioma del cliente se usa aunque no se compartan los datos de la partida: es lo que el jugador ve en pantalla.
+  const gameLocale = (charGame || contextWatcher?.gameOf(String(charKey || '')))?.locale || '';
   const instructions = buildSystemPrompt(profile, gameContext, memory ? memory.promptText() : '', {
     waypointAddons: wow.waypointAddons(charGame?.dir || settings.wowPath),
     forever: wow.isForeverDir(charGame?.dir || settings.wowPath),
+    lang: i18n.getLang(),
+    gameLocale,
   });
   messages = resolveImages(messages);
   try {
