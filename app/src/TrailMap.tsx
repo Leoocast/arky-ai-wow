@@ -42,6 +42,8 @@ const LINE: Record<TrailMode, { color: string; dash: number[]; label: TKey; tip:
   f: { color: '#e4ebf7', dash: [1, 6], label: 'huellas.map.legendGhost', tip: 'huellas.map.lineGhost' },
 };
 const KILL = { color: '#ff5d4d', r: 3 };
+// Dónde está el personaje ahora: azul, para no confundirlo con el amarillo de la raya ni con el rojo de los mobs.
+const HERE = { color: '#3fa9ff', haloColor: 'rgba(63, 169, 255, 0.28)', r: 6, halo: 13 };
 /** Lo de antes del tramo del GIF, apagado. */
 const OLD = 0.32;
 type MarkKind = 'kill' | 'death' | 'pvpW' | 'pvpL';
@@ -65,6 +67,15 @@ interface View {
 export interface MapTip {
   title: string;
   text?: string;
+}
+
+/** Dónde está el personaje ahora (unidades del mundo) y qué dice su marca al pasar el ratón. */
+export interface MapHere {
+  x: number;
+  y: number;
+  tip: MapTip;
+  /** Lo que dice el botón de centrar («Centrar en Arky»). */
+  label: string;
 }
 
 interface Hover extends MapTip {
@@ -100,6 +111,8 @@ interface Props {
   cut?: GifCut;
   /** El nombre del personaje (arriba en el GIF y en el nombre del archivo). */
   who?: string;
+  /** Dónde está el personaje ahora: su marca en el mapa y el botón para centrarlo (null si no se sabe). */
+  here?: MapHere | null;
 }
 
 const clockOf = (secs: number) => `${String(Math.floor(secs / 3600) % 24).padStart(2, '0')}:${String(Math.floor((secs % 3600) / 60)).padStart(2, '0')}`;
@@ -401,6 +414,8 @@ interface Scene {
   fights: PlacedFight[];
   /** La línea que se resalta (el ratón encima), o -1. */
   hoverLine: number;
+  /** Dónde está el personaje ahora, o null. */
+  here: { x: number; y: number } | null;
 }
 
 /**
@@ -516,6 +531,22 @@ function paintMap(ctx: CanvasRenderingContext2D, off: HTMLCanvasElement, sc: Sce
     const n = last.pts.length;
     dot(last.pts[n - 2], last.pts[n - 1], 6, LINE.s.color);
   }
+  // Dónde está el personaje ahora: un punto azul con su halo, encima de todo.
+  if (sc.here) {
+    const x = ox + sc.here.x * s;
+    const y = oy + sc.here.y * s;
+    ctx.beginPath();
+    ctx.arc(x, y, HERE.halo, 0, Math.PI * 2);
+    ctx.fillStyle = HERE.haloColor;
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x, y, HERE.r, 0, Math.PI * 2);
+    ctx.fillStyle = HERE.color;
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+  }
 }
 
 /** Lo que ocupa el tramo del GIF en el mundo: su raya, sus mobs, sus muertes y sus peleas. */
@@ -544,7 +575,7 @@ function rangeBounds(cut: GifCut) {
   return b;
 }
 
-export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, marks, title, note, onClose, day, player, cut, who }: Props) {
+export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, marks, title, note, onClose, day, player, cut, who, here }: Props) {
   const t = useT();
   const lang = useLang();
   useCut(cut);
@@ -616,8 +647,8 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
 
   // Lo que se dibuja y cómo, en refs: la vista cambia muchas veces por segundo y no pasa por React.
   const locale = lang === 'es' ? 'es-ES' : 'en-US';
-  const state = useRef({ info, lines, bounds, marks, t, locale, hoverLine: -1, killList, graves, fights, legend, player, cut });
-  state.current = { info, lines, bounds, marks, t, locale, hoverLine: hover?.line ?? -1, killList, graves, fights, legend, player, cut };
+  const state = useRef({ info, lines, bounds, marks, t, locale, hoverLine: -1, killList, graves, fights, legend, player, cut, here });
+  state.current = { info, lines, bounds, marks, t, locale, hoverLine: hover?.line ?? -1, killList, graves, fights, legend, player, cut, here };
 
   // El GIF: qué día (arriba en el GIF, con el título si lo hay) y el nombre del archivo (el del personaje, si no
   // hay título).
@@ -700,7 +731,9 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
 
   const sceneOf = (): Scene | null => {
     const st = state.current;
-    return st.info ? { map: st.info, lines: st.lines, kills: st.killList, graves: st.graves, fights: st.fights, hoverLine: st.hoverLine } : null;
+    return st.info
+      ? { map: st.info, lines: st.lines, kills: st.killList, graves: st.graves, fights: st.fights, hoverLine: st.hoverLine, here: st.here ?? null }
+      : null;
   };
 
   function draw() {
@@ -795,6 +828,12 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
     // Repasando el día, solo lo que ya había pasado (y sin el punto de fin).
     const rp = state.current.player;
     const tNow = rp && (rp.live || cutOn()) ? rp.tl.clockOf(rp.p) : Infinity;
+    const me = state.current.here;
+    if (me && tNow === Infinity) {
+      const x = ox + me.x * s;
+      const y = oy + me.y * s;
+      if (Math.hypot(px - x, py - y) <= HIT_DOT + 3) return { ...me.tip, x, y };
+    }
     if (last && mk?.end && tNow === Infinity) {
       const n = last.pts.length;
       const x = ox + last.pts[n - 2] * s;
@@ -855,6 +894,12 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
     redraw();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hover?.line]);
+
+  // El personaje se ha movido (llegan datos nuevos): su marca, en su sitio nuevo.
+  useEffect(() => {
+    redraw();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [here?.x, here?.y]);
 
   // Tamaño del lienzo (y encuadre mientras el jugador no haya movido la vista).
   useEffect(() => {
@@ -1189,6 +1234,21 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
         <button type="button" className="ib" aria-label={t('huellas.map.zoomOut')} data-tip={t('huellas.map.zoomOut')} onClick={() => zoomAt(0.5, center().x, center().y, true)}>
           <Icon name="minus" />
         </button>
+        {here ? (
+          <button
+            type="button"
+            className="ib"
+            aria-label={here.label}
+            data-tip={here.label}
+            onClick={() => {
+              touched.current = true;
+              player?.setFollow(false);
+              animateTo({ cx: here.x, cy: here.y, s: Math.max(view.current.s, followScale()) }, 500);
+            }}
+          >
+            <Icon name="locate" />
+          </button>
+        ) : null}
         {onClose ? (
           <button
             type="button"
@@ -1257,6 +1317,7 @@ export default function TrailMap({ trail, date, kills, killNames, deaths, pvp, m
                   onClose={() => setBig(false)}
                   player={bigPlayer ?? undefined}
                   cut={bigCut ?? undefined}
+                  here={here}
                 />
                 {bigPlayer ? <ReplayBar player={bigPlayer} cut={bigCut ?? undefined} /> : null}
               </div>

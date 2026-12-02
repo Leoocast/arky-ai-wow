@@ -4,7 +4,7 @@ import Icon from './Icon';
 import { Coins } from './prices';
 import Seg from './Seg';
 import { blowText, causeTitle } from './deaths';
-import TrailMap, { type MapTip } from './TrailMap';
+import TrailMap, { type MapHere, type MapTip } from './TrailMap';
 import { decodeKills } from './trail';
 import { Ico } from './WowIcon';
 import { useLang, useT, type Lang, type T, type TKey } from './i18n';
@@ -436,6 +436,8 @@ interface PanelProps {
    * sus sitios van en la lista.
    */
   otherGame?: string;
+  /** Dónde está el personaje ahora (su marca en el mapa y el botón para centrarlo), o null. */
+  here?: MapHere | null;
 }
 
 type WhereView = 'map' | 'list';
@@ -448,7 +450,7 @@ const readView = (): WhereView => {
   }
 };
 
-export function HuellasPanel({ h, day, fresh, noAddon, faction, name, otherGame = '' }: PanelProps) {
+export function HuellasPanel({ h, day, fresh, noAddon, faction, name, otherGame = '', here = null }: PanelProps) {
   const t = useT();
   const lang = useLang();
   const [chosenView, setView] = useState<WhereView>(readView);
@@ -576,6 +578,7 @@ export function HuellasPanel({ h, day, fresh, noAddon, faction, name, otherGame 
           note={noTrailNote(t, day, lang)}
           day={day}
           who={name}
+          here={here}
         />
       ) : null}
       <div className="h-route" hidden={view === 'map'}>

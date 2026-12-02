@@ -355,6 +355,20 @@ function parseMapFrame(raw) {
   return { world, continents, cities, zones, arts };
 }
 
+/**
+ * Dónde cae en el mapa del mundo (unidades del mundo, como la traza) el punto (x, y), de 0 a 100, del mapa `mapID`
+ * (una zona, una ciudad o un continente): [x, y] o null si no se sabe dónde cae ese mapa.
+ */
+function worldPointOf(frame, mapID, x, y) {
+  if (!frame || !Number.isFinite(x) || !Number.isFinite(y)) return null;
+  const rect =
+    frame.zones?.[mapID] ?? frame.continents.find((c) => c.mapID === mapID)?.rect ?? frame.cities.find((c) => c.mapID === mapID)?.rect;
+  if (!rect) return null;
+  const [l, r, t, b] = rect;
+  const [W, H] = frame.world;
+  return [(l + (x / 100) * (r - l)) * W, (t + (y / 100) * (b - t)) * H];
+}
+
 /** El marco del mapa sin el arte de Retail (para la interfaz: no lo usa y es largo). */
 function liteFrame(frame) {
   if (!frame) return frame;
@@ -853,6 +867,7 @@ function summarize(ctx, file, mtimeMs, view = null) {
   const c = snap.character || {};
   const loc = snap.location || {};
   const quests = asList(snap.quests && snap.quests.list);
+  const frame = parseMapFrame(ctx.mapa);
   // ¿Es el último personaje con el que se jugó? Si no (elegido en la cabecera), sus datos son de cuando se guardaron.
   const latest = view ? view.latest : !ctx.last || ctx.key === ctx.last;
   return {
@@ -882,6 +897,8 @@ function summarize(ctx, file, mtimeMs, view = null) {
       x: loc.x ?? null,
       y: loc.y ?? null,
       resting: Boolean(loc.resting),
+      // Dónde está en el mapa del mundo del Diario (unidades del mundo), para el botón de centrar; null si no se sabe.
+      world: worldPointOf(frame, loc.mapID, loc.x, loc.y),
       instance: loc.instance || '',
       classIcon: icons.classIcon(c.classFile),
       portrait: icons.racePortrait(c.raceFile, c.sex),
@@ -974,9 +991,9 @@ function summarize(ctx, file, mtimeMs, view = null) {
           scanAt: ctx.market.scanAt,
         }
       : null,
-    huellas: withPvp(summarizeHuellas(ctx.huellas), ctx.spy, parseMapFrame(ctx.mapa)),
+    huellas: withPvp(summarizeHuellas(ctx.huellas), ctx.spy, frame),
     // (sin el arte de Retail, que es largo y solo lo usa openmap.cjs: ver mapFrameOf)
-    mapFrame: liteFrame(parseMapFrame(ctx.mapa)),
+    mapFrame: liteFrame(frame),
     errors: asList(snap.errors),
   };
 }

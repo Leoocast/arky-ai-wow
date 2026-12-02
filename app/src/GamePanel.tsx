@@ -9,9 +9,10 @@ import CenterNotice from './CenterNotice';
 import { equipmentAttachment, itemAttachment, professionAttachment, questAttachment } from './attachments';
 import { qualityColor } from './wow';
 import { FALLBACK_ICON, fold, groupItems, ringColor } from './gear';
-import { useLang, useT, type T, type TKey } from './i18n';
+import { formatClock, useLang, useT, type T, type TKey } from './i18n';
 import { HuellasDayNav, HuellasFreshBadge, HuellasPanel, huellasRailTip, useHuellasFresh } from './Huellas';
 import Market from './Market';
+import type { MapHere } from './TrailMap';
 import { Coins, daysSince } from './prices';
 import { toast } from './toast';
 import type { Attachment, ContextSummary, ItemDetail, QuestDetail, RightPanel } from './types';
@@ -213,6 +214,22 @@ export default function GamePanel({
   const counts = game?.counts;
   const character = game?.character;
   const playerLevel = Number(character?.level) || 0;
+
+  // Dónde está el personaje ahora: su marca en el mapa del Diario y el botón para centrarlo.
+  const who = character?.name || t('huellas.map.yourChar');
+  const place = character?.subzone || character?.zone || '';
+  const clockNow = formatClock(lang, game?.updatedAt);
+  const here: MapHere | null = character?.world
+    ? {
+        x: character.world[0],
+        y: character.world[1],
+        tip: {
+          title: t('huellas.map.here', { name: who }),
+          text: place ? t('huellas.map.hereWhen', { place, time: clockNow }) : t('huellas.map.hereAt', { time: clockNow }),
+        },
+        label: t('huellas.map.center', { name: who }),
+      }
+    : null;
 
   // Iconos de los objetos (de Wowhead, con caché en disco en el proceso principal).
   useEffect(() => {
@@ -495,6 +512,7 @@ export default function GamePanel({
         faction={character?.faction}
         name={character?.name}
         otherGame={game?.game && !MAP_GAMES.has(game.game) ? game.game : ''}
+        here={here}
       />
     );
   } else if (shown && shown !== 'professions' && !details) {

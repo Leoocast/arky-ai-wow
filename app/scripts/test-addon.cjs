@@ -974,6 +974,19 @@ function testRetailMap() {
   assert.deepEqual(frame.arts[2], { mapID: 1, artID: 7, art: [1002, 668], tile: [256, 256], files: [101, 102, 103] });
   assert.deepEqual(frame.continents.map((c) => c.mapID).sort((a, b) => a - b), [12, 13]);
   assert.deepEqual(frame.zones[1], [0.2, 0.22, 0.5, 0.53]);
+  // Dónde está el personaje en el mapa del Diario (su marca y el botón de centrarlo): su zona, en el 947 de Retail.
+  const worldAt = (mapID, x, y) =>
+    wow.summarize(
+      {
+        key: 'A-B', last: 'A-B', snap: { character: { name: 'A' }, location: { mapID, x, y } }, auction: null, huellas: null,
+        mapa, spy: [], db: { chars: { 'A-B': { character: { name: 'A' } } } }, market: null,
+      },
+      'ArkyAI.lua',
+      Date.now(),
+    ).character.world;
+  assert.deepEqual(worldAt(1, 50, 50).map((v) => Math.round(v * 10) / 10), [806.4, 1318.4]);
+  assert.equal(worldAt(1409, 50, 50), null, 'una isla que no está en el mapa (la del Exilio): sin marca');
+  assert.equal(worldAt(1, undefined, undefined), null, 'sin posición (en una mazmorra): sin marca');
   // En WoW Forever no se guarda el arte (su mapa es el de OpenMap, ya pintado).
   const F = lauxlib.luaL_newstate();
   lualib.luaL_openlibs(F);

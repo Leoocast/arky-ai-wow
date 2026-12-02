@@ -540,6 +540,8 @@ export interface GameCharacter {
   rested?: number;
   /** Segundos jugados en total, de /played (addon 1.0.9; 0 = sin dato), hasta la hora de los datos. */
   played?: number;
+  /** Dónde está en el mapa del mundo del Diario (unidades del mundo); null si no se sabe (mazmorra, isla aparte...). */
+  world?: [number, number] | null;
 }
 
 export interface Profession {
