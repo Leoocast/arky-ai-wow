@@ -749,6 +749,8 @@ function summarize(ctx, file, mtimeMs) {
       xp: Number(c.xp) || 0,
       xpMax: Number(c.xpMax) || 0,
       rested: Number(c.rested) || 0,
+      // Segundos jugados en total, de /played (addon 1.0.9; 0 = sin dato), hasta la hora de estos datos.
+      played: Number(c.played) || 0,
     },
     // Listas completas para el panel derecho (misiones, objetos, equipo).
     details: {
@@ -930,8 +932,10 @@ function buildContextText(snapshot, question = '', { updatedAt, auction = null, 
   const identity = [c.race, c.class].filter(Boolean).join(' ');
   const xp = c.xpMax ? `, experiencia ${c.xp}/${c.xpMax}${c.rested ? ` (+${c.rested} descanso)` : ''}` : '';
   const gold = unloaded ? '' : ` Oro: ${money(c.money)}.`;
+  // El total de /played (addon 1.0.9), desde que se creó el personaje.
+  const played = Number(c.played) > 0 ? ` Tiempo jugado en total: ${duration(c.played)}.` : '';
   out.push(
-    `Personaje: ${who || 'desconocido'}${identity ? `, ${identity}` : ''}${c.faction ? ` (${c.faction})` : ''}, nivel ${c.level ?? '?'}${xp}.${gold}${c.guild ? ` Hermandad: ${c.guild}.` : ''}${c.dead ? ' Está muerto/fantasma.' : ''}`,
+    `Personaje: ${who || 'desconocido'}${identity ? `, ${identity}` : ''}${c.faction ? ` (${c.faction})` : ''}, nivel ${c.level ?? '?'}${xp}.${gold}${played}${c.guild ? ` Hermandad: ${c.guild}.` : ''}${c.dead ? ' Está muerto/fantasma.' : ''}`,
   );
   if (unloaded) {
     out.push(

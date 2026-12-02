@@ -516,6 +516,8 @@ export interface GameCharacter {
   xp?: number;
   xpMax?: number;
   rested?: number;
+  /** Segundos jugados en total, de /played (addon 1.0.9; 0 = sin dato), hasta la hora de los datos. */
+  played?: number;
 }
 
 export interface Profession {

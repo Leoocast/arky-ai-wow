@@ -867,6 +867,58 @@ function UnitName(u) if u == "player" then return "Arky", "Shadowheart" end retu
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
+// Tiempo jugado: al entrar se pide /played sin que salga en el chat, y cada instantánea lleva el total al día.
+function testPlayed() {
+  const P = lauxlib.luaL_newstate();
+  lualib.luaL_openlibs(P);
+  runLua(P, MOCK_API, 'mock');
+  runLua(P, SERIALIZER, 'serializer');
+  runLua(
+    P,
+    String.raw`
+gameTime = 500
+function GetTime() return gameTime end
+asked = 0
+function RequestTimePlayed() asked = asked + 1 end
+NUM_CHAT_WINDOWS = 2
+printed = nil
+ChatFrame1 = CreateFrame()
+function ChatFrame1:IsEventRegistered(ev) return self.events[ev] == true end
+function ChatFrame1:UnregisterEvent(ev) self.events[ev] = nil end
+ChatFrame1:SetScript("OnEvent", function(_, ev, total) if ev == "TIME_PLAYED_MSG" then printed = total end end)
+ChatFrame1:RegisterEvent("TIME_PLAYED_MSG")`,
+    'p-setup',
+  );
+  runLua(P, fs.readFileSync(path.join(ADDON_DIR, 'ArkyAI.lua'), 'utf8'), 'ArkyAI.lua');
+  const get = (expr) => runLua(P, `return tostring(${expr})`, 'p-get');
+
+  runLua(P, 'FireEvent("PLAYER_LOGIN")', 'p-login');
+  assert.equal(get('asked'), '1', 'al entrar se pide /played');
+  assert.equal(get('ChatFrame1.events.TIME_PLAYED_MSG'), 'nil', 'mientras llega, el chat no lo escucha');
+  // 1 día, 2 h y 3 min.
+  runLua(P, 'FireEvent("TIME_PLAYED_MSG", 93780, 600)', 'p-msg');
+  assert.equal(get('printed'), 'nil', 'la respuesta no sale en el chat');
+  runLua(P, 'RunTimers()', 'p-timers');
+  assert.equal(get('ChatFrame1.events.TIME_PLAYED_MSG'), 'true', 'luego el chat vuelve a escucharlo');
+  assert.equal(get('ArkyDB.chars["Arky-Shadowheart"].character.played'), '93780');
+
+  // Lo que se juega después se suma: la instantánea de salida lleva el total al día.
+  runLua(P, 'gameTime = gameTime + 600; FireEvent("PLAYER_LOGOUT")', 'p-logout');
+  assert.equal(get('ArkyDB.chars["Arky-Shadowheart"].character.played'), '94380');
+
+  // Si el jugador escribe /played, sale en su chat y también se apunta.
+  runLua(P, 'FireEvent("TIME_PLAYED_MSG", 100000, 10); RunTimers()', 'p-typed');
+  assert.equal(get('printed'), '100000');
+  assert.equal(get('ArkyDB.chars["Arky-Shadowheart"].character.played'), '100000');
+
+  // La app: el total en la cabecera y en el texto para la IA.
+  const { ArkyDB: db } = parseSavedVariables(runLua(P, 'return SerializeSavedVariables()', 'p-serialize'));
+  const snap = db.chars['Arky-Shadowheart'];
+  const summary = wow.summarize({ db, snap, key: 'Arky-Shadowheart', last: 'Arky-Shadowheart' }, 'ArkyAI.lua', Date.now());
+  assert.equal(summary.character.played, 100000);
+  assert.match(wow.buildContextText(snap, ''), /Tiempo jugado en total: 27 h 47 min\./);
+}
+
 async function testAuction() {
   const A = lauxlib.luaL_newstate();
   lualib.luaL_openlibs(A);
@@ -1050,7 +1102,7 @@ try {
   runLua(L, 'SlashCmdList.ARKY("")', 'help');
   const help = runLua(L, 'return table.concat(chat, "\\n")', 'chat2');
   assert.match(help, /^\|cff7ea6ffArky\|r: /m, 'los mensajes llevan el nombre nuevo');
-  assert.match(help, /v1.0.8 — comandos:/);
+  assert.match(help, /v1.0.9 — comandos:/);
   assert.match(help, /\/arky sync/);
   assert.match(help, /\/arky estado/);
   assert.match(help, /Alt-Mayús-Q — lo mismo que \/arky sync/, 'la ayuda dice qué tecla tiene asignada');
@@ -1253,16 +1305,16 @@ try {
   fs.mkdirSync(svDir, { recursive: true });
 
   assert.deepEqual(wow.addonStatus(fakeWow, ADDON_DIR), {
-    wowFound: true, installedVersion: '', bundledVersion: '1.0.8',
+    wowFound: true, installedVersion: '', bundledVersion: '1.0.9',
   });
   const installed = wow.installAddon(fakeWow, ADDON_DIR);
-  assert.deepEqual(installed, { version: '1.0.8' });
+  assert.deepEqual(installed, { version: '1.0.9' });
   assert.equal(installed.version, wow.addonStatus(fakeWow, ADDON_DIR).bundledVersion);
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.lua')));
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc')));
   assert.ok(fs.existsSync(path.join(fakeWow, 'Interface', 'AddOns', 'ArkyAI', 'Bindings.xml')));
   assert.deepEqual(wow.addonStatus(fakeWow, ADDON_DIR), {
-    wowFound: true, installedVersion: '1.0.8', bundledVersion: '1.0.8',
+    wowFound: true, installedVersion: '1.0.9', bundledVersion: '1.0.9',
   });
   assert.throws(() => wow.installAddon(path.join(fakeWow, 'no-existe'), ADDON_DIR), /No encuentro la carpeta/);
 
@@ -1281,7 +1333,7 @@ try {
   fs.mkdirSync(bare);
   fs.writeFileSync(path.join(bare, 'Wow.exe'), '');
   assert.equal(wow.isWowFolder(bare), true);
-  assert.equal(wow.installAddon(bare, ADDON_DIR).version, '1.0.8');
+  assert.equal(wow.installAddon(bare, ADDON_DIR).version, '1.0.9');
   assert.ok(fs.existsSync(path.join(bare, 'Interface', 'AddOns', 'ArkyAI', 'ArkyAI.toc')));
   fs.rmSync(wowRoot, { recursive: true, force: true });
 
@@ -1523,6 +1575,9 @@ try {
 
   // ---- WoW Forever: nombre y apellido ----
   testSurnames();
+
+  // ---- Tiempo jugado (/played) ----
+  testPlayed();
 
   console.log('OK: todas las pruebas del addon pasaron');
 } catch (err) {

@@ -242,7 +242,11 @@
     "away": "Offline",
     "awayTip": "Not the one you're playing (the last one is {name}).\nIts data is from the last time you played it: {when}.",
     "anotherCharacter": "another character",
-    "awaySyncTip": "Data from the last time you played this character: {when}"
+    "awaySyncTip": "Data from the last time you played this character: {when}",
+    "playedDays": "{d}d {h}h",
+    "playedHours": "{h}h {m}m",
+    "playedMinutes": "{m}m",
+    "playedTip": "Time played since you created this character (the game's /played): {hours} h in total.\nAs of {when}."
   },
   "panel": {
     "quests": "Quests",

@@ -39,6 +39,12 @@ const PATHS = {
       <path d="M20 4v7h-7" />
     </>
   ),
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
   search: (
     <>
       <circle cx="11" cy="11" r="7" />

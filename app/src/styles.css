@@ -458,8 +458,9 @@ kbd {
   flex: none;
 }
 
-/* Retrato a la izquierda (centrado con el nombre y la barra); el nombre y las etiquetas en medio;
-   «hace X min» arriba a la derecha; la experiencia debajo, desde el nombre hasta el borde derecho. */
+/* Retrato a la izquierda (centrado con el nombre y la barra); el nombre y las etiquetas en medio, con «hace X min»
+   al lado de la facción; el tiempo jugado arriba a la derecha; la experiencia debajo, desde el nombre hasta el borde
+   derecho. */
 .char > .portrait {
   grid-column: 1;
   grid-row: 1 / span 2;
@@ -470,7 +471,7 @@ kbd {
   grid-row: 1;
 }
 
-.char > .refresh {
+.char > .played {
   grid-column: 3;
   grid-row: 1;
 }
@@ -726,6 +727,33 @@ kbd {
 
 .refresh.spin .i {
   animation: spin 0.8s var(--out);
+}
+
+/* «hace X min» en la línea del nombre: del alto de las etiquetas de al lado */
+.line1 .refresh {
+  align-self: center;
+  height: 22px;
+  padding: 0 7px;
+}
+
+/* El tiempo jugado (/played), arriba a la derecha */
+.played {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 9px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.played .i {
+  width: 13px;
+  height: 13px;
 }
 
 @keyframes spin {

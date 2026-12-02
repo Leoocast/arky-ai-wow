@@ -66,6 +66,17 @@ export default function CharacterHeader({ ctx, onOpenSettings, onRefresh, onSele
   const restPct = xpMax ? Math.min(100, ((xp + rested) / xpMax) * 100) : 0;
   const num = (n: number) => n.toLocaleString(lang === 'es' ? 'es-ES' : 'en-US');
 
+  // Tiempo jugado en total (/played, addon 1.0.9), en días y horas.
+  const played = gc?.played || 0;
+  const playedMin = Math.floor(played / 60);
+  const playedText = !played
+    ? ''
+    : playedMin >= 1440
+      ? t('header.playedDays', { d: Math.floor(playedMin / 1440), h: Math.floor(playedMin / 60) % 24 })
+      : playedMin >= 60
+        ? t('header.playedHours', { h: Math.floor(playedMin / 60), m: playedMin % 60 })
+        : t('header.playedMinutes', { m: playedMin });
+
   const refresh = async (e: React.MouseEvent<HTMLButtonElement>) => {
     replayClass(e.currentTarget, 'spin');
     setLoading(true);
@@ -140,6 +151,19 @@ export default function CharacterHeader({ ctx, onOpenSettings, onRefresh, onSele
               {faction}
             </span>
           ) : null}
+          {game ? (
+            <button
+              type="button"
+              className="refresh"
+              onClick={refresh}
+              data-tip={`${t('header.refresh')}\n${
+                away ? t('header.awaySyncTip', { when: when(game.updatedAt) }) : t('header.syncTip', { time: formatClock(lang, game.updatedAt) })
+              }`}
+            >
+              <Icon name="refresh" />
+              <span className="ago">{timeAgo(t, game.updatedAt)}</span>
+            </button>
+          ) : null}
         </div>
 
         {zone || gc ? (
@@ -199,7 +223,7 @@ export default function CharacterHeader({ ctx, onOpenSettings, onRefresh, onSele
         ) : null}
       </div>
 
-      {/* Experiencia: debajo de todo, desde el nombre hasta el borde derecho (también bajo «hace X min») */}
+      {/* Experiencia: debajo de todo, desde el nombre hasta el borde derecho (también bajo el tiempo jugado) */}
       {xpMax ? (
         <div
           className="xp"
@@ -220,18 +244,14 @@ export default function CharacterHeader({ ctx, onOpenSettings, onRefresh, onSele
         </div>
       ) : null}
 
-      {game ? (
-        <button
-          type="button"
-          className="refresh"
-          onClick={refresh}
-          data-tip={`${t('header.refresh')}\n${
-            away ? t('header.awaySyncTip', { when: when(game.updatedAt) }) : t('header.syncTip', { time: formatClock(lang, game.updatedAt) })
-          }`}
+      {game && playedText ? (
+        <span
+          className="played"
+          data-tip={t('header.playedTip', { hours: num(Math.floor(played / 3600)), when: when(game.updatedAt) })}
         >
-          <Icon name="refresh" />
-          <span className="ago">{timeAgo(t, game.updatedAt)}</span>
-        </button>
+          <Icon name="clock" />
+          {playedText}
+        </span>
       ) : null}
 
       {menuOpen && portraitRef.current && characters.length

@@ -4,7 +4,7 @@
 --
 -- El addon solo LEE información del juego: no automatiza nada ni envía nada a internet.
 
-local VERSION = "1.0.8"
+local VERSION = "1.0.9"
 local SCHEMA = 1
 local DEBOUNCE_SECONDS = 3
 
@@ -142,6 +142,16 @@ local function proficiencies()
   return table.concat(out, ",")
 end
 
+-- Tiempo jugado (addon 1.0.9): el total de /played, que lleva el servidor desde que se creó el personaje
+-- (también lo de antes de instalar el addon). Llega con TIME_PLAYED_MSG al pedirlo al entrar; desde ahí se le
+-- suma lo que pasa (GetTime), para que cada instantánea lleve el total al día. nil hasta que llega.
+local playedTotal, playedAt
+
+local function playedNow()
+  if not (playedTotal and playedAt and GetTime) then return nil end
+  return math.floor(playedTotal + math.max(0, GetTime() - playedAt) + 0.5)
+end
+
 local function collectCharacter()
   local className, classFile = UnitClass("player")
   local raceName, raceFile = UnitRace("player")
@@ -165,6 +175,7 @@ local function collectCharacter()
     xp = UnitXP("player"),
     xpMax = UnitXPMax("player"),
     rested = GetXPExhaustion() or 0,
+    played = playedNow(), -- segundos jugados en total (/played)
     money = GetMoney(),
     guild = guildName,
     guildRank = guildRank,
@@ -2232,6 +2243,38 @@ end
 local frame = CreateFrame("Frame")
 local loggedIn = false
 
+-- /played al entrar, sin que salga en el chat: mientras llega la respuesta, las ventanas de chat dejan de
+-- escuchar TIME_PLAYED_MSG (es lo que lo escribe) y luego vuelven a escucharlo. Si no llega en 10 s, vuelven igual.
+-- Si el jugador escribe /played, también se apunta (y sí sale en su chat).
+local mutedChats
+
+local function unmuteChats()
+  if not mutedChats then return end
+  for _, chat in ipairs(mutedChats) do pcall(chat.RegisterEvent, chat, "TIME_PLAYED_MSG") end
+  mutedChats = nil
+end
+
+local function requestPlayed()
+  if not RequestTimePlayed then return end
+  pcall(frame.RegisterEvent, frame, "TIME_PLAYED_MSG")
+  unmuteChats()
+  mutedChats = {}
+  for i = 1, NUM_CHAT_WINDOWS or 10 do
+    local chat = _G["ChatFrame" .. i]
+    local ok, listens = pcall(function() return chat and chat:IsEventRegistered("TIME_PLAYED_MSG") end)
+    if ok and listens and pcall(chat.UnregisterEvent, chat, "TIME_PLAYED_MSG") then
+      mutedChats[#mutedChats + 1] = chat
+    end
+  end
+  if not pcall(RequestTimePlayed) then return unmuteChats() end
+  if C_Timer and C_Timer.After then C_Timer.After(10, unmuteChats) end
+end
+
+local function onTimePlayed(total)
+  if issecretvalue and issecretvalue(total) then return end
+  if type(total) == "number" and total >= 0 and GetTime then playedTotal, playedAt = total, GetTime() end
+end
+
 local UPDATE_EVENTS = {
   "QUEST_LOG_UPDATE",
   "ZONE_CHANGED",
@@ -2275,6 +2318,7 @@ frame:SetScript("OnEvent", function(_, event, ...)
     end
     pcall(startHuellas)
     if auctionator() and C_Timer and C_Timer.After then C_Timer.After(MISSING_START, function() pcall(missingNames) end) end
+    pcall(requestPlayed)
     scheduleSnapshot("login")
     if firstTime then say(L.firstLogin) end
     pcall(ensureDefaultKey)
@@ -2285,6 +2329,11 @@ frame:SetScript("OnEvent", function(_, event, ...)
     if loggedIn and playerDataLoaded() then pcall(snapshot, "logout") end
     -- Los precios de la subasta no dependen de que el personaje siga cargado: se guardan siempre.
     if loggedIn then pcall(exportAuction) end
+  elseif event == "TIME_PLAYED_MSG" then
+    pcall(onTimePlayed, ...)
+    -- Las ventanas de chat vuelven a escucharlo cuando el juego ya ha repartido este (si no, lo escribirían).
+    if C_Timer and C_Timer.After then C_Timer.After(0, unmuteChats) else unmuteChats() end
+    scheduleSnapshot(event)
   else
     scheduleSnapshot(event)
   end

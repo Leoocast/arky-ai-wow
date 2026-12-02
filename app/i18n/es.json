@@ -242,7 +242,11 @@
     "away": "Desconectado",
     "awayTip": "No es con el que estás jugando (el último es {name}).\nSus datos son de la última vez que jugaste con él: {when}.",
     "anotherCharacter": "otro personaje",
-    "awaySyncTip": "Datos de la última vez que jugaste con este personaje: {when}"
+    "awaySyncTip": "Datos de la última vez que jugaste con este personaje: {when}",
+    "playedDays": "{d} d {h} h",
+    "playedHours": "{h} h {m} min",
+    "playedMinutes": "{m} min",
+    "playedTip": "Tiempo jugado desde que creaste el personaje (el /played del juego): {hours} h en total.\nHasta el {when}."
   },
   "panel": {
     "quests": "Misiones",
