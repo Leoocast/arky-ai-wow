@@ -21,7 +21,7 @@
 </p>
 
 > [!NOTE]
-> **Beta 14.0** Arky is brand new, so expect some rough edges. If something breaks, please [open an issue](https://github.com/Leoocast/arky-wow/issues).
+> **Beta 14.1** Arky is brand new, so expect some rough edges. If something breaks, please [open an issue](https://github.com/Leoocast/arky-wow/issues).
 
 ## A quick look
 
@@ -46,8 +46,9 @@ You can try the real app with a sample character, its Market and its replay on t
 
 - **Chat on top of the game.** <kbd>Alt</kbd>+<kbd>Q</kbd> opens and closes it, <kbd>Esc</kbd> hides it, <kbd>Ctrl</kbd>+<kbd>N</kbd> starts a new chat. Keep as many chats as you like and rename them. Over WoW in fullscreen, maximizing covers the taskbar too. <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>−</kbd> make it all bigger or smaller (never smaller than normal).
 - **Knows your character.** Level, zone and coordinates, quests and their progress, professions, gear, bags, talents and reputations, through a small read-only addon. Items, quests, NPCs and places from your game are colored in answers like in WoW's chat. In WoW Forever, characters who share a first name each keep their own data (by surname).
+- **WoW Forever and Retail.** Arky works with both, and the welcome asks which one you play right after the language. Picking the other one in Settings → Game and addon moves Arky to that game's folder. If you play both, the addon goes into both and your characters from each one show up together in the portrait menu, each with its own chats and Journal.
 - **All your characters.** Click the portrait in the header to switch to another character: each one has its own chats. Arky follows the one you're playing, and when you look at another it tells you how old its data is. Portraits use the new race models, taken from your game's files. The header also shows the character's total time played at the top right (the game's /played), in days and hours.
-- **Journal.** What you did each day: distance on foot, mounted, flying, swimming and as a ghost; the places you visited in order (marking the ones you'd never set foot in); flights, dungeons, where you slept, quests, mobs, deaths, gold, items and fish. Pick any day on the calendar, and ask Arky things like "what did I do on Tuesday?". With the [OpenMap](https://github.com/openmap-world/openmap) addon installed, "Where you went" also shows on the world map, with the path you took, the mobs you killed and where you died (and your PvP fights, if you use Spy). Deaths say who or what killed you.
+- **Journal.** What you did each day: distance on foot, mounted, flying, swimming and as a ghost; the places you visited in order (marking the ones you'd never set foot in); flights, dungeons, where you slept, quests, mobs, deaths, gold, items and fish. Pick any day on the calendar, and ask Arky things like "what did I do on Tuesday?". With the [OpenMap](https://github.com/openmap-world/openmap) addon installed, "Where you went" also shows on the world map, with the path you took, the mobs you killed and where you died (and your PvP fights, if you use Spy). A mark shows where your character is now, and a button next to zoom centers the map on it, on the small map and the big one. Deaths say who or what killed you.
 - **Replay your day.** On the Journal's big map, play the day back like a video: pause, jump from place to place (and to each death or return to the game), change the speed and let the camera follow you. Pick any stretch of the replay, from one new place or death to another, and save it as a GIF to share: *Make a GIF* is at the top of the big map, next to the X, and you can give the GIF a title that shows next to the date (the file is named after it). As it plays, each quest you turned in pops up on the map with its experience, along with what you mined, gathered, skinned or fished and every profession skill-up.
 - **Quest log with answers.** See what's left on each quest and where to turn it in. Click a quest to attach it to the chat; right-click to ask in a new chat or copy the turn-in `/way`. Turn-in locations come from the QuestieDB addon, if you have it installed.
 - **Bags and gear.** Your character sheet with average item level and stats, and your bags grouped by type with filters (equippable, worth selling at the auction house, or one type). Hover an item for its Wowhead tooltip.
@@ -61,12 +62,12 @@ You can try the real app with a sample character, its Market and its replay on t
 - **Floating button.** Arky floats over the game: one click opens the chat, and it lets you know when an answer arrived while the chat was hidden. Show it only over the game, always, or not at all (Settings → General). With Arky hidden (Settings → Appearance) there's no floating button either.
 - **With or without AI.** Without an account, Arky still shows the Journal and the quests in tabs under your character, with the Market one click away. Connect ChatGPT or Groq whenever you want the chat (Settings → Your AI).
 - **Updates from the app.** When a new version is out, *Install Beta …* shows at the top, next to *Connected*. One click and Arky downloads it, closes, updates and opens again, with your chats and settings where they were. In the portable version it takes you to the new zip. Your version is always shown next to *Connected*: click it to check for a new one right away. (From Beta 13.0 on: to get there from an older version, install Beta 13.0 by hand once.)
-- **English and Spanish.** The interface follows your WoW client's language. The AI answers in whatever language you write in.
+- **English and Spanish.** The interface follows your WoW client's language. The AI answers in whatever language you write in, and gives the game's names (zones, NPCs, items) in your WoW client's language.
 
 ## Requirements
 
 - Windows 10 or 11.
-- World of Warcraft. Arky is made for the WoW Forever client (the `_forever_` folder).
+- World of Warcraft: WoW Forever (the `_forever_` folder) or Retail (the `_retail_` folder).
 - Optional, for the chat with AI (without it you still get the Journal, the quests and the Market):
   - a **ChatGPT** subscription (Go, Plus, Pro or Business), or
   - a free **Groq** account, or
@@ -83,9 +84,9 @@ You can try the real app with a sample character, its Market and its replay on t
 
 ## Install
 
-1. Download `Arky-Setup-1.0.0-beta.14.0.exe` from [the latest release](https://github.com/Leoocast/arky-wow/releases/latest) and run it. It installs for your Windows user only (no admin rights needed) and opens Arky when it's done.
+1. Download `Arky-Setup-1.0.0-beta.14.1.exe` from [the latest release](https://github.com/Leoocast/arky-wow/releases/latest) and run it. It installs for your Windows user only (no admin rights needed) and opens Arky when it's done.
 
-   **Or without installing:** download `Arky-1.0.0-beta.14.0-portable.zip`, unzip it wherever you like and open `Arky.exe`. It keeps everything in the `datos` folder next to it, so you can take it to another PC. To update, unzip the new zip over it: your data stays.
+   **Or without installing:** download `Arky-1.0.0-beta.14.1-portable.zip`, unzip it wherever you like and open `Arky.exe`. It keeps everything in the `datos` folder next to it, so you can take it to another PC. To update, unzip the new zip over it: your data stays.
 
    > The installer isn't code-signed yet, so Windows SmartScreen may show "Windows protected your PC". Click **More info → Run anyway**.
 

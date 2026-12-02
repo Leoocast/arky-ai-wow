@@ -21,7 +21,7 @@
 </p>
 
 > [!NOTE]
-> **Beta 14.0** Arky acaba de salir y puede tener algún fallo. Si algo no funciona, [abre una incidencia](https://github.com/Leoocast/arky-wow/issues).
+> **Beta 14.1** Arky acaba de salir y puede tener algún fallo. Si algo no funciona, [abre una incidencia](https://github.com/Leoocast/arky-wow/issues).
 
 ## Un vistazo
 
@@ -46,8 +46,9 @@ Puedes probar la app de verdad con un personaje de ejemplo, su Mercado y su repa
 
 - **Chat encima del juego.** <kbd>Alt</kbd>+<kbd>Q</kbd> lo abre y lo cierra, <kbd>Esc</kbd> lo oculta, <kbd>Ctrl</kbd>+<kbd>N</kbd> abre un chat nuevo. Puedes tener todos los chats que quieras y cambiarles el nombre. Encima de WoW a pantalla completa, al maximizar tapa también la barra de tareas. <kbd>Ctrl</kbd>+<kbd>+</kbd> y <kbd>Ctrl</kbd>+<kbd>−</kbd> lo agrandan o lo achican todo (nunca por debajo del tamaño normal).
 - **Conoce a tu personaje.** Nivel, zona y coordenadas, misiones y su progreso, profesiones, equipo, bolsas, talentos y reputaciones, gracias a un pequeño addon que solo lee. Los objetos, misiones, PNJ y lugares de tu partida salen coloreados en las respuestas, como en el chat de WoW. En WoW Forever, los personajes que comparten nombre tienen cada uno sus datos (por su apellido).
+- **WoW Forever y Retail.** Arky funciona con los dos, y la bienvenida te pregunta a cuál juegas justo después del idioma. Si eliges el otro en Ajustes → Juego y addon, Arky pasa a la carpeta de ese juego. Si juegas a los dos, el addon se instala en ambos y tus personajes de cada uno salen juntos en el menú del retrato, cada uno con sus chats y su Diario.
 - **Todos tus personajes.** Haz clic en el retrato de la cabecera para cambiar de personaje: cada uno tiene sus chats. Arky sigue al que estás jugando y, si miras otro, te dice de cuándo son sus datos. Los retratos son los de los modelos nuevos de cada raza, sacados de los archivos del juego. La cabecera enseña también, arriba a la derecha, el tiempo jugado en total del personaje (el /played del juego), en días y horas.
-- **Diario.** Lo que haces cada día: lo que recorres a pie, en montura, en vuelo, nadando y como fantasma; los sitios por los que pasas, en orden (y cuáles pisas por primera vez); vuelos, mazmorras, dónde dormiste, misiones, mobs, muertes, oro, objetos y peces. Elige cualquier día en el calendario y pregúntale a Arky cosas como «¿qué hice el martes?». Si tienes el addon [OpenMap](https://github.com/openmap-world/openmap), «Dónde estuviste» se ve también en el mapa del mundo, con el camino que hiciste, los mobs que mataste y dónde moriste (y tus peleas JcJ, si usas Spy). Las muertes dicen quién o qué te mató.
+- **Diario.** Lo que haces cada día: lo que recorres a pie, en montura, en vuelo, nadando y como fantasma; los sitios por los que pasas, en orden (y cuáles pisas por primera vez); vuelos, mazmorras, dónde dormiste, misiones, mobs, muertes, oro, objetos y peces. Elige cualquier día en el calendario y pregúntale a Arky cosas como «¿qué hice el martes?». Si tienes el addon [OpenMap](https://github.com/openmap-world/openmap), «Dónde estuviste» se ve también en el mapa del mundo, con el camino que hiciste, los mobs que mataste y dónde moriste (y tus peleas JcJ, si usas Spy). Una marca enseña dónde está ahora tu personaje, y un botón junto a los de acercar y alejar centra el mapa en él, en el pequeño y en el grande. Las muertes dicen quién o qué te mató.
 - **Repasa tu día.** En el mapa grande del Diario, el día se reproduce como un vídeo: pausa, salta de un sitio a otro (y a cada muerte o vuelta al juego), cambia la velocidad y deja que la cámara te siga. Elige cualquier trozo del repaso, de un sitio nuevo o una muerte a otra, y guárdalo como GIF para compartirlo: *Crear GIF* está arriba, en el mapa grande, junto a la X, y puedes ponerle al GIF un título, que sale junto a la fecha (el archivo se llama como él). Mientras se reproduce, cada misión que entregaste sale en el mapa con su experiencia, igual que lo que minaste, recogiste, desollaste o pescaste y cada vez que subió una profesión.
 - **Registro de misiones con respuestas.** Mira qué te falta en cada misión y dónde se entrega. Haz clic en una misión para adjuntarla al chat; con clic derecho preguntas en un chat nuevo o copias el `/way` de entrega. Los puntos de entrega salen del addon QuestieDB, si lo tienes instalado.
 - **Bolsas y equipo.** La hoja de personaje con el nivel de objeto medio y las estadísticas, y la mochila agrupada por tipo con filtros (equipable, lo que conviene vender en la subasta o un tipo). Al pasar el ratón por un objeto sale su tooltip de Wowhead.
@@ -61,12 +62,12 @@ Puedes probar la app de verdad con un personaje de ejemplo, su Mercado y su repa
 - **Botón flotante.** Arky flota sobre el juego: un clic abre el chat y te avisa cuando llegó una respuesta con el chat oculto. Puede verse solo encima del juego, siempre o nunca (Ajustes → General). Con Arky oculta (Ajustes → Apariencia) tampoco hay botón flotante.
 - **Con o sin IA.** Sin cuenta, Arky te enseña igual el Diario y las misiones en pestañas bajo tu personaje, con el Mercado a un clic. Conecta ChatGPT o Groq cuando quieras el chat (Ajustes → Tu IA).
 - **Se actualiza desde la app.** Cuando sale una versión nueva, arriba, junto a *Conectado*, aparece *Instalar Beta …*. Con un clic, Arky la descarga, se cierra, se actualiza y vuelve a abrirse, con tus chats y ajustes donde estaban. En la versión portable te lleva al zip nuevo. Tu versión se ve siempre junto a *Conectado*: púlsala para buscar una nueva al momento. (Desde la Beta 13.0: para llegar a ella desde una anterior, instálala a mano una vez.)
-- **Español e inglés.** La interfaz usa el idioma de tu cliente de WoW. La IA responde en el idioma en que le escribas.
+- **Español e inglés.** La interfaz usa el idioma de tu cliente de WoW. La IA responde en el idioma en que le escribas, y te da los nombres del juego (zonas, PNJ, objetos) en el idioma de tu cliente de WoW.
 
 ## Requisitos
 
 - Windows 10 u 11.
-- World of Warcraft. Arky está hecho para el cliente WoW Forever (la carpeta `_forever_`).
+- World of Warcraft: WoW Forever (la carpeta `_forever_`) o Retail (la carpeta `_retail_`).
 - Opcional, para el chat con IA (sin ella tienes igual el Diario, las misiones y el Mercado):
   - una suscripción de **ChatGPT** (Go, Plus, Pro o Business), o
   - una cuenta gratuita de **Groq**, o
@@ -83,9 +84,9 @@ Puedes probar la app de verdad con un personaje de ejemplo, su Mercado y su repa
 
 ## Instalación
 
-1. Descarga `Arky-Setup-1.0.0-beta.14.0.exe` de [la última versión](https://github.com/Leoocast/arky-wow/releases/latest) y ábrelo. Se instala solo para tu usuario de Windows (sin permisos de administrador) y abre Arky al terminar.
+1. Descarga `Arky-Setup-1.0.0-beta.14.1.exe` de [la última versión](https://github.com/Leoocast/arky-wow/releases/latest) y ábrelo. Se instala solo para tu usuario de Windows (sin permisos de administrador) y abre Arky al terminar.
 
-   **O sin instalar:** descarga `Arky-1.0.0-beta.14.0-portable.zip`, descomprímelo donde quieras y abre `Arky.exe`. Guarda todo en la carpeta `datos` que tiene al lado, así que puedes llevarlo a otro PC. Para actualizar, descomprime el zip nuevo encima: tus datos se quedan.
+   **O sin instalar:** descarga `Arky-1.0.0-beta.14.1-portable.zip`, descomprímelo donde quieras y abre `Arky.exe`. Guarda todo en la carpeta `datos` que tiene al lado, así que puedes llevarlo a otro PC. Para actualizar, descomprime el zip nuevo encima: tus datos se quedan.
 
    > El instalador aún no está firmado, así que Windows SmartScreen puede decir «Windows protegió su PC». Pulsa **Más información → Ejecutar de todas formas**.
 
